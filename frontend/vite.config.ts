@@ -5,7 +5,6 @@ import { defineConfig } from 'vite'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [tailwindcss(), react()],
-  plugins: [react(), tailwindcss()],
   server: {
     // same-origin proxy so the backend session cookie is sent with API calls
     proxy: {
