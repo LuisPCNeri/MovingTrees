@@ -24,6 +24,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://database:5432/${POSTGRES_DB:-movingtrees}
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-movingtrees}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-movingtrees}
+      SIMULATOR_API_KEY: ${SIMULATOR_API_KEY:-local-simulator-api-key}
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
     ports:
       - "${BACKEND_PORT:-8081}:8080"
@@ -64,17 +65,17 @@ services:
       PUBLISH_RATE: ${PUBLISH_RATE:-1}
       VEHICLE_COUNT: ${VEHICLE_COUNT:-10}
       FAULT_PROBABILITY: ${FAULT_PROBABILITY:-0.01}
-      VEHICLES_FILE: /data/vehicles.json
-      ROUTES_FILE: /data/routes.json
+      SIMULATOR_REGISTRY_URL: http://backend:8080/internal/simulator/fleet
+      SIMULATOR_API_KEY: ${SIMULATOR_API_KEY:-local-simulator-api-key}
       MQTT_HOST: broker
       MQTT_PORT: 1883
       MQTT_USERNAME: simulator
       MQTT_PASSWORD: ${MQTT_PASSWORD:-demo-simulator-password}
-    volumes:
-      - ${VEHICLES_FILE:-./simulator/vehicles.json}:/data/vehicles.json:ro
-      - ${ROUTES_FILE:-./simulator/routes.json}:/data/routes.json:ro
     depends_on:
-      - broker
+      broker:
+        condition: service_started
+      backend:
+        condition: service_started
     restart: unless-stopped
 
 volumes:

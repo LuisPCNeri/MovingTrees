@@ -6,25 +6,89 @@ import subprocess
 import sys
 import threading
 import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import paho.mqtt.client as mqtt
 import pytest
 from jsonschema import Draft202012Validator, FormatChecker
 
-from simulator.config import SimulatorConfig
-from simulator.registry import load_vehicles
-
 
 ROOT = Path(__file__).resolve().parents[1]
+REGISTRY_API_KEY = "test-registry-api-key"
+FLEET_SNAPSHOT = {
+    "vehicles": [
+        {
+            "serial": f"MT-EB-{index:02d}",
+            "municipality": "demo-municipality",
+            "hub": "central-hub",
+            "batteryCapacityWh": 450 + index * 25,
+        }
+        for index in range(1, 11)
+    ]
+    + [
+        {
+            "serial": f"MT-CB-{index:02d}",
+            "municipality": "demo-municipality",
+            "hub": "botanical-hub",
+            "batteryCapacityWh": 675 + index * 25,
+        }
+        for index in range(1, 11)
+    ],
+    "hubs": [
+        {
+            "municipality": "demo-municipality",
+            "hub": "central-hub",
+            "latitude": 38.7223,
+            "longitude": -9.1393,
+        },
+        {
+            "municipality": "demo-municipality",
+            "hub": "botanical-hub",
+            "latitude": 38.7238,
+            "longitude": -9.1358,
+        },
+    ],
+}
 REGISTERED_SERIALS = [
-    vehicle.serial for vehicle in load_vehicles(SimulatorConfig().vehicles_file)
+    vehicle["serial"] for vehicle in FLEET_SNAPSHOT["vehicles"]
 ]
 SCHEMA_PATH = ROOT / "schemas" / "telemetry-event.schema.json"
 SCHEMA_VALIDATOR = Draft202012Validator(
     json.loads(SCHEMA_PATH.read_text(encoding="utf-8")),
     format_checker=FormatChecker(),
 )
+
+
+@pytest.fixture(scope="module")
+def registry_server():
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path != "/internal/simulator/fleet":
+                self.send_error(404)
+                return
+            if self.headers.get("X-Simulator-Api-Key") != REGISTRY_API_KEY:
+                self.send_error(401)
+                return
+            body = json.dumps(FLEET_SNAPSHOT).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, format, *args):
+            return
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_port}/internal/simulator/fleet"
+    finally:
+        server.shutdown()
+        thread.join()
+        server.server_close()
 
 
 @pytest.fixture(scope="module")
@@ -57,7 +121,7 @@ def mosquitto():
         )
 
 
-def collect_run(vehicle_count, mosquitto):
+def collect_run(vehicle_count, mosquitto, registry_server):
     messages = queue.Queue()
     connected = threading.Event()
 
@@ -86,6 +150,8 @@ def collect_run(vehicle_count, mosquitto):
         MQTT_USERNAME="simulator",
         MQTT_PASSWORD="demo-simulator-password",
         FAULT_PROBABILITY="0",
+        SIMULATOR_REGISTRY_URL=registry_server,
+        SIMULATOR_API_KEY=REGISTRY_API_KEY,
     )
     process = subprocess.Popen(
         [sys.executable, "-m", "simulator"],
@@ -140,9 +206,9 @@ def test_unauthorized_client_is_rejected(mosquitto):
         client.loop_stop()
 
 
-def test_configured_rate_and_fleet_size_apply_after_restart(mosquitto):
-    first_run, first_fleet, first_types = collect_run(10, mosquitto)
-    second_run, second_fleet, second_types = collect_run(20, mosquitto)
+def test_configured_rate_and_fleet_size_apply_after_restart(mosquitto, registry_server):
+    first_run, first_fleet, first_types = collect_run(10, mosquitto, registry_server)
+    second_run, second_fleet, second_types = collect_run(20, mosquitto, registry_server)
 
     assert len(first_run) == pytest.approx(64, rel=0.25)
     assert first_fleet == set(REGISTERED_SERIALS[:10])

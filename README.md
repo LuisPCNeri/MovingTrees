@@ -19,7 +19,8 @@ MovingTrees is a fleet-as-a-service platform that helps municipalities maintain 
 
 ## Run with Docker Compose
 
-Start the frontend, backend, PostgreSQL, telemetry simulator, and Mosquitto:
+Copy `.env.example` to `.env`, then start the frontend, backend, PostgreSQL,
+telemetry simulator, and Mosquitto:
 
 ```sh
 docker compose up --build

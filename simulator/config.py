@@ -1,16 +1,15 @@
 import math
 import os
 from dataclasses import dataclass
-from pathlib import Path
 
 
 @dataclass(frozen=True)
 class SimulatorConfig:
     publish_rate: float = 1.0
     vehicle_count: int = 10
-    vehicles_file: str = str(Path(__file__).with_name("vehicles.json"))
-    routes_file: str = str(Path(__file__).with_name("routes.json"))
     fault_probability: float = 0.01
+    registry_url: str = "http://localhost:8080/internal/simulator/fleet"
+    registry_api_key: str = "local-simulator-api-key"
 
     @classmethod
     def from_env(cls):
@@ -41,16 +40,23 @@ class SimulatorConfig:
         if not math.isfinite(fault_probability) or not 0 <= fault_probability <= 1:
             raise ValueError("FAULT_PROBABILITY must be a number between 0 and 1")
 
-        vehicles_file = os.getenv(
-            "VEHICLES_FILE", str(Path(__file__).with_name("vehicles.json"))
+        registry_url = os.getenv(
+            "SIMULATOR_REGISTRY_URL",
+            "http://localhost:8080/internal/simulator/fleet",
         )
-        routes_file = os.getenv(
-            "ROUTES_FILE", str(Path(__file__).with_name("routes.json"))
+        registry_api_key = os.getenv(
+            "SIMULATOR_API_KEY",
+            "local-simulator-api-key",
         )
+        if not registry_url.strip():
+            raise ValueError("SIMULATOR_REGISTRY_URL must not be empty")
+        if not registry_api_key.strip():
+            raise ValueError("SIMULATOR_API_KEY must not be empty")
+
         return cls(
             publish_rate=publish_rate,
             vehicle_count=vehicle_count,
-            vehicles_file=vehicles_file,
-            routes_file=routes_file,
             fault_probability=fault_probability,
+            registry_url=registry_url,
+            registry_api_key=registry_api_key,
         )

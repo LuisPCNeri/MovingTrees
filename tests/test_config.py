@@ -6,9 +6,9 @@ from simulator.config import SimulatorConfig
 def test_defaults(monkeypatch):
     monkeypatch.delenv("PUBLISH_RATE", raising=False)
     monkeypatch.delenv("VEHICLE_COUNT", raising=False)
-    monkeypatch.delenv("VEHICLES_FILE", raising=False)
-    monkeypatch.delenv("ROUTES_FILE", raising=False)
     monkeypatch.delenv("FAULT_PROBABILITY", raising=False)
+    monkeypatch.delenv("SIMULATOR_REGISTRY_URL", raising=False)
+    monkeypatch.delenv("SIMULATOR_API_KEY", raising=False)
 
     assert SimulatorConfig.from_env() == SimulatorConfig(
         publish_rate=1.0,
@@ -16,16 +16,16 @@ def test_defaults(monkeypatch):
     )
 
 
-def test_reads_registry_path(monkeypatch):
-    monkeypatch.setenv("VEHICLES_FILE", "/data/fleet.json")
+def test_reads_registry_settings(monkeypatch):
+    monkeypatch.setenv(
+        "SIMULATOR_REGISTRY_URL",
+        "http://backend:8080/internal/simulator/fleet",
+    )
+    monkeypatch.setenv("SIMULATOR_API_KEY", "secret")
 
-    assert SimulatorConfig.from_env().vehicles_file == "/data/fleet.json"
-
-
-def test_reads_routes_path(monkeypatch):
-    monkeypatch.setenv("ROUTES_FILE", "/data/routes.json")
-
-    assert SimulatorConfig.from_env().routes_file == "/data/routes.json"
+    config = SimulatorConfig.from_env()
+    assert config.registry_url == "http://backend:8080/internal/simulator/fleet"
+    assert config.registry_api_key == "secret"
 
 
 def test_reads_fault_probability(monkeypatch):

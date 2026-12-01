@@ -1,4 +1,3 @@
-import json
 from unittest.mock import Mock
 
 import pytest
@@ -24,29 +23,23 @@ def publisher():
     return Mock()
 
 
-def test_loads_hub_coordinates(tmp_path):
-    path = tmp_path / "routes.json"
-    path.write_text(
-        json.dumps(
-            [
-                {
-                    "municipality": "demo-municipality",
-                    "hub": "central-hub",
-                    "latitude": 38.7,
-                    "longitude": -9.1,
-                },
-                {
-                    "municipality": "demo-municipality",
-                    "hub": "botanical-hub",
-                    "latitude": 38.71,
-                    "longitude": -9.11,
-                },
-            ]
-        ),
-        encoding="utf-8",
-    )
-
-    assert load_hub_locations(path) == {
+def test_loads_hub_coordinates():
+    assert load_hub_locations(
+        [
+            {
+                "municipality": "demo-municipality",
+                "hub": "central-hub",
+                "latitude": 38.7,
+                "longitude": -9.1,
+            },
+            {
+                "municipality": "demo-municipality",
+                "hub": "botanical-hub",
+                "latitude": 38.71,
+                "longitude": -9.11,
+            },
+        ]
+    ) == {
         ("demo-municipality", "central-hub"): HubLocation(38.7, -9.1),
         ("demo-municipality", "botanical-hub"): HubLocation(38.71, -9.11),
     }

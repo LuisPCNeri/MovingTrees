@@ -1,7 +1,6 @@
 import json
 import math
 from dataclasses import dataclass
-from pathlib import Path
 
 
 @dataclass(frozen=True)
@@ -10,17 +9,9 @@ class HubLocation:
     longitude: float
 
 
-def load_hub_locations(path):
-    path = Path(path)
-    try:
-        records = json.loads(path.read_text(encoding="utf-8"))
-    except OSError as error:
-        raise ValueError(f"Unable to read route file {path}: {error}") from error
-    except json.JSONDecodeError as error:
-        raise ValueError(f"Invalid JSON in route file {path}: {error}") from error
-
+def load_hub_locations(records):
     if not isinstance(records, list) or not records:
-        raise ValueError("Route file must contain a non-empty array of hubs")
+        raise ValueError("Fleet registry must contain a non-empty array of hubs")
 
     locations = {}
     for index, record in enumerate(records):

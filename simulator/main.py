@@ -12,8 +12,7 @@ from simulator.generators.fault import FaultGenerator
 from simulator.generators.gps import GPSGenerator
 from simulator.generators.lock import LockGenerator
 from simulator.publisher import TelemetryPublisher
-from simulator.registry import load_vehicles
-from simulator.routes import load_hub_locations
+from simulator.registry import fetch_registry
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -98,8 +97,10 @@ def run(
 def main():
     try:
         config = SimulatorConfig.from_env()
-        vehicles = load_vehicles(config.vehicles_file)
-        hub_locations = load_hub_locations(config.routes_file)
+        vehicles, hub_locations = fetch_registry(
+            config.registry_url,
+            config.registry_api_key,
+        )
         if config.vehicle_count > len(vehicles):
             raise ValueError(
                 f"VEHICLE_COUNT ({config.vehicle_count}) exceeds the number "
