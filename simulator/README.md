@@ -26,8 +26,10 @@ GPS advances at 4 m/s and dwells at each hub for 60 seconds. Battery starts at a
 seedable random level from 50–100% of each vehicle’s configured capacity, drains
 10 Wh per kilometre while moving, and charges at 360 W while at a hub. Vehicles
 start locked, unlock when movement begins, and lock once when arriving at a hub.
-Faults use the shared schema's allowed types and severities and occur at the
-configured probability per vehicle tick.
+Faults occur at the configured probability per vehicle tick. Severity is tied
+to the fault type: brake failures are always critical, GPS failures are low or
+medium, lock failures are medium or high, and motor/battery failures are high or
+critical.
 
 Run tests with `python -m pytest`. The MQTT integration test requires Docker
 Compose and uses a temporary Mosquitto service.

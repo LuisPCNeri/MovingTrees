@@ -1,5 +1,5 @@
 import json
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 from pathlib import Path
 
 import pytest
@@ -29,6 +29,10 @@ def test_fault_types_and_severities_are_from_the_shared_allowed_values():
         FaultGenerator.ALLOWED_FAULT_TYPES
     )
     assert {event["severity"] for event in events} <= set(FaultGenerator.SEVERITIES)
+    assert all(
+        event["severity"] in FaultGenerator.FAULT_SEVERITIES[event["fault_type"]]
+        for event in events
+    )
 
 
 def test_fault_type_list_matches_shared_schema():
@@ -43,6 +47,39 @@ def test_fault_type_list_matches_shared_schema():
     ]
 
     assert list(FaultGenerator.ALLOWED_FAULT_TYPES) == schema_types
+
+
+def test_fault_severity_map_matches_shared_schema():
+    schema = json.loads(Path(SCHEMA_PATH).read_text(encoding="utf-8"))
+    fault_schema = next(
+        branch
+        for branch in schema["oneOf"]
+        if branch["properties"]["event_type"]["const"] == "fault"
+    )
+    severity_branches = fault_schema["properties"]["data"]["oneOf"]
+    schema_map = {
+        branch["properties"]["fault_type"]["const"]: tuple(
+            branch["properties"]["severity"]["enum"]
+        )
+        for branch in severity_branches
+    }
+
+    assert schema_map == FaultGenerator.FAULT_SEVERITIES
+
+
+def test_brake_failures_are_always_critical():
+    generator = FaultGenerator(Mock(), probability=1, seed=42)
+    with (
+        patch.object(generator.random, "random", return_value=0),
+        patch.object(
+            generator.random,
+            "choice",
+            side_effect=["brake_failure", "critical"],
+        ),
+    ):
+        event = generator.tick(VEHICLE)
+
+    assert event == {"fault_type": "brake_failure", "severity": "critical"}
 
 
 def test_fault_frequency_is_seeded_and_respects_probability():

@@ -15,6 +15,13 @@ class FaultGenerator(TelemetryGenerator):
         "lock_failure",
     )
     SEVERITIES = ("low", "medium", "high", "critical")
+    FAULT_SEVERITIES = {
+        "motor_overheat": ("high", "critical"),
+        "battery_failure": ("high", "critical"),
+        "gps_failure": ("low", "medium"),
+        "brake_failure": ("critical",),
+        "lock_failure": ("medium", "high"),
+    }
 
     def __init__(self, publisher, probability=0.01, seed=None):
         super().__init__(publisher)
@@ -27,9 +34,10 @@ class FaultGenerator(TelemetryGenerator):
         if self.random.random() >= self.probability:
             return None
 
+        fault_type = self.random.choice(self.ALLOWED_FAULT_TYPES)
         data = {
-            "fault_type": self.random.choice(self.ALLOWED_FAULT_TYPES),
-            "severity": self.random.choice(self.SEVERITIES),
+            "fault_type": fault_type,
+            "severity": self.random.choice(self.FAULT_SEVERITIES[fault_type]),
         }
         self._publish(vehicle, data)
         return data

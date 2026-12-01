@@ -83,6 +83,17 @@ def test_rejects_invalid_payload_before_publishing(publisher, mqtt_client):
     mqtt_client.publish.assert_not_called()
 
 
+def test_rejects_fault_severity_not_valid_for_its_type(publisher, mqtt_client):
+    with pytest.raises(ValidationError):
+        publisher.publish(
+            Vehicle("MT-EB-01", "demo-municipality", "central-hub"),
+            "fault",
+            {"fault_type": "brake_failure", "severity": "low"},
+        )
+
+    mqtt_client.publish.assert_not_called()
+
+
 def test_rejects_invalid_mqtt_topic_segments(publisher, mqtt_client):
     with pytest.raises(ValueError, match="topic segments"):
         publisher.publish(

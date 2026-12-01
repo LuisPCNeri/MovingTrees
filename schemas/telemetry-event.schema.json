@@ -128,6 +128,38 @@
               "enum": ["low", "medium", "high", "critical"]
             }
           },
+          "oneOf": [
+            {
+              "properties": {
+                "fault_type": {"const": "motor_overheat"},
+                "severity": {"enum": ["high", "critical"]}
+              }
+            },
+            {
+              "properties": {
+                "fault_type": {"const": "battery_failure"},
+                "severity": {"enum": ["high", "critical"]}
+              }
+            },
+            {
+              "properties": {
+                "fault_type": {"const": "gps_failure"},
+                "severity": {"enum": ["low", "medium"]}
+              }
+            },
+            {
+              "properties": {
+                "fault_type": {"const": "brake_failure"},
+                "severity": {"enum": ["critical"]}
+              }
+            },
+            {
+              "properties": {
+                "fault_type": {"const": "lock_failure"},
+                "severity": {"enum": ["medium", "high"]}
+              }
+            }
+          ],
           "additionalProperties": false
         }
       }
