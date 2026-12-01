@@ -24,7 +24,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://database:5432/${POSTGRES_DB:-movingtrees}
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-movingtrees}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-movingtrees}
-      SIMULATOR_API_KEY: ${SIMULATOR_API_KEY:-local-simulator-api-key}
+      SIMULATOR_API_KEY: ${SIMULATOR_API_KEY:?Set SIMULATOR_API_KEY in .env}
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
     ports:
       - "${BACKEND_PORT:-8081}:8080"
@@ -51,11 +51,16 @@ services:
 
   broker:
     image: eclipse-mosquitto:2
+    environment:
+      MQTT_SIMULATOR_PASSWORD: ${MQTT_SIMULATOR_PASSWORD:?Set MQTT_SIMULATOR_PASSWORD in .env}
+      MQTT_VIEWER_PASSWORD: ${MQTT_VIEWER_PASSWORD:?Set MQTT_VIEWER_PASSWORD in .env}
+    entrypoint: ["/bin/sh", "/mosquitto/config/entrypoint.sh"]
+    command: ["/usr/sbin/mosquitto", "-c", "/mosquitto/config/mosquitto.conf"]
     ports:
       - "${MQTT_PORT:-1883}:1883"
     volumes:
       - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
-      - ./mosquitto/passwd:/mosquitto/config/passwd:ro
+      - ./mosquitto/entrypoint.sh:/mosquitto/config/entrypoint.sh:ro
       - ./mosquitto/acl:/mosquitto/config/acl:ro
     restart: unless-stopped
 
@@ -66,11 +71,11 @@ services:
       VEHICLE_COUNT: ${VEHICLE_COUNT:-10}
       FAULT_PROBABILITY: ${FAULT_PROBABILITY:-0.01}
       SIMULATOR_REGISTRY_URL: http://backend:8080/internal/simulator/fleet
-      SIMULATOR_API_KEY: ${SIMULATOR_API_KEY:-local-simulator-api-key}
+      SIMULATOR_API_KEY: ${SIMULATOR_API_KEY:?Set SIMULATOR_API_KEY in .env}
       MQTT_HOST: broker
       MQTT_PORT: 1883
       MQTT_USERNAME: simulator
-      MQTT_PASSWORD: ${MQTT_PASSWORD:-demo-simulator-password}
+      MQTT_PASSWORD: ${MQTT_SIMULATOR_PASSWORD:?Set MQTT_SIMULATOR_PASSWORD in .env}
     depends_on:
       broker:
         condition: service_started

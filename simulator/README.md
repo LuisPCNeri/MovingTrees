@@ -8,7 +8,9 @@ Run the project services, simulator, and Mosquitto with `docker compose up --bui
 | `VEHICLE_COUNT` | `10` | Positive integer number of simulated vehicles |
 | `FAULT_PROBABILITY` | `0.01` | Probability from 0 to 1 per vehicle fault-generator tick |
 | `SIMULATOR_REGISTRY_URL` | `http://localhost:8080/internal/simulator/fleet` | Backend fleet registry endpoint |
-| `SIMULATOR_API_KEY` | `local-simulator-api-key` | Shared key for the backend registry endpoint |
+| `SIMULATOR_API_KEY` | Required in `.env` | Shared key for the backend registry endpoint |
+| `MQTT_SIMULATOR_PASSWORD` | Required in `.env` | MQTT password for publishing telemetry |
+| `MQTT_VIEWER_PASSWORD` | Required in `.env` | MQTT password for read-only telemetry subscribers |
 
 Set the variables before starting or restarting the simulator container to
 apply new values. Invalid values prevent the simulator from starting.
@@ -17,10 +19,10 @@ registry at startup. Vehicle serials must be unique, every vehicle must have a
 valid hub, and the configured vehicle count cannot exceed the registered fleet.
 
 Events use `telemetry/<municipality>/<serial>` and are validated against
-`schemas/telemetry-event.schema.json` before publishing. The Compose setup uses
-development-only MQTT credentials (`simulator` / `demo-simulator-password`
-for publishing and `viewer` / `demo-viewer-password` for subscribing). If you
-change the publisher password, update `mosquitto/passwd` to match.
+`schemas/telemetry-event.schema.json` before publishing. Copy `.env.example` to
+`.env` and replace the placeholders; Mosquitto generates its password file at
+container startup from `MQTT_SIMULATOR_PASSWORD` and `MQTT_VIEWER_PASSWORD`.
+Do not commit `.env` or a generated password file.
 
 GPS advances at 4 m/s and dwells at each hub for 60 seconds. Battery starts at a
 seedable random level from 50–100% of each vehicle’s configured capacity, drains

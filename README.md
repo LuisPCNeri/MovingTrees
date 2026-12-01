@@ -19,8 +19,8 @@ MovingTrees is a fleet-as-a-service platform that helps municipalities maintain 
 
 ## Run with Docker Compose
 
-Copy `.env.example` to `.env`, then start the frontend, backend, PostgreSQL,
-telemetry simulator, and Mosquitto:
+Copy `.env.example` to `.env`, replace the placeholder credentials, then start
+the frontend, backend, PostgreSQL, telemetry simulator, and Mosquitto:
 
 ```sh
 docker compose up --build
@@ -30,5 +30,7 @@ The frontend is available at <http://localhost:3000>, the backend at
 <http://localhost:8081>, PostgreSQL at `localhost:5433`, and MQTT at
 `localhost:1883`. Compose uses development-only database credentials by
 default; override them with `POSTGRES_DB`, `POSTGRES_USER`, and
-`POSTGRES_PASSWORD`. Host ports can be changed with `FRONTEND_PORT`,
-`BACKEND_PORT`, `POSTGRES_PORT`, and `MQTT_PORT` if the defaults are occupied.
+`POSTGRES_PASSWORD`. MQTT passwords and `SIMULATOR_API_KEY` are required in
+`.env`. Host ports can be changed with `FRONTEND_PORT`, `BACKEND_PORT`,
+`POSTGRES_PORT`, and `MQTT_PORT` if the defaults are occupied. Never commit
+`.env`.

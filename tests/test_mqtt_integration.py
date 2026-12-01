@@ -91,13 +91,25 @@ def registry_server():
         server.server_close()
 
 
+def compose_environment():
+    environment = os.environ.copy()
+    environment.update(
+        MQTT_SIMULATOR_PASSWORD="demo-simulator-password",
+        MQTT_VIEWER_PASSWORD="demo-viewer-password",
+        SIMULATOR_API_KEY=REGISTRY_API_KEY,
+    )
+    return environment
+
+
 @pytest.fixture(scope="module")
 def mosquitto():
     project = f"mt165-test-{os.getpid()}"
     compose = ["docker", "compose", "-p", project, "-f", str(ROOT / "compose.yaml")]
+    environment = compose_environment()
     subprocess.run(
         [*compose, "up", "-d", "broker"],
         cwd=ROOT,
+        env=environment,
         check=True,
         stdout=subprocess.DEVNULL,
     )
@@ -116,6 +128,7 @@ def mosquitto():
         subprocess.run(
             [*compose, "down", "--volumes", "--remove-orphans"],
             cwd=ROOT,
+            env=environment,
             check=False,
             stdout=subprocess.DEVNULL,
         )

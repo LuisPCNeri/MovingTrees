@@ -1,4 +1,5 @@
 .git
+.env
 .agent_tools
 .pytest_cache
 __pycache__
