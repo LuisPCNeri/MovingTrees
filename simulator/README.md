@@ -23,9 +23,9 @@ for publishing and `viewer` / `demo-viewer-password` for subscribing). If you
 change the publisher password, update `mosquitto/passwd` to match.
 
 GPS advances at 4 m/s and dwells at each hub for 60 seconds. Battery starts at a
-seedable random level from 50–100%, drains 2 percentage points per kilometre
-while moving, and charges 0.02 points per second while at a hub. Vehicles start
-locked, unlock when movement begins, and lock once when arriving at a hub.
+seedable random level from 50–100% of each vehicle’s configured capacity, drains
+10 Wh per kilometre while moving, and charges at 360 W while at a hub. Vehicles
+start locked, unlock when movement begins, and lock once when arriving at a hub.
 Faults use the shared schema's allowed types and severities and occur at the
 configured probability per vehicle tick.
 

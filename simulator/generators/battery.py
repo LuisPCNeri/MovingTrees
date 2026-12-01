@@ -14,22 +14,22 @@ class BatteryGenerator(TelemetryGenerator):
         publisher,
         seed=None,
         speed_meters_per_second=4.0,
-        drain_percent_per_kilometer=2.0,
-        recharge_percent_per_second=0.02,
+        drain_wh_per_kilometer=10.0,
+        recharge_watts=360.0,
     ):
         super().__init__(publisher)
         rates = (
             speed_meters_per_second,
-            drain_percent_per_kilometer,
-            recharge_percent_per_second,
+            drain_wh_per_kilometer,
+            recharge_watts,
         )
         if any(not math.isfinite(rate) or rate <= 0 for rate in rates):
             raise ValueError("Battery rates must be positive finite numbers")
         self.random = random.Random(seed)
         self.speed_meters_per_second = speed_meters_per_second
-        self.drain_percent_per_kilometer = drain_percent_per_kilometer
-        self.recharge_percent_per_second = recharge_percent_per_second
-        self.levels = {}
+        self.drain_wh_per_kilometer = drain_wh_per_kilometer
+        self.recharge_watts = recharge_watts
+        self.energy_wh = {}
 
     def tick(self, vehicle, elapsed_seconds=1.0, context=None):
         if not math.isfinite(elapsed_seconds) or elapsed_seconds <= 0:
@@ -37,23 +37,30 @@ class BatteryGenerator(TelemetryGenerator):
         if context is None or "gps" not in context:
             raise ValueError("Battery generation requires the latest GPS state")
 
-        if vehicle.serial not in self.levels:
-            self.levels[vehicle.serial] = self.random.uniform(
+        capacity_wh = vehicle.battery_capacity_wh
+        if not isinstance(capacity_wh, int) or capacity_wh <= 0:
+            raise ValueError("Vehicle battery capacity must be a positive integer")
+
+        if vehicle.serial not in self.energy_wh:
+            initial_level = self.random.uniform(
                 self.INITIAL_MIN_PERCENT,
                 self.INITIAL_MAX_PERCENT,
             )
-        level = self.levels[vehicle.serial]
+            self.energy_wh[vehicle.serial] = capacity_wh * initial_level / 100
+
+        energy_wh = self.energy_wh[vehicle.serial]
         gps_data = context["gps"]
         if gps_data["moving"]:
             distance_kilometers = (
                 self.speed_meters_per_second * elapsed_seconds / 1000
             )
-            level -= self.drain_percent_per_kilometer * distance_kilometers
+            energy_wh -= self.drain_wh_per_kilometer * distance_kilometers
         elif gps_data["hub_id"] is not None:
-            level += self.recharge_percent_per_second * elapsed_seconds
+            energy_wh += self.recharge_watts * elapsed_seconds / 3600
 
-        level = min(100.0, max(0.0, level))
-        self.levels[vehicle.serial] = level
+        energy_wh = min(float(capacity_wh), max(0.0, energy_wh))
+        self.energy_wh[vehicle.serial] = energy_wh
+        level = energy_wh / capacity_wh * 100
         data = {"battery_level": level}
         self._publish(vehicle, data)
         return data
