@@ -18,11 +18,16 @@ import org.springframework.test.util.ReflectionTestUtils;
 import pt.ua.MovingTree.dtos.CreateHubRequest;
 import pt.ua.MovingTree.dtos.HubResponse;
 import pt.ua.MovingTree.dtos.HubOccupancyRow;
+import pt.ua.MovingTree.dtos.HubDetailsResponse;
 import pt.ua.MovingTree.entities.Hub;
 import pt.ua.MovingTree.entities.Municipality;
+import pt.ua.MovingTree.entities.Vehicle;
+import pt.ua.MovingTree.entities.VehicleType;
+import pt.ua.MovingTree.enums.VehicleStatus;
 import pt.ua.MovingTree.exceptions.DuplicateHubNameException;
 import pt.ua.MovingTree.repositories.HubRepository;
 import pt.ua.MovingTree.repositories.MunicipalityRepository;
+import pt.ua.MovingTree.repositories.VehicleRepository;
 import pt.ua.MovingTree.security.CallerGuard;
 
 @ExtendWith(MockitoExtension.class)
@@ -32,6 +37,8 @@ class HubServiceTest {
     private HubRepository hubRepository;
     @Mock
     private MunicipalityRepository municipalityRepository;
+    @Mock
+    private VehicleRepository vehicleRepository;
     @Mock
     private CallerGuard callerGuard;
     @InjectMocks
@@ -86,5 +93,30 @@ class HubServiceTest {
         assertEquals(1, response.size());
         assertEquals(5L, response.getFirst().occupancy());
         assertEquals("Caller municipality", response.getFirst().municipality());
+    }
+
+    @Test
+    @DisplayName("Maps hub details and assigned vehicles into the response")
+    void mapsHubDetailsAndVehiclesIntoResponse() {
+        Municipality municipality = new Municipality("Caller municipality");
+        ReflectionTestUtils.setField(municipality, "id", 42L);
+        Hub hub = new Hub(municipality, "Central", 38.7, -9.1, true);
+        ReflectionTestUtils.setField(hub, "id", 7L);
+        VehicleType vehicleType = new VehicleType("E-Scooter", 500, 120, 80, municipality);
+        ReflectionTestUtils.setField(vehicleType, "id", 3L);
+        Vehicle vehicle = new Vehicle("VH-001", vehicleType, hub, VehicleStatus.AVAILABLE, municipality);
+        ReflectionTestUtils.setField(vehicle, "id", 9L);
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(hubRepository.findByIdAndMunicipality_Id(7L, 42L)).thenReturn(java.util.Optional.of(hub));
+        when(vehicleRepository.findAllByHub_IdAndMunicipality_IdAndDeletedFalseOrderByIdAsc(7L, 42L))
+                .thenReturn(List.of(vehicle));
+        when(hubRepository.countVehiclesByHubId(7L)).thenReturn(1L);
+
+        HubDetailsResponse response = service.getById(7L);
+
+        assertEquals(7L, response.id());
+        assertEquals(1L, response.occupancy());
+        assertEquals(1, response.vehicles().size());
+        assertEquals("VH-001", response.vehicles().getFirst().uniqueSerial());
     }
 }

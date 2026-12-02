@@ -14,6 +14,7 @@ import pt.ua.MovingTree.dtos.ApiError;
 import pt.ua.MovingTree.exceptions.DuplicateUsernameException;
 import pt.ua.MovingTree.exceptions.DuplicateHubNameException;
 import pt.ua.MovingTree.exceptions.ForbiddenOperationException;
+import pt.ua.MovingTree.exceptions.HubNotFoundException;
 import pt.ua.MovingTree.exceptions.InvalidCredentialsException;
 import pt.ua.MovingTree.exceptions.InvalidPagingException;
 import pt.ua.MovingTree.exceptions.InvalidUserUpdateException;
@@ -76,7 +77,12 @@ public class ApiExceptionHandler {
         return ApiError.of(exception.getMessage());
     }
 
-    @ExceptionHandler({UserNotFoundException.class, VehicleTypeNotFoundException.class, VehicleNotFoundException.class})
+    @ExceptionHandler({
+        UserNotFoundException.class,
+        VehicleTypeNotFoundException.class,
+        VehicleNotFoundException.class,
+        HubNotFoundException.class
+    })
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public ApiError handleNotFound(RuntimeException exception) {
         return ApiError.of(exception.getMessage());

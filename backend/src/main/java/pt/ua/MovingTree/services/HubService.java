@@ -4,12 +4,16 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pt.ua.MovingTree.dtos.CreateHubRequest;
+import pt.ua.MovingTree.dtos.HubDetailsResponse;
 import pt.ua.MovingTree.dtos.HubResponse;
+import pt.ua.MovingTree.dtos.VehicleResponse;
 import pt.ua.MovingTree.entities.Hub;
 import pt.ua.MovingTree.entities.Municipality;
 import pt.ua.MovingTree.exceptions.DuplicateHubNameException;
+import pt.ua.MovingTree.exceptions.HubNotFoundException;
 import pt.ua.MovingTree.repositories.HubRepository;
 import pt.ua.MovingTree.repositories.MunicipalityRepository;
+import pt.ua.MovingTree.repositories.VehicleRepository;
 import pt.ua.MovingTree.security.CallerGuard;
 
 @Service
@@ -17,14 +21,17 @@ import pt.ua.MovingTree.security.CallerGuard;
 public class HubService {
     private final HubRepository hubRepository;
     private final MunicipalityRepository municipalityRepository;
+    private final VehicleRepository vehicleRepository;
     private final CallerGuard callerGuard;
 
     public HubService(
             HubRepository hubRepository,
             MunicipalityRepository municipalityRepository,
+            VehicleRepository vehicleRepository,
             CallerGuard callerGuard) {
         this.hubRepository = hubRepository;
         this.municipalityRepository = municipalityRepository;
+        this.vehicleRepository = vehicleRepository;
         this.callerGuard = callerGuard;
     }
 
@@ -46,5 +53,18 @@ public class HubService {
         return hubRepository.findAllWithOccupancyByMunicipalityId(municipalityId).stream()
                 .map(HubResponse::from)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public HubDetailsResponse getById(Long id) {
+        Long municipalityId = callerGuard.requireFleetOperator();
+        Hub hub = hubRepository.findByIdAndMunicipality_Id(id, municipalityId)
+                .orElseThrow(() -> new HubNotFoundException(id));
+        List<VehicleResponse> vehicles = vehicleRepository
+                .findAllByHub_IdAndMunicipality_IdAndDeletedFalseOrderByIdAsc(id, municipalityId)
+                .stream()
+                .map(VehicleResponse::from)
+                .toList();
+        return HubDetailsResponse.from(hub, hubRepository.countVehiclesByHubId(id), vehicles);
     }
 }

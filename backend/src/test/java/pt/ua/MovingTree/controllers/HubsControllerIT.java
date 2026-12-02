@@ -152,6 +152,46 @@ class HubsControllerIT extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.length()").value(0));
     }
 
+    @Test
+    @DisplayName("Returns a hub with its assigned vehicles and occupancy")
+    void returnsHubDetailsWithVehicles() throws Exception {
+        long municipalityId = municipality(jdbc, "hub-details-owner");
+        long hubId = insertHub(municipalityId, "Detail hub");
+        long vehicleTypeId = jdbc.queryForObject("""
+                insert into vehicle_type (name, battery_capacity, max_load, autonomy, municipality_id)
+                values ('hub-details-type', 500, 120, 80, ?) returning id
+                """, Long.class, municipalityId);
+        jdbc.update("""
+                insert into vehicle (unique_serial, vehicle_type_id, hub_id, status, municipality_id)
+                values ('HUB-DETAIL-VEHICLE', ?, ?, 'AVAILABLE', ?)
+                """, vehicleTypeId, hubId, municipalityId);
+
+        mockMvc.perform(get("/hubs/{id}", hubId)
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(hubId))
+                .andExpect(jsonPath("$.name").value("Detail hub"))
+                .andExpect(jsonPath("$.municipality").value("hub-details-owner"))
+                .andExpect(jsonPath("$.occupancy").value(1))
+                .andExpect(jsonPath("$.vehicles.length()").value(1))
+                .andExpect(jsonPath("$.vehicles[0].uniqueSerial").value("HUB-DETAIL-VEHICLE"));
+    }
+
+    @Test
+    @DisplayName("Returns not found for a missing or foreign municipality hub")
+    void returnsNotFoundForMissingOrForeignHub() throws Exception {
+        long municipalityA = municipality(jdbc, "hub-details-a");
+        long municipalityB = municipality(jdbc, "hub-details-b");
+        long foreignHubId = insertHub(municipalityB, "Foreign detail hub");
+
+        mockMvc.perform(get("/hubs/{id}", 999999L)
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityA)))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/hubs/{id}", foreignHubId)
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityA)))
+                .andExpect(status().isNotFound());
+    }
+
     private String validRequest() {
         return """
                 {"name":"Central Hub","latitude":38.7223,"longitude":-9.1393,"greenSpace":true}
