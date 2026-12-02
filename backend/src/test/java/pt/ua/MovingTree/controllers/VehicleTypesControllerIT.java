@@ -12,6 +12,7 @@ import static pt.ua.MovingTree.support.IdentityTestData.municipality;
 import java.util.stream.Stream;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -40,6 +41,7 @@ class VehicleTypesControllerIT extends PostgresIntegrationTest {
     private EntityManager entityManager;
 
     @Test
+    @DisplayName("Creates a vehicle type in the caller's municipality")
     void createsVehicleTypeOnceInCallersMunicipality() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-type-create");
 
@@ -62,6 +64,7 @@ class VehicleTypesControllerIT extends PostgresIntegrationTest {
 
     @ParameterizedTest
     @MethodSource("invalidPayloads")
+    @DisplayName("Rejects invalid vehicle type payload fields")
     void rejectsInvalidFields(String body, String field) throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-type-invalid-" + field + "-" + Math.abs(body.hashCode()));
         mockMvc.perform(post("/vehicle-types")
@@ -73,6 +76,7 @@ class VehicleTypesControllerIT extends PostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("Rejects non-fleet operators")
     void rejectsNonOperator() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-type-forbidden");
         mockMvc.perform(post("/vehicle-types")
@@ -85,6 +89,7 @@ class VehicleTypesControllerIT extends PostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("Lists vehicle types and returns an empty list when none exist")
     void listsVehicleTypesAndReturnsEmptyListWhenNoneExist() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-type-list-empty");
         mockMvc.perform(get("/vehicle-types")
@@ -94,6 +99,7 @@ class VehicleTypesControllerIT extends PostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("Lists only vehicle types from the caller's municipality")
     void listsOnlyVehicleTypesFromCallersMunicipality() throws Exception {
         long municipalityA = municipality(jdbc, "vehicle-type-list-a");
         long municipalityB = municipality(jdbc, "vehicle-type-list-b");
@@ -111,6 +117,7 @@ class VehicleTypesControllerIT extends PostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("Updates a vehicle type and exposes its new characteristics through linked vehicles")
     void updatesVehicleTypeAndExistingVehiclesSeeUpdatedCharacteristics() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-type-update");
         long hubId = jdbc.queryForObject("""
@@ -146,6 +153,7 @@ class VehicleTypesControllerIT extends PostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("Rejects invalid updates and returns 404 for an unknown vehicle type")
     void rejectsInvalidUpdateAndReturnsNotFoundForUnknownType() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-type-update-invalid");
         mockMvc.perform(put("/vehicle-types/999999")
@@ -166,6 +174,7 @@ class VehicleTypesControllerIT extends PostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("Deletes an unused vehicle type")
     void deletesUnusedVehicleType() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-type-delete-unused");
         long typeId = jdbc.queryForObject("""
@@ -181,6 +190,7 @@ class VehicleTypesControllerIT extends PostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("Preserves the vehicle type and foreign keys when deletion is blocked")
     void preservesVehicleTypeAndForeignKeysWhenDeletionIsBlocked() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-type-delete-blocked");
         long hubId = jdbc.queryForObject("""
@@ -212,6 +222,7 @@ class VehicleTypesControllerIT extends PostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("Returns 404 when deleting an unknown vehicle type")
     void returnsNotFoundWhenDeletingUnknownType() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-type-delete-missing");
         mockMvc.perform(delete("/vehicle-types/999999")

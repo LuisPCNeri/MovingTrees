@@ -9,6 +9,7 @@ import java.util.Set;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -31,6 +32,7 @@ class VehicleTypeRequestValidationTest {
 
     @ParameterizedTest
     @MethodSource("numericBoundaries")
+    @DisplayName("Numeric fields reject zero and negative values and accept positive values")
     void numericFieldsRejectZeroAndNegativeAndAcceptOne(String field, Integer value, boolean accepted) {
         CreateVehicleTypeRequest request = switch (field) {
             case "batteryCapacity" -> new CreateVehicleTypeRequest("E-Scooter", value, 1, 1);
@@ -50,12 +52,14 @@ class VehicleTypeRequestValidationTest {
     }
 
     @Test
+    @DisplayName("Rejects a blank vehicle type name")
     void rejectsBlankName() {
         CreateVehicleTypeRequest request = new CreateVehicleTypeRequest(" ", 1, 1, 1);
         assertEquals("name", validator.validate(request).iterator().next().getPropertyPath().toString());
     }
 
     @Test
+    @DisplayName("Accepts positive values for all numeric fields")
     void acceptsPositiveValuesForAllNumericFields() {
         CreateVehicleTypeRequest request = new CreateVehicleTypeRequest("E-Scooter", 1, 1, 1);
         assertTrue(validator.validate(request).isEmpty());

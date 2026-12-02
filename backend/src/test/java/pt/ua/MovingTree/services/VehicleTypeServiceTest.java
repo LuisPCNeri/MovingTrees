@@ -7,6 +7,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -39,6 +40,7 @@ class VehicleTypeServiceTest {
     private VehicleTypeService service;
 
     @Test
+    @DisplayName("Creates a vehicle type in the caller's municipality")
     void createsTypeInCallersMunicipality() {
         Municipality municipality = new Municipality("Operator municipality");
         ReflectionTestUtils.setField(municipality, "id", 42L);
@@ -58,6 +60,7 @@ class VehicleTypeServiceTest {
     }
 
     @Test
+    @DisplayName("Rejects non-operators before accessing repositories")
     void rejectsNonOperatorBeforeAccessingRepositories() {
         when(callerGuard.requireFleetOperator()).thenThrow(new ForbiddenOperationException("Only fleet operators"));
 
@@ -67,6 +70,7 @@ class VehicleTypeServiceTest {
     }
 
     @Test
+    @DisplayName("Updates a vehicle type and returns its new characteristics")
     void updatesTypeAndReturnsItsNewCharacteristics() {
         Municipality municipality = new Municipality("Operator municipality");
         ReflectionTestUtils.setField(municipality, "id", 42L);
@@ -87,6 +91,7 @@ class VehicleTypeServiceTest {
     }
 
     @Test
+    @DisplayName("Does not update a vehicle type outside the caller's municipality")
     void doesNotUpdateTypeOutsideCallerMunicipality() {
         when(callerGuard.requireFleetOperator()).thenReturn(42L);
         when(vehicleTypeRepository.findByIdAndMunicipality_Id(7L, 42L)).thenReturn(java.util.Optional.empty());
@@ -97,6 +102,7 @@ class VehicleTypeServiceTest {
     }
 
     @Test
+    @DisplayName("Blocks deleting a vehicle type referenced by vehicles")
     void blocksDeletingTypeWhenVehiclesReferenceIt() {
         Municipality municipality = new Municipality("Operator municipality");
         VehicleType vehicleType = new VehicleType("Used", 400, 100, 60, municipality);
@@ -111,6 +117,7 @@ class VehicleTypeServiceTest {
     }
 
     @Test
+    @DisplayName("Deletes an unused vehicle type")
     void deletesUnusedType() {
         Municipality municipality = new Municipality("Operator municipality");
         VehicleType vehicleType = new VehicleType("Unused", 400, 100, 60, municipality);

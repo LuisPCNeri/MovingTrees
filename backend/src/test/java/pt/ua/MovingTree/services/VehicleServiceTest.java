@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import java.util.Optional;
 import java.util.List;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -50,6 +51,7 @@ class VehicleServiceTest {
     private VehicleService service;
 
     @Test
+    @DisplayName("Registers a vehicle as available in the caller's municipality")
     void registersVehicleAsAvailableInCallersMunicipality() {
         Municipality municipality = municipality(42L, "Operator municipality");
         VehicleType vehicleType = new VehicleType("Scooter", 500, 120, 80, municipality);
@@ -74,6 +76,7 @@ class VehicleServiceTest {
     }
 
     @Test
+    @DisplayName("Rejects a hub from another municipality")
     void rejectsHubFromAnotherMunicipality() {
         Municipality operatorMunicipality = municipality(42L, "Operator municipality");
         VehicleType vehicleType = new VehicleType("Scooter", 500, 120, 80, operatorMunicipality);
@@ -90,6 +93,7 @@ class VehicleServiceTest {
     }
 
     @Test
+    @DisplayName("Rejects a vehicle type from another municipality")
     void rejectsVehicleTypeFromAnotherMunicipality() {
         when(callerGuard.requireFleetOperator()).thenReturn(42L);
         when(vehicleTypeRepository.findByIdAndMunicipality_Id(1L, 42L)).thenReturn(Optional.empty());
@@ -103,6 +107,7 @@ class VehicleServiceTest {
     }
 
     @Test
+    @DisplayName("Applies filter combinations and pagination limits")
     void appliesFilterCombinationsAndPaginationLimits() {
         when(callerGuard.requireFleetOperator()).thenReturn(42L);
         when(hubRepository.existsByIdAndMunicipality_Id(5L, 42L)).thenReturn(true);
@@ -122,6 +127,7 @@ class VehicleServiceTest {
     }
 
     @Test
+    @DisplayName("Rejects invalid pagination bounds")
     void rejectsInvalidPaginationBounds() {
         when(callerGuard.requireFleetOperator()).thenReturn(42L);
         assertThrows(InvalidPagingException.class, () -> service.list(null, null, null, -1, 20));
@@ -130,6 +136,7 @@ class VehicleServiceTest {
     }
 
     @Test
+    @DisplayName("Rejects filters outside the caller's municipality")
     void rejectsFiltersOutsideCallersMunicipality() {
         when(callerGuard.requireFleetOperator()).thenReturn(42L);
         when(hubRepository.existsByIdAndMunicipality_Id(5L, 42L)).thenReturn(false);
@@ -139,16 +146,19 @@ class VehicleServiceTest {
     }
 
     @Test
+    @DisplayName("Blocks updates for a reserved vehicle")
     void blocksUpdateForReservedVehicle() {
         assertUpdateBlockedForStatus(VehicleStatus.RESERVED);
     }
 
     @Test
+    @DisplayName("Blocks updates for a vehicle on an active trip")
     void blocksUpdateForVehicleOnActiveTrip() {
         assertUpdateBlockedForStatus(VehicleStatus.IN_USE);
     }
 
     @Test
+    @DisplayName("Allows a vehicle to keep its own serial")
     void sameSerialDoesNotConflictWithVehicleItself() {
         Municipality municipality = municipality(42L, "Operator municipality");
         VehicleType vehicleType = new VehicleType("Scooter", 500, 120, 80, municipality);
@@ -171,6 +181,7 @@ class VehicleServiceTest {
     }
 
     @Test
+    @DisplayName("Rejects a serial used by another vehicle")
     void rejectsSerialUsedByAnotherVehicle() {
         Municipality municipality = municipality(42L, "Operator municipality");
         Vehicle vehicle = new Vehicle(
@@ -190,16 +201,19 @@ class VehicleServiceTest {
     }
 
     @Test
+    @DisplayName("Blocks deletion for a reserved vehicle")
     void blocksDeleteForReservedVehicle() {
         assertDeleteBlockedForStatus(VehicleStatus.RESERVED);
     }
 
     @Test
+    @DisplayName("Blocks deletion for a vehicle on an active trip")
     void blocksDeleteForVehicleOnActiveTrip() {
         assertDeleteBlockedForStatus(VehicleStatus.IN_USE);
     }
 
     @Test
+    @DisplayName("Soft-deletes an idle vehicle without removing it")
     void softDeletesIdleVehicleWithoutRemovingIt() {
         Municipality municipality = municipality(42L, "Operator municipality");
         Vehicle vehicle = new Vehicle(

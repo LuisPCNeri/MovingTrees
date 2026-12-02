@@ -8,6 +8,7 @@ import static pt.ua.MovingTree.support.IdentityTestData.municipality;
 
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -21,6 +22,7 @@ class VehicleSchemaIT extends PostgresIntegrationTest {
     private JdbcTemplate jdbc;
 
     @Test
+    @DisplayName("Migration creates vehicle tables, columns, and constraints")
     void migrationCreatesVehicleTablesColumnsAndConstraints() {
         assertEquals(Set.of("hub", "vehicle_type", "vehicle"), jdbc.queryForList("""
                 select table_name from information_schema.tables
@@ -64,6 +66,7 @@ class VehicleSchemaIT extends PostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("Unique serials and positive vehicle characteristics are enforced")
     void uniqueSerialAndPositiveCharacteristicsAreEnforced() {
         long municipalityId = municipality(jdbc, "vehicle-schema-unique");
         long hubId = hub(municipalityId, "unique-hub");
@@ -88,6 +91,7 @@ class VehicleSchemaIT extends PostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("Soft delete retains all vehicle foreign keys")
     void softDeleteRetainsAllVehicleForeignKeys() {
         long municipalityId = municipality(jdbc, "vehicle-schema-soft-delete");
         long hubId = hub(municipalityId, "soft-delete-hub");

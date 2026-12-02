@@ -2,6 +2,7 @@ package pt.ua.MovingTree.dtos;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 import pt.ua.MovingTree.entities.Hub;
@@ -12,6 +13,7 @@ import pt.ua.MovingTree.enums.VehicleStatus;
 
 class VehicleResponseTest {
     @Test
+    @DisplayName("Maps vehicle details including type characteristics")
     void mapsVehicleDetailsIncludingTypeCharacteristics() {
         Municipality municipality = new Municipality("Lisbon");
         ReflectionTestUtils.setField(municipality, "id", 3L);

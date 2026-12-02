@@ -12,6 +12,7 @@ import static pt.ua.MovingTree.support.IdentityTestData.municipality;
 import java.util.stream.Stream;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -40,6 +41,7 @@ class VehiclesControllerIT extends PostgresIntegrationTest {
     private EntityManager entityManager;
 
     @Test
+    @DisplayName("Registers a vehicle and persists it in the database")
     void registersVehicleAndPersistsItInTheDatabase() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-register");
         long typeId = vehicleType(municipalityId, "register-type");
@@ -71,6 +73,7 @@ class VehiclesControllerIT extends PostgresIntegrationTest {
 
     @ParameterizedTest
     @MethodSource("invalidBodies")
+    @DisplayName("Rejects missing or blank required vehicle fields")
     void rejectsMissingOrBlankRequiredFields(String body, String field) throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-register-invalid-" + field + "-" + Math.abs(body.hashCode()));
         mockMvc.perform(post("/vehicles")
@@ -82,6 +85,7 @@ class VehiclesControllerIT extends PostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("Returns a conflict naming the duplicate serial field")
     void duplicateSerialReturnsConflictNamingTheField() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-register-duplicate");
         long typeId = vehicleType(municipalityId, "duplicate-type");
@@ -100,6 +104,7 @@ class VehiclesControllerIT extends PostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("Rejects a hub from another municipality")
     void rejectsHubFromAnotherMunicipality() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-register-hub-owner");
         long otherMunicipalityId = municipality(jdbc, "vehicle-register-hub-foreign");
@@ -115,6 +120,7 @@ class VehiclesControllerIT extends PostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("Lists only the caller's vehicles and combines filters")
     void listsOnlyCallersVehiclesAndCombinesFilters() throws Exception {
         long municipalityA = municipality(jdbc, "vehicle-list-a");
         long municipalityB = municipality(jdbc, "vehicle-list-b");
@@ -157,6 +163,7 @@ class VehiclesControllerIT extends PostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("Returns 400 for invalid fleet filters")
     void invalidFleetFiltersReturnBadRequest() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-list-invalid");
         mockMvc.perform(get("/vehicles").param("status", "NOT_A_STATUS")
@@ -175,6 +182,7 @@ class VehiclesControllerIT extends PostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("Returns an empty page when no vehicles match")
     void returnsEmptyPageWhenNoVehiclesMatch() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-list-empty");
         mockMvc.perform(get("/vehicles").param("status", "IN_USE")
@@ -185,6 +193,7 @@ class VehiclesControllerIT extends PostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("Returns complete vehicle details")
     void returnsCompleteVehicleDetails() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-detail");
         long typeId = vehicleType(municipalityId, "detail-type");
@@ -209,6 +218,7 @@ class VehiclesControllerIT extends PostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("Returns 404 for an unknown or foreign vehicle")
     void returnsNotFoundForUnknownOrForeignVehicle() throws Exception {
         long municipalityA = municipality(jdbc, "vehicle-detail-a");
         long municipalityB = municipality(jdbc, "vehicle-detail-b");
@@ -225,6 +235,7 @@ class VehiclesControllerIT extends PostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("Updates a vehicle and persists all editable fields")
     void updatesVehicleAndPersistsAllEditableFields() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-update");
         long typeA = vehicleType(municipalityId, "update-type-a");
@@ -255,6 +266,7 @@ class VehiclesControllerIT extends PostgresIntegrationTest {
 
     @ParameterizedTest
     @MethodSource("activeStatuses")
+    @DisplayName("Rejects updates while the vehicle is reserved or on an active trip")
     void rejectsUpdateWhileReservedOrOnActiveTrip(String activeStatus) throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-update-active-" + activeStatus);
         long typeId = vehicleType(municipalityId, "active-type-" + activeStatus);
@@ -271,6 +283,7 @@ class VehiclesControllerIT extends PostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("Rejects invalid updates and duplicate serials with field errors")
     void rejectsInvalidUpdateAndDuplicateSerialWithFieldErrors() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-update-invalid");
         long typeId = vehicleType(municipalityId, "invalid-update-type");
@@ -297,6 +310,7 @@ class VehiclesControllerIT extends PostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("Returns 404 when updating an unknown vehicle")
     void returnsNotFoundWhenUpdatingUnknownVehicle() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-update-missing");
         mockMvc.perform(put("/vehicles/999999")
@@ -309,6 +323,7 @@ class VehiclesControllerIT extends PostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("Soft-deletes an idle vehicle and preserves foreign keys")
     void softDeletesIdleVehicleAndPreservesForeignKeys() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-delete-idle");
         long typeId = vehicleType(municipalityId, "delete-idle-type");
@@ -338,6 +353,7 @@ class VehiclesControllerIT extends PostgresIntegrationTest {
 
     @ParameterizedTest
     @MethodSource("activeStatuses")
+    @DisplayName("Rejects deletion while the vehicle is reserved or on an active trip")
     void rejectsDeleteWhileReservedOrOnActiveTrip(String activeStatus) throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-delete-active-" + activeStatus);
         long typeId = vehicleType(municipalityId, "delete-active-type-" + activeStatus);
@@ -351,6 +367,7 @@ class VehiclesControllerIT extends PostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("Returns 404 when deleting an unknown vehicle")
     void returnsNotFoundWhenDeletingUnknownVehicle() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-delete-missing");
         mockMvc.perform(delete("/vehicles/999999")
