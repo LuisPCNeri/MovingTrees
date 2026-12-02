@@ -18,4 +18,11 @@ public class CallerGuard {
         }
         return callerContext.municipalityId();
     }
+
+    public Long requireFleetOperator() {
+        if (callerContext.role() != AppUserRole.FLEET_OPERATOR || callerContext.municipalityId() == null) {
+            throw new ForbiddenOperationException("Only fleet operators can access this operation");
+        }
+        return callerContext.municipalityId();
+    }
 }

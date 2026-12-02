@@ -1,0 +1,36 @@
+package pt.ua.MovingTree.services;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import pt.ua.MovingTree.dtos.CreateVehicleTypeRequest;
+import pt.ua.MovingTree.dtos.VehicleTypeResponse;
+import pt.ua.MovingTree.entities.Municipality;
+import pt.ua.MovingTree.entities.VehicleType;
+import pt.ua.MovingTree.repositories.MunicipalityRepository;
+import pt.ua.MovingTree.repositories.VehicleTypeRepository;
+import pt.ua.MovingTree.security.CallerGuard;
+
+@Service
+@Transactional
+public class VehicleTypeService {
+    private final VehicleTypeRepository vehicleTypeRepository;
+    private final MunicipalityRepository municipalityRepository;
+    private final CallerGuard callerGuard;
+
+    public VehicleTypeService(
+            VehicleTypeRepository vehicleTypeRepository,
+            MunicipalityRepository municipalityRepository,
+            CallerGuard callerGuard) {
+        this.vehicleTypeRepository = vehicleTypeRepository;
+        this.municipalityRepository = municipalityRepository;
+        this.callerGuard = callerGuard;
+    }
+
+    public VehicleTypeResponse create(CreateVehicleTypeRequest request) {
+        Long municipalityId = callerGuard.requireFleetOperator();
+        Municipality municipality = municipalityRepository.getReferenceById(municipalityId);
+        VehicleType vehicleType = new VehicleType(
+                request.name(), request.batteryCapacity(), request.maxLoad(), request.autonomy(), municipality);
+        return VehicleTypeResponse.from(vehicleTypeRepository.save(vehicleType));
+    }
+}
