@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { routePaged } from './paged'
 
 const STATUSES = ['AVAILABLE', 'RESERVED', 'IN_USE', 'MAINTENANCE', 'OUT_OF_SERVICE']
 const TYPES = [
@@ -21,23 +22,12 @@ const VEHICLES = Array.from({ length: 25 }, (_, i) => {
 // Mimics GET /vehicles: filters by status and typeId, then pages the result.
 async function mockFleetApi(page: Page) {
   await page.route('**/api/vehicle-types', (route) => route.fulfill({ json: TYPES }))
-  await page.route('**/api/vehicles?*', (route) => {
-    const q = new URL(route.request().url()).searchParams
-    const matches = VEHICLES.filter(
-      (v) => (!q.get('status') || v.status === q.get('status')) && (!q.get('typeId') || v.type.id === Number(q.get('typeId'))),
-    )
-    const size = Number(q.get('size') ?? 20)
-    const number = Number(q.get('page') ?? 0)
-    return route.fulfill({
-      json: {
-        content: matches.slice(number * size, (number + 1) * size),
-        page: number,
-        size,
-        totalElements: matches.length,
-        totalPages: Math.ceil(matches.length / size),
-      },
-    })
-  })
+  await routePaged(
+    page,
+    '**/api/vehicles?*',
+    VEHICLES,
+    (v, q) => (!q.get('status') || v.status === q.get('status')) && (!q.get('typeId') || v.type.id === Number(q.get('typeId'))),
+  )
 }
 
 const rows = (page: Page) => page.getByRole('table').locator('tbody tr')
