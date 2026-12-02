@@ -1,0 +1,74 @@
+package pt.ua.MovingTree.services;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
+import pt.ua.MovingTree.dtos.CreateHubRequest;
+import pt.ua.MovingTree.dtos.HubResponse;
+import pt.ua.MovingTree.entities.Hub;
+import pt.ua.MovingTree.entities.Municipality;
+import pt.ua.MovingTree.exceptions.DuplicateHubNameException;
+import pt.ua.MovingTree.repositories.HubRepository;
+import pt.ua.MovingTree.repositories.MunicipalityRepository;
+import pt.ua.MovingTree.security.CallerGuard;
+
+@ExtendWith(MockitoExtension.class)
+@DisplayName("Hub service tests")
+class HubServiceTest {
+    @Mock
+    private HubRepository hubRepository;
+    @Mock
+    private MunicipalityRepository municipalityRepository;
+    @Mock
+    private CallerGuard callerGuard;
+    @InjectMocks
+    private HubService service;
+
+    @Test
+    @DisplayName("Registers the hub in the municipality resolved from the caller session")
+    void registersHubInCallersMunicipality() {
+        Municipality municipality = new Municipality("Caller municipality");
+        ReflectionTestUtils.setField(municipality, "id", 42L);
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(hubRepository.existsByNameAndMunicipality_Id("Central", 42L)).thenReturn(false);
+        when(municipalityRepository.getReferenceById(42L)).thenReturn(municipality);
+        when(hubRepository.save(any(Hub.class))).thenAnswer(invocation -> {
+            Hub hub = invocation.getArgument(0);
+            ReflectionTestUtils.setField(hub, "id", 7L);
+            return hub;
+        });
+        when(hubRepository.countVehiclesByHubId(7L)).thenReturn(0L);
+
+        HubResponse response = service.register(new CreateHubRequest("Central", 38.7, -9.1, true));
+
+        assertEquals("Caller municipality", response.municipality());
+        assertEquals("Central", response.name());
+        assertEquals(0, response.occupancy());
+        verify(municipalityRepository).getReferenceById(42L);
+        verify(hubRepository).save(any(Hub.class));
+    }
+
+    @Test
+    @DisplayName("Rejects a duplicate name in the caller's municipality without saving")
+    void rejectsDuplicateNameInCallersMunicipality() {
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(hubRepository.existsByNameAndMunicipality_Id("Central", 42L)).thenReturn(true);
+
+        assertThrows(DuplicateHubNameException.class,
+                () -> service.register(new CreateHubRequest("Central", 0.0, 0.0, true)));
+
+        verify(municipalityRepository, never()).getReferenceById(any());
+        verify(hubRepository, never()).save(any(Hub.class));
+    }
+}

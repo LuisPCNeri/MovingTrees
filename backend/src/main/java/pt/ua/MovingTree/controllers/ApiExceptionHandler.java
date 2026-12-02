@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import pt.ua.MovingTree.dtos.ApiError;
 import pt.ua.MovingTree.exceptions.DuplicateUsernameException;
+import pt.ua.MovingTree.exceptions.DuplicateHubNameException;
 import pt.ua.MovingTree.exceptions.ForbiddenOperationException;
 import pt.ua.MovingTree.exceptions.InvalidCredentialsException;
 import pt.ua.MovingTree.exceptions.InvalidPagingException;
@@ -106,6 +107,12 @@ public class ApiExceptionHandler {
     @ResponseStatus(HttpStatus.CONFLICT)
     public ApiError handleDuplicateVehicleTypeName(DuplicateVehicleTypeNameException exception) {
         return new ApiError(exception.getMessage(), Map.of("name", "must be unique"));
+    }
+
+    @ExceptionHandler(DuplicateHubNameException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ApiError handleDuplicateHubName(DuplicateHubNameException exception) {
+        return new ApiError(exception.getMessage(), Map.of("name", "must be unique within the municipality"));
     }
 
     @ExceptionHandler(VehicleTypeInUseException.class)
