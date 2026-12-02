@@ -5,4 +5,5 @@ import pt.ua.MovingTree.entities.Vehicle;
 
 public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
     boolean existsByVehicleType_Id(Long vehicleTypeId);
+    boolean existsByUniqueSerial(String uniqueSerial);
 }

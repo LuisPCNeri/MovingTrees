@@ -20,6 +20,8 @@ import pt.ua.MovingTree.exceptions.TeamNotInMunicipalityException;
 import pt.ua.MovingTree.exceptions.UserNotFoundException;
 import pt.ua.MovingTree.exceptions.VehicleTypeNotFoundException;
 import pt.ua.MovingTree.exceptions.VehicleTypeInUseException;
+import pt.ua.MovingTree.exceptions.DuplicateVehicleSerialException;
+import pt.ua.MovingTree.exceptions.InvalidVehicleAssignmentException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
@@ -30,6 +32,12 @@ public class ApiExceptionHandler {
         exception.getBindingResult().getFieldErrors()
                 .forEach(error -> fieldErrors.putIfAbsent(error.getField(), error.getDefaultMessage()));
         return new ApiError("Validation failed", fieldErrors);
+    }
+
+    @ExceptionHandler(InvalidVehicleAssignmentException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ApiError handleInvalidVehicleAssignment(InvalidVehicleAssignmentException exception) {
+        return new ApiError(exception.getMessage(), Map.of(exception.getField(), exception.getMessage()));
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
@@ -93,5 +101,11 @@ public class ApiExceptionHandler {
     @ResponseStatus(HttpStatus.CONFLICT)
     public ApiError handleVehicleTypeInUse(VehicleTypeInUseException exception) {
         return ApiError.of(exception.getMessage());
+    }
+
+    @ExceptionHandler(DuplicateVehicleSerialException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ApiError handleDuplicateVehicleSerial(DuplicateVehicleSerialException exception) {
+        return new ApiError(exception.getMessage(), Map.of("uniqueSerial", "must be unique"));
     }
 }

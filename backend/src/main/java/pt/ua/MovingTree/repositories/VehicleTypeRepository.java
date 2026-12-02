@@ -8,4 +8,5 @@ import pt.ua.MovingTree.entities.VehicleType;
 public interface VehicleTypeRepository extends JpaRepository<VehicleType, Long> {
     List<VehicleType> findAllByMunicipality_IdOrderByNameAsc(Long municipalityId);
     Optional<VehicleType> findByIdAndMunicipality_Id(Long id, Long municipalityId);
+    boolean existsByIdAndMunicipality_Id(Long id, Long municipalityId);
 }
