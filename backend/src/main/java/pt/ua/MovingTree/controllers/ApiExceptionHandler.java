@@ -18,6 +18,12 @@ import pt.ua.MovingTree.exceptions.InvalidPagingException;
 import pt.ua.MovingTree.exceptions.InvalidUserUpdateException;
 import pt.ua.MovingTree.exceptions.TeamNotInMunicipalityException;
 import pt.ua.MovingTree.exceptions.UserNotFoundException;
+import pt.ua.MovingTree.exceptions.VehicleTypeNotFoundException;
+import pt.ua.MovingTree.exceptions.VehicleTypeInUseException;
+import pt.ua.MovingTree.exceptions.DuplicateVehicleSerialException;
+import pt.ua.MovingTree.exceptions.InvalidVehicleAssignmentException;
+import pt.ua.MovingTree.exceptions.VehicleNotFoundException;
+import pt.ua.MovingTree.exceptions.VehicleInUseException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
@@ -28,6 +34,12 @@ public class ApiExceptionHandler {
         exception.getBindingResult().getFieldErrors()
                 .forEach(error -> fieldErrors.putIfAbsent(error.getField(), error.getDefaultMessage()));
         return new ApiError("Validation failed", fieldErrors);
+    }
+
+    @ExceptionHandler(InvalidVehicleAssignmentException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ApiError handleInvalidVehicleAssignment(InvalidVehicleAssignmentException exception) {
+        return new ApiError(exception.getMessage(), Map.of(exception.getField(), exception.getMessage()));
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
@@ -60,9 +72,9 @@ public class ApiExceptionHandler {
         return ApiError.of(exception.getMessage());
     }
 
-    @ExceptionHandler(UserNotFoundException.class)
+    @ExceptionHandler({UserNotFoundException.class, VehicleTypeNotFoundException.class, VehicleNotFoundException.class})
     @ResponseStatus(HttpStatus.NOT_FOUND)
-    public ApiError handleUserNotFound(UserNotFoundException exception) {
+    public ApiError handleNotFound(RuntimeException exception) {
         return ApiError.of(exception.getMessage());
     }
 
@@ -85,5 +97,23 @@ public class ApiExceptionHandler {
             return ApiError.of(exception.getMessage());
         }
         return ApiError.of("User conflicts with existing data");
+    }
+
+    @ExceptionHandler(VehicleTypeInUseException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ApiError handleVehicleTypeInUse(VehicleTypeInUseException exception) {
+        return ApiError.of(exception.getMessage());
+    }
+
+    @ExceptionHandler(VehicleInUseException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ApiError handleVehicleInUse(VehicleInUseException exception) {
+        return ApiError.of(exception.getMessage());
+    }
+
+    @ExceptionHandler(DuplicateVehicleSerialException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ApiError handleDuplicateVehicleSerial(DuplicateVehicleSerialException exception) {
+        return new ApiError(exception.getMessage(), Map.of("uniqueSerial", "must be unique"));
     }
 }

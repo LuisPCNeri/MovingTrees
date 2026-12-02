@@ -2,43 +2,69 @@ package pt.ua.MovingTree.entities;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import java.time.Instant;
+import jakarta.persistence.UniqueConstraint;
+import pt.ua.MovingTree.enums.VehicleStatus;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 @Entity
-@Table(name = "vehicle")
+@Table(name = "vehicle", uniqueConstraints = @UniqueConstraint(
+        name = "uq_vehicle_unique_serial", columnNames = "unique_serial"))
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Vehicle {
     @Id
-    @Column(name = "serial", length = 100)
-    private String serial;
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
 
-    @ManyToOne(optional = false, fetch = FetchType.LAZY)
-    @JoinColumn(name = "municipality_id", nullable = false, updatable = false)
-    private Municipality municipality;
+    @Column(name = "unique_serial", nullable = false, length = 100)
+    private String uniqueSerial;
 
-    @ManyToOne(optional = false, fetch = FetchType.LAZY)
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "vehicle_type_id", nullable = false)
+    private VehicleType vehicleType;
+
+    @ManyToOne(optional = false)
     @JoinColumn(name = "hub_id", nullable = false)
     private Hub hub;
 
-    @Column(name = "battery_capacity_wh", nullable = false)
-    private int batteryCapacityWh;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 30)
+    private VehicleStatus status;
 
-    @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
-    private Instant createdAt;
+    @Column(name = "deleted", nullable = false)
+    private boolean deleted;
 
-    public Vehicle(String serial, Hub hub, int batteryCapacityWh) {
-        this.serial = serial;
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "municipality_id", nullable = false, updatable = false)
+    private Municipality municipality;
+
+    public Vehicle(String uniqueSerial, VehicleType vehicleType, Hub hub, VehicleStatus status, Municipality municipality) {
+        this.uniqueSerial = uniqueSerial;
+        this.vehicleType = vehicleType;
         this.hub = hub;
-        this.municipality = hub.getMunicipality();
-        this.batteryCapacityWh = batteryCapacityWh;
+        this.status = status;
+        this.municipality = municipality;
+        this.deleted = false;
+    }
+
+    public void softDelete() {
+        this.deleted = true;
+    }
+
+    public void update(String uniqueSerial, VehicleType vehicleType, Hub hub, VehicleStatus status) {
+        this.uniqueSerial = uniqueSerial;
+        this.vehicleType = vehicleType;
+        this.hub = hub;
+        this.status = status;
     }
 }

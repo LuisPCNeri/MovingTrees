@@ -1,0 +1,127 @@
+package pt.ua.MovingTree.services;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import pt.ua.MovingTree.dtos.CreateVehicleRequest;
+import pt.ua.MovingTree.dtos.UpdateVehicleRequest;
+import pt.ua.MovingTree.dtos.PagedResponse;
+import pt.ua.MovingTree.dtos.VehicleResponse;
+import pt.ua.MovingTree.entities.Hub;
+import pt.ua.MovingTree.entities.Vehicle;
+import pt.ua.MovingTree.entities.VehicleType;
+import pt.ua.MovingTree.enums.VehicleStatus;
+import pt.ua.MovingTree.exceptions.DuplicateVehicleSerialException;
+import pt.ua.MovingTree.exceptions.InvalidVehicleAssignmentException;
+import pt.ua.MovingTree.exceptions.InvalidPagingException;
+import pt.ua.MovingTree.exceptions.VehicleNotFoundException;
+import pt.ua.MovingTree.exceptions.VehicleInUseException;
+import pt.ua.MovingTree.repositories.HubRepository;
+import pt.ua.MovingTree.repositories.VehicleRepository;
+import pt.ua.MovingTree.repositories.VehicleSpecifications;
+import pt.ua.MovingTree.repositories.VehicleTypeRepository;
+import pt.ua.MovingTree.security.CallerGuard;
+
+@Service
+@Transactional
+public class VehicleService {
+    private final VehicleRepository vehicleRepository;
+    private final VehicleTypeRepository vehicleTypeRepository;
+    private final HubRepository hubRepository;
+    private final CallerGuard callerGuard;
+
+    public VehicleService(
+            VehicleRepository vehicleRepository,
+            VehicleTypeRepository vehicleTypeRepository,
+            HubRepository hubRepository,
+            CallerGuard callerGuard) {
+        this.vehicleRepository = vehicleRepository;
+        this.vehicleTypeRepository = vehicleTypeRepository;
+        this.hubRepository = hubRepository;
+        this.callerGuard = callerGuard;
+    }
+
+    public VehicleResponse register(CreateVehicleRequest request) {
+        Long municipalityId = callerGuard.requireFleetOperator();
+        if (vehicleRepository.existsByUniqueSerial(request.uniqueSerial())) {
+            throw new DuplicateVehicleSerialException(request.uniqueSerial());
+        }
+        VehicleType vehicleType = vehicleTypeRepository
+                .findByIdAndMunicipality_Id(request.vehicleTypeId(), municipalityId)
+                .orElseThrow(() -> new InvalidVehicleAssignmentException(
+                        "vehicleTypeId", "Vehicle type must belong to the operator's municipality"));
+        Hub hub = hubRepository.findByIdAndMunicipality_Id(request.hubId(), municipalityId)
+                .orElseThrow(() -> new InvalidVehicleAssignmentException(
+                        "hubId", "Hub must belong to the operator's municipality"));
+        Vehicle vehicle = new Vehicle(
+                request.uniqueSerial(), vehicleType, hub, VehicleStatus.AVAILABLE, hub.getMunicipality());
+        return VehicleResponse.from(vehicleRepository.save(vehicle));
+    }
+
+    @Transactional(readOnly = true)
+    public PagedResponse<VehicleResponse> list(VehicleStatus status, Long hubId, Long typeId, int page, int size) {
+        Long municipalityId = callerGuard.requireFleetOperator();
+        if (page < 0 || size < 1 || size > 100) {
+            throw new InvalidPagingException("Page must be non-negative and size must be between 1 and 100");
+        }
+        if (hubId != null && !hubRepository.existsByIdAndMunicipality_Id(hubId, municipalityId)) {
+            throw new InvalidVehicleAssignmentException("hubId", "Hub does not exist in the operator's municipality");
+        }
+        if (typeId != null && !vehicleTypeRepository.existsByIdAndMunicipality_Id(typeId, municipalityId)) {
+            throw new InvalidVehicleAssignmentException(
+                    "typeId", "Vehicle type does not exist in the operator's municipality");
+        }
+
+        PageRequest pageRequest = PageRequest.of(page, size, Sort.by("id").ascending());
+        Page<VehicleResponse> result = vehicleRepository.findAll(
+                        VehicleSpecifications.inMunicipality(municipalityId, status, hubId, typeId), pageRequest)
+                .map(VehicleResponse::from);
+        return PagedResponse.from(result);
+    }
+
+    @Transactional(readOnly = true)
+    public VehicleResponse getById(Long id) {
+        Long municipalityId = callerGuard.requireFleetOperator();
+        Vehicle vehicle = vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(id, municipalityId)
+                .orElseThrow(() -> new VehicleNotFoundException(id));
+        return VehicleResponse.from(vehicle);
+    }
+
+    public VehicleResponse update(Long id, UpdateVehicleRequest request) {
+        Long municipalityId = callerGuard.requireFleetOperator();
+        Vehicle vehicle = vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(id, municipalityId)
+                .orElseThrow(() -> new VehicleNotFoundException(id));
+        if (isActivelyUsed(vehicle)) {
+            throw new VehicleInUseException(id);
+        }
+        if (vehicleRepository.existsByUniqueSerialAndIdNot(request.uniqueSerial(), id)) {
+            throw new DuplicateVehicleSerialException(request.uniqueSerial());
+        }
+        VehicleType vehicleType = vehicleTypeRepository
+                .findByIdAndMunicipality_Id(request.vehicleTypeId(), municipalityId)
+                .orElseThrow(() -> new InvalidVehicleAssignmentException(
+                        "vehicleTypeId", "Vehicle type must belong to the operator's municipality"));
+        Hub hub = hubRepository.findByIdAndMunicipality_Id(request.hubId(), municipalityId)
+                .orElseThrow(() -> new InvalidVehicleAssignmentException(
+                        "hubId", "Hub must belong to the operator's municipality"));
+        vehicle.update(request.uniqueSerial(), vehicleType, hub, request.status());
+        return VehicleResponse.from(vehicleRepository.save(vehicle));
+    }
+
+    public void delete(Long id) {
+        Long municipalityId = callerGuard.requireFleetOperator();
+        Vehicle vehicle = vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(id, municipalityId)
+                .orElseThrow(() -> new VehicleNotFoundException(id));
+        if (isActivelyUsed(vehicle)) {
+            throw new VehicleInUseException(id);
+        }
+        vehicle.softDelete();
+        vehicleRepository.save(vehicle);
+    }
+
+    private boolean isActivelyUsed(Vehicle vehicle) {
+        return vehicle.getStatus() == VehicleStatus.RESERVED || vehicle.getStatus() == VehicleStatus.IN_USE;
+    }
+}

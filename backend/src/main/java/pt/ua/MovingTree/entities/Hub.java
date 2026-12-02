@@ -8,17 +8,13 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import jakarta.persistence.UniqueConstraint;
 import java.time.Instant;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 @Entity
-@Table(name = "hub", uniqueConstraints = {
-        @UniqueConstraint(name = "uq_hub_municipality_code", columnNames = {"municipality_id", "code"}),
-        @UniqueConstraint(name = "uq_hub_id_municipality", columnNames = {"id", "municipality_id"})
-})
+@Table(name = "hub")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Hub {
@@ -30,7 +26,7 @@ public class Hub {
     @JoinColumn(name = "municipality_id", nullable = false, updatable = false)
     private Municipality municipality;
 
-    @Column(name = "code", nullable = false)
+    @Column(name = "code", nullable = false, length = 100)
     private String code;
 
     @Column(name = "latitude", nullable = false)

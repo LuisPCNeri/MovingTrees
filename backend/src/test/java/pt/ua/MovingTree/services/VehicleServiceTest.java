@@ -1,0 +1,275 @@
+package pt.ua.MovingTree.services;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.util.Optional;
+import java.util.List;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.test.util.ReflectionTestUtils;
+import pt.ua.MovingTree.dtos.CreateVehicleRequest;
+import pt.ua.MovingTree.dtos.VehicleResponse;
+import pt.ua.MovingTree.dtos.UpdateVehicleRequest;
+import pt.ua.MovingTree.entities.Hub;
+import pt.ua.MovingTree.entities.Municipality;
+import pt.ua.MovingTree.entities.Vehicle;
+import pt.ua.MovingTree.entities.VehicleType;
+import pt.ua.MovingTree.enums.VehicleStatus;
+import pt.ua.MovingTree.exceptions.InvalidVehicleAssignmentException;
+import pt.ua.MovingTree.exceptions.InvalidPagingException;
+import pt.ua.MovingTree.exceptions.VehicleInUseException;
+import pt.ua.MovingTree.exceptions.DuplicateVehicleSerialException;
+import pt.ua.MovingTree.repositories.HubRepository;
+import pt.ua.MovingTree.repositories.VehicleRepository;
+import pt.ua.MovingTree.repositories.VehicleTypeRepository;
+import pt.ua.MovingTree.security.CallerGuard;
+
+@ExtendWith(MockitoExtension.class)
+class VehicleServiceTest {
+    @Mock
+    private VehicleRepository vehicleRepository;
+    @Mock
+    private VehicleTypeRepository vehicleTypeRepository;
+    @Mock
+    private HubRepository hubRepository;
+    @Mock
+    private CallerGuard callerGuard;
+    @InjectMocks
+    private VehicleService service;
+
+    @Test
+    @DisplayName("Registers a vehicle as available in the caller's municipality")
+    void registersVehicleAsAvailableInCallersMunicipality() {
+        Municipality municipality = municipality(42L, "Operator municipality");
+        VehicleType vehicleType = new VehicleType("Scooter", 500, 120, 80, municipality);
+        ReflectionTestUtils.setField(vehicleType, "id", 1L);
+        Hub hub = new Hub(municipality, "Central", 0, 0);
+        ReflectionTestUtils.setField(hub, "id", 5L);
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(vehicleTypeRepository.findByIdAndMunicipality_Id(1L, 42L)).thenReturn(Optional.of(vehicleType));
+        when(hubRepository.findByIdAndMunicipality_Id(5L, 42L)).thenReturn(Optional.of(hub));
+        when(vehicleRepository.save(any(Vehicle.class))).thenAnswer(invocation -> {
+            Vehicle vehicle = invocation.getArgument(0);
+            ReflectionTestUtils.setField(vehicle, "id", 9L);
+            return vehicle;
+        });
+
+        VehicleResponse response = service.register(new CreateVehicleRequest("VH-001", 1L, 5L));
+
+        assertEquals(9L, response.id());
+        assertEquals(VehicleStatus.AVAILABLE, response.status());
+        assertEquals(42L, response.municipality().id());
+        verify(vehicleRepository).save(any(Vehicle.class));
+    }
+
+    @Test
+    @DisplayName("Rejects a hub from another municipality")
+    void rejectsHubFromAnotherMunicipality() {
+        Municipality operatorMunicipality = municipality(42L, "Operator municipality");
+        VehicleType vehicleType = new VehicleType("Scooter", 500, 120, 80, operatorMunicipality);
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(vehicleTypeRepository.findByIdAndMunicipality_Id(1L, 42L)).thenReturn(Optional.of(vehicleType));
+        when(hubRepository.findByIdAndMunicipality_Id(5L, 42L)).thenReturn(Optional.empty());
+
+        InvalidVehicleAssignmentException exception = assertThrows(
+                InvalidVehicleAssignmentException.class,
+                () -> service.register(new CreateVehicleRequest("VH-001", 1L, 5L)));
+
+        assertEquals("hubId", exception.getField());
+        verify(vehicleRepository, never()).save(any(Vehicle.class));
+    }
+
+    @Test
+    @DisplayName("Rejects a vehicle type from another municipality")
+    void rejectsVehicleTypeFromAnotherMunicipality() {
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(vehicleTypeRepository.findByIdAndMunicipality_Id(1L, 42L)).thenReturn(Optional.empty());
+
+        InvalidVehicleAssignmentException exception = assertThrows(
+                InvalidVehicleAssignmentException.class,
+                () -> service.register(new CreateVehicleRequest("VH-001", 1L, 5L)));
+
+        assertEquals("vehicleTypeId", exception.getField());
+        verify(hubRepository, never()).findByIdAndMunicipality_Id(any(), any());
+    }
+
+    @Test
+    @DisplayName("Applies filter combinations and pagination limits")
+    void appliesFilterCombinationsAndPaginationLimits() {
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(hubRepository.existsByIdAndMunicipality_Id(5L, 42L)).thenReturn(true);
+        when(vehicleTypeRepository.existsByIdAndMunicipality_Id(1L, 42L)).thenReturn(true);
+        when(vehicleRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(Page.empty());
+
+        service.list(VehicleStatus.AVAILABLE, 5L, 1L, 0, 20);
+        service.list(VehicleStatus.MAINTENANCE, null, null, 2, 100);
+
+        org.mockito.ArgumentCaptor<Pageable> pageable = org.mockito.ArgumentCaptor.forClass(Pageable.class);
+        verify(vehicleRepository, org.mockito.Mockito.times(2)).findAll(any(Specification.class), pageable.capture());
+        assertEquals(0, pageable.getAllValues().get(0).getPageNumber());
+        assertEquals(20, pageable.getAllValues().get(0).getPageSize());
+        assertEquals(2, pageable.getAllValues().get(1).getPageNumber());
+        assertEquals(100, pageable.getAllValues().get(1).getPageSize());
+        assertTrue(pageable.getAllValues().get(0).getSort().isSorted());
+    }
+
+    @Test
+    @DisplayName("Rejects invalid pagination bounds")
+    void rejectsInvalidPaginationBounds() {
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        assertThrows(InvalidPagingException.class, () -> service.list(null, null, null, -1, 20));
+        assertThrows(InvalidPagingException.class, () -> service.list(null, null, null, 0, 0));
+        assertThrows(InvalidPagingException.class, () -> service.list(null, null, null, 0, 101));
+    }
+
+    @Test
+    @DisplayName("Rejects filters outside the caller's municipality")
+    void rejectsFiltersOutsideCallersMunicipality() {
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(hubRepository.existsByIdAndMunicipality_Id(5L, 42L)).thenReturn(false);
+        assertThrows(InvalidVehicleAssignmentException.class,
+                () -> service.list(null, 5L, null, 0, 20));
+        verify(vehicleRepository, never()).findAll(any(Specification.class), any(Pageable.class));
+    }
+
+    @Test
+    @DisplayName("Blocks updates for a reserved vehicle")
+    void blocksUpdateForReservedVehicle() {
+        assertUpdateBlockedForStatus(VehicleStatus.RESERVED);
+    }
+
+    @Test
+    @DisplayName("Blocks updates for a vehicle on an active trip")
+    void blocksUpdateForVehicleOnActiveTrip() {
+        assertUpdateBlockedForStatus(VehicleStatus.IN_USE);
+    }
+
+    @Test
+    @DisplayName("Allows a vehicle to keep its own serial")
+    void sameSerialDoesNotConflictWithVehicleItself() {
+        Municipality municipality = municipality(42L, "Operator municipality");
+        VehicleType vehicleType = new VehicleType("Scooter", 500, 120, 80, municipality);
+        Hub hub = new Hub(municipality, "Central", 0, 0);
+        Vehicle vehicle = new Vehicle("VH-001", vehicleType, hub, VehicleStatus.AVAILABLE, municipality);
+        ReflectionTestUtils.setField(vehicle, "id", 1L);
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(1L, 42L)).thenReturn(Optional.of(vehicle));
+        when(vehicleRepository.existsByUniqueSerialAndIdNot("VH-001", 1L)).thenReturn(false);
+        when(vehicleTypeRepository.findByIdAndMunicipality_Id(1L, 42L)).thenReturn(Optional.of(vehicleType));
+        when(hubRepository.findByIdAndMunicipality_Id(5L, 42L)).thenReturn(Optional.of(hub));
+        when(vehicleRepository.save(vehicle)).thenReturn(vehicle);
+
+        VehicleResponse response = service.update(
+                1L, new UpdateVehicleRequest("VH-001", 1L, 5L, VehicleStatus.MAINTENANCE));
+
+        assertEquals(VehicleStatus.MAINTENANCE, response.status());
+        verify(vehicleRepository).existsByUniqueSerialAndIdNot("VH-001", 1L);
+        verify(vehicleRepository).save(vehicle);
+    }
+
+    @Test
+    @DisplayName("Rejects a serial used by another vehicle")
+    void rejectsSerialUsedByAnotherVehicle() {
+        Municipality municipality = municipality(42L, "Operator municipality");
+        Vehicle vehicle = new Vehicle(
+                "VH-001",
+                new VehicleType("Scooter", 500, 120, 80, municipality),
+                new Hub(municipality, "Central", 0, 0),
+                VehicleStatus.AVAILABLE,
+                municipality);
+        ReflectionTestUtils.setField(vehicle, "id", 1L);
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(1L, 42L)).thenReturn(Optional.of(vehicle));
+        when(vehicleRepository.existsByUniqueSerialAndIdNot("VH-002", 1L)).thenReturn(true);
+
+        assertThrows(DuplicateVehicleSerialException.class,
+                () -> service.update(1L, new UpdateVehicleRequest("VH-002", 1L, 5L, VehicleStatus.AVAILABLE)));
+        verify(vehicleRepository, never()).save(any(Vehicle.class));
+    }
+
+    @Test
+    @DisplayName("Blocks deletion for a reserved vehicle")
+    void blocksDeleteForReservedVehicle() {
+        assertDeleteBlockedForStatus(VehicleStatus.RESERVED);
+    }
+
+    @Test
+    @DisplayName("Blocks deletion for a vehicle on an active trip")
+    void blocksDeleteForVehicleOnActiveTrip() {
+        assertDeleteBlockedForStatus(VehicleStatus.IN_USE);
+    }
+
+    @Test
+    @DisplayName("Soft-deletes an idle vehicle without removing it")
+    void softDeletesIdleVehicleWithoutRemovingIt() {
+        Municipality municipality = municipality(42L, "Operator municipality");
+        Vehicle vehicle = new Vehicle(
+                "VH-IDLE",
+                new VehicleType("Scooter", 500, 120, 80, municipality),
+                new Hub(municipality, "Central", 0, 0),
+                VehicleStatus.AVAILABLE,
+                municipality);
+        ReflectionTestUtils.setField(vehicle, "id", 1L);
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(1L, 42L)).thenReturn(Optional.of(vehicle));
+        when(vehicleRepository.save(vehicle)).thenReturn(vehicle);
+
+        service.delete(1L);
+
+        assertEquals(true, vehicle.isDeleted());
+        verify(vehicleRepository).save(vehicle);
+    }
+
+    private static Municipality municipality(long id, String name) {
+        Municipality municipality = new Municipality(name);
+        ReflectionTestUtils.setField(municipality, "id", id);
+        return municipality;
+    }
+
+    private void assertUpdateBlockedForStatus(VehicleStatus status) {
+        Municipality municipality = municipality(42L, "Operator municipality");
+        Vehicle vehicle = new Vehicle(
+                "VH-ACTIVE",
+                new VehicleType("Scooter", 500, 120, 80, municipality),
+                new Hub(municipality, "Central", 0, 0),
+                status,
+                municipality);
+        ReflectionTestUtils.setField(vehicle, "id", 1L);
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(1L, 42L)).thenReturn(Optional.of(vehicle));
+
+        assertThrows(VehicleInUseException.class,
+                () -> service.update(1L, new UpdateVehicleRequest("VH-ACTIVE", 1L, 5L, VehicleStatus.AVAILABLE)));
+        verify(vehicleRepository, never()).save(any(Vehicle.class));
+    }
+
+    private void assertDeleteBlockedForStatus(VehicleStatus status) {
+        Municipality municipality = municipality(42L, "Operator municipality");
+        Vehicle vehicle = new Vehicle(
+                "VH-ACTIVE",
+                new VehicleType("Scooter", 500, 120, 80, municipality),
+                new Hub(municipality, "Central", 0, 0),
+                status,
+                municipality);
+        ReflectionTestUtils.setField(vehicle, "id", 1L);
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(1L, 42L)).thenReturn(Optional.of(vehicle));
+
+        assertThrows(VehicleInUseException.class, () -> service.delete(1L));
+        verify(vehicleRepository, never()).save(any(Vehicle.class));
+        assertEquals(false, vehicle.isDeleted());
+    }
+}

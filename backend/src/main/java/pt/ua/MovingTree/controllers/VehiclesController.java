@@ -1,0 +1,64 @@
+package pt.ua.MovingTree.controllers;
+
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+import pt.ua.MovingTree.dtos.CreateVehicleRequest;
+import pt.ua.MovingTree.dtos.VehicleResponse;
+import pt.ua.MovingTree.dtos.PagedResponse;
+import pt.ua.MovingTree.dtos.UpdateVehicleRequest;
+import pt.ua.MovingTree.enums.VehicleStatus;
+import pt.ua.MovingTree.services.VehicleService;
+
+@RestController
+@RequestMapping("/vehicles")
+public class VehiclesController {
+    private final VehicleService vehicleService;
+
+    public VehiclesController(VehicleService vehicleService) {
+        this.vehicleService = vehicleService;
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public VehicleResponse register(@Valid @RequestBody CreateVehicleRequest request) {
+        return vehicleService.register(request);
+    }
+
+    @GetMapping
+    public PagedResponse<VehicleResponse> list(
+            @RequestParam(required = false) VehicleStatus status,
+            @RequestParam(required = false) Long hubId,
+            @RequestParam(required = false) Long typeId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return vehicleService.list(status, hubId, typeId, page, size);
+    }
+
+    @GetMapping("/{id}")
+    public VehicleResponse getById(@PathVariable Long id) {
+        return vehicleService.getById(id);
+    }
+
+    @PutMapping("/{id}")
+    public VehicleResponse update(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateVehicleRequest request) {
+        return vehicleService.update(id, request);
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable Long id) {
+        vehicleService.delete(id);
+    }
+}
