@@ -5,6 +5,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import pt.ua.MovingTree.dtos.CreateVehicleTypeRequest;
 import pt.ua.MovingTree.dtos.VehicleTypeResponse;
+import pt.ua.MovingTree.exceptions.DuplicateVehicleTypeNameException;
 import pt.ua.MovingTree.exceptions.VehicleTypeInUseException;
 import pt.ua.MovingTree.exceptions.VehicleTypeNotFoundException;
 import pt.ua.MovingTree.entities.Municipality;
@@ -35,6 +36,9 @@ public class VehicleTypeService {
 
     public VehicleTypeResponse create(CreateVehicleTypeRequest request) {
         Long municipalityId = callerGuard.requireFleetOperator();
+        if (vehicleTypeRepository.existsByName(request.name())) {
+            throw new DuplicateVehicleTypeNameException(request.name());
+        }
         Municipality municipality = municipalityRepository.getReferenceById(municipalityId);
         VehicleType vehicleType = new VehicleType(
                 request.name(), request.batteryCapacity(), request.maxLoad(), request.autonomy(), municipality);
