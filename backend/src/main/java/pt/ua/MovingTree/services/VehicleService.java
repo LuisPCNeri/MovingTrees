@@ -1,8 +1,12 @@
 package pt.ua.MovingTree.services;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pt.ua.MovingTree.dtos.CreateVehicleRequest;
+import pt.ua.MovingTree.dtos.PagedResponse;
 import pt.ua.MovingTree.dtos.VehicleResponse;
 import pt.ua.MovingTree.entities.Hub;
 import pt.ua.MovingTree.entities.Vehicle;
@@ -10,10 +14,13 @@ import pt.ua.MovingTree.entities.VehicleType;
 import pt.ua.MovingTree.enums.VehicleStatus;
 import pt.ua.MovingTree.exceptions.DuplicateVehicleSerialException;
 import pt.ua.MovingTree.exceptions.InvalidVehicleAssignmentException;
+import pt.ua.MovingTree.exceptions.InvalidPagingException;
 import pt.ua.MovingTree.repositories.HubRepository;
 import pt.ua.MovingTree.repositories.VehicleRepository;
+import pt.ua.MovingTree.repositories.VehicleSpecifications;
 import pt.ua.MovingTree.repositories.VehicleTypeRepository;
 import pt.ua.MovingTree.security.CallerGuard;
+import pt.ua.MovingTree.enums.VehicleStatus;
 
 @Service
 @Transactional
@@ -49,5 +56,26 @@ public class VehicleService {
         Vehicle vehicle = new Vehicle(
                 request.uniqueSerial(), vehicleType, hub, VehicleStatus.AVAILABLE, hub.getMunicipality());
         return VehicleResponse.from(vehicleRepository.save(vehicle));
+    }
+
+    @Transactional(readOnly = true)
+    public PagedResponse<VehicleResponse> list(VehicleStatus status, Long hubId, Long typeId, int page, int size) {
+        Long municipalityId = callerGuard.requireFleetOperator();
+        if (page < 0 || size < 1 || size > 100) {
+            throw new InvalidPagingException("Page must be non-negative and size must be between 1 and 100");
+        }
+        if (hubId != null && !hubRepository.existsByIdAndMunicipality_Id(hubId, municipalityId)) {
+            throw new InvalidVehicleAssignmentException("hubId", "Hub does not exist in the operator's municipality");
+        }
+        if (typeId != null && !vehicleTypeRepository.existsByIdAndMunicipality_Id(typeId, municipalityId)) {
+            throw new InvalidVehicleAssignmentException(
+                    "typeId", "Vehicle type does not exist in the operator's municipality");
+        }
+
+        PageRequest pageRequest = PageRequest.of(page, size, Sort.by("id").ascending());
+        Page<VehicleResponse> result = vehicleRepository.findAll(
+                        VehicleSpecifications.inMunicipality(municipalityId, status, hubId, typeId), pageRequest)
+                .map(VehicleResponse::from);
+        return PagedResponse.from(result);
     }
 }

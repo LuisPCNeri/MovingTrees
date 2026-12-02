@@ -3,12 +3,16 @@ package pt.ua.MovingTree.controllers;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import pt.ua.MovingTree.dtos.CreateVehicleRequest;
 import pt.ua.MovingTree.dtos.VehicleResponse;
+import pt.ua.MovingTree.dtos.PagedResponse;
+import pt.ua.MovingTree.enums.VehicleStatus;
 import pt.ua.MovingTree.services.VehicleService;
 
 @RestController
@@ -24,5 +28,15 @@ public class VehiclesController {
     @ResponseStatus(HttpStatus.CREATED)
     public VehicleResponse register(@Valid @RequestBody CreateVehicleRequest request) {
         return vehicleService.register(request);
+    }
+
+    @GetMapping
+    public PagedResponse<VehicleResponse> list(
+            @RequestParam(required = false) VehicleStatus status,
+            @RequestParam(required = false) Long hubId,
+            @RequestParam(required = false) Long typeId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return vehicleService.list(status, hubId, typeId, page, size);
     }
 }

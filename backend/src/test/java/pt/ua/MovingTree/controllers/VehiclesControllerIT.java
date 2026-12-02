@@ -1,6 +1,7 @@
 package pt.ua.MovingTree.controllers;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -55,6 +56,11 @@ class VehiclesControllerIT extends PostgresIntegrationTest {
                 where unique_serial = 'VH-REGISTER-001' and vehicle_type_id = ? and hub_id = ?
                   and municipality_id = ? and status = 'AVAILABLE' and deleted = false
                 """, Integer.class, typeId, hubId, municipalityId));
+
+        mockMvc.perform(get("/vehicles").session(session(AppUserRole.FLEET_OPERATOR, municipalityId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].uniqueSerial").value("VH-REGISTER-001"));
     }
 
     @ParameterizedTest
@@ -102,6 +108,76 @@ class VehiclesControllerIT extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.fieldErrors.hubId").exists());
     }
 
+    @Test
+    void listsOnlyCallersVehiclesAndCombinesFilters() throws Exception {
+        long municipalityA = municipality(jdbc, "vehicle-list-a");
+        long municipalityB = municipality(jdbc, "vehicle-list-b");
+        long typeA1 = vehicleType(municipalityA, "list-type-a1");
+        long typeA2 = vehicleType(municipalityA, "list-type-a2");
+        long typeB = vehicleType(municipalityB, "list-type-b");
+        long hubA1 = hub(municipalityA, "list-hub-a1");
+        long hubA2 = hub(municipalityA, "list-hub-a2");
+        long hubB = hub(municipalityB, "list-hub-b");
+        vehicle("VH-LIST-A1", typeA1, hubA1, municipalityA, "AVAILABLE");
+        vehicle("VH-LIST-A2", typeA2, hubA1, municipalityA, "MAINTENANCE");
+        vehicle("VH-LIST-A3", typeA1, hubA2, municipalityA, "AVAILABLE");
+        vehicle("VH-LIST-B1", typeB, hubB, municipalityB, "AVAILABLE");
+
+        mockMvc.perform(get("/vehicles").session(session(AppUserRole.FLEET_OPERATOR, municipalityA)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(20))
+                .andExpect(jsonPath("$.totalElements").value(3));
+        mockMvc.perform(get("/vehicles").param("status", "AVAILABLE")
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityA)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2));
+        mockMvc.perform(get("/vehicles").param("hubId", Long.toString(hubA1))
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityA)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2));
+        mockMvc.perform(get("/vehicles").param("typeId", Long.toString(typeA1))
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityA)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2));
+        mockMvc.perform(get("/vehicles")
+                        .param("status", "AVAILABLE")
+                        .param("hubId", Long.toString(hubA1))
+                        .param("typeId", Long.toString(typeA1))
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityA)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].uniqueSerial").value("VH-LIST-A1"));
+    }
+
+    @Test
+    void invalidFleetFiltersReturnBadRequest() throws Exception {
+        long municipalityId = municipality(jdbc, "vehicle-list-invalid");
+        mockMvc.perform(get("/vehicles").param("status", "NOT_A_STATUS")
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityId)))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/vehicles").param("hubId", "999999")
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityId)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.hubId").exists());
+        mockMvc.perform(get("/vehicles").param("page", "-1")
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityId)))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/vehicles").param("size", "101")
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityId)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void returnsEmptyPageWhenNoVehiclesMatch() throws Exception {
+        long municipalityId = municipality(jdbc, "vehicle-list-empty");
+        mockMvc.perform(get("/vehicles").param("status", "IN_USE")
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(0))
+                .andExpect(jsonPath("$.totalElements").value(0));
+    }
+
     private long vehicleType(long municipalityId, String name) {
         return jdbc.queryForObject("""
                 insert into vehicle_type (name, battery_capacity, max_load, autonomy, municipality_id)
@@ -113,6 +189,13 @@ class VehiclesControllerIT extends PostgresIntegrationTest {
         return jdbc.queryForObject("""
                 insert into hub (municipality_id, code, latitude, longitude) values (?, ?, 0, 0) returning id
                 """, Long.class, municipalityId, code);
+    }
+
+    private long vehicle(String serial, long typeId, long hubId, long municipalityId, String status) {
+        return jdbc.queryForObject("""
+                insert into vehicle (unique_serial, vehicle_type_id, hub_id, status, municipality_id)
+                values (?, ?, ?, ?, ?) returning id
+                """, Long.class, serial, typeId, hubId, status, municipalityId);
     }
 
     private String request(String serial, long typeId, long hubId) {
