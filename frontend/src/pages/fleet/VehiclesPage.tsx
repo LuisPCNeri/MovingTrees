@@ -4,7 +4,7 @@ import { Field, Select } from '../../components/form'
 import { Pager } from '../../components/Pager'
 import { VehicleStatusBadge } from '../../components/VehicleStatusBadge'
 import { listVehicles, VEHICLE_STATUS_LABELS, type FleetVehicle, type VehicleStatus } from '../../api/fleetVehicles'
-import { listVehicleTypes, type VehicleType } from '../../api/vehicleTypes'
+import { useVehicleTypes } from '../../api/useVehicleTypes'
 import type { Page } from '../../api/users'
 
 const PAGE_SIZE = 20
@@ -20,8 +20,7 @@ interface Filters {
 export function VehiclesPage() {
   const [filters, setFilters] = useState<Filters>({ status: '', typeId: '' })
   const [page, setPage] = useState(0)
-  const [types, setTypes] = useState<VehicleType[]>([])
-  const [typesFailed, setTypesFailed] = useState(false)
+  const types = useVehicleTypes()
   const [data, setData] = useState<Page<FleetVehicle> | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -30,14 +29,6 @@ export function VehiclesPage() {
     setFilters({ ...filters, ...change })
     setPage(0)
   }
-
-  useEffect(() => {
-    const ctrl = new AbortController()
-    listVehicleTypes(ctrl.signal)
-      .then(setTypes)
-      .catch((e: Error) => e.name !== 'AbortError' && setTypesFailed(true))
-    return () => ctrl.abort()
-  }, [])
 
   useEffect(() => {
     const ctrl = new AbortController()
@@ -61,12 +52,8 @@ export function VehiclesPage() {
             <option value="">All statuses</option>
           </Select>
         </Field>
-        <Field label="Type" error={typesFailed ? 'Could not load vehicle types.' : undefined}>
-          <Select
-            options={types.map((t) => [String(t.id), t.name])}
-            value={filters.typeId}
-            onChange={(e) => updateFilters({ typeId: e.target.value })}
-          >
+        <Field label="Type" error={types.error}>
+          <Select options={types.options} value={filters.typeId} onChange={(e) => updateFilters({ typeId: e.target.value })}>
             <option value="">All types</option>
           </Select>
         </Field>
