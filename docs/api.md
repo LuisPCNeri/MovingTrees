@@ -13,11 +13,15 @@ The generated OpenAPI documentation is available at:
 
 ## Authentication
 
-User, team, vehicle, and vehicle-type endpoints require an authenticated HTTP
-session. User and team operations require the session role
-`MUNICIPAL_ADMINISTRATOR`. Vehicle and vehicle-type operations require the
+User, team, vehicle, vehicle-type, and hub endpoints require an authenticated
+HTTP session. User and team operations require the session role
+`MUNICIPAL_ADMINISTRATOR`. Vehicle, vehicle-type, and hub operations require the
 session role `FLEET_OPERATOR`. In every case the `municipalityId` is read from
-the same session and scopes every lookup and write.
+the same session and scopes every lookup and write. Send the session cookie:
+
+```http
+Cookie: JSESSIONID=<session-id>
+```
 
 The simulator endpoint uses a shared API key instead of a session:
 
@@ -44,7 +48,7 @@ Errors use this response body:
 | `401` | Missing or incorrect simulator API key |
 | `403` | Caller lacks the required role or has no municipality |
 | `404` | Resource not found in the caller's municipality |
-| `409` | Duplicate username, duplicate vehicle type name, duplicate vehicle serial, vehicle type still in use, or vehicle actively in use |
+| `409` | Duplicate username, duplicate vehicle type name, duplicate hub name, duplicate vehicle serial, vehicle type still in use, vehicle actively in use, or a same-hub transfer |
 
 ## Endpoints
 
@@ -62,6 +66,11 @@ Errors use this response body:
 | `PATCH` | `/vehicles/{id}/activation` | Activate or deactivate a vehicle | `200` |
 | `DELETE` | `/vehicles/{id}` | Soft-delete an idle vehicle | `204` |
 | `GET` | `/fleet/summary` | Count the municipality's vehicles by status | `200` |
+| `POST` | `/hubs` | Register a hub in the caller's municipality | `201` |
+| `GET` | `/hubs` | List the caller's hubs with occupancy | `200` |
+| `GET` | `/hubs/{id}` | Get a hub and its assigned vehicles | `200` |
+| `PUT` | `/hubs/{id}` | Update a hub | `200` |
+| `POST` | `/vehicles/{id}/transfer` | Transfer an idle vehicle to another hub | `200` |
 | `GET` | `/internal/simulator/fleet` | Fleet snapshot for the simulator | `200` |
 | `POST` | `/users` | Create a user | `201` |
 | `GET` | `/users` | List the municipality's users | `200` |
@@ -69,6 +78,166 @@ Errors use this response body:
 | `PUT` | `/users/{id}` | Update a user's role and/or team | `200` |
 | `PATCH` | `/users/{id}/status` | Activate or deactivate a user | `200` |
 | `GET` | `/teams` | List the municipality's teams | `200` |
+
+## Hubs
+
+Hub operations require the `FLEET_OPERATOR` session role. The municipality is
+always taken from the session; a municipality identifier in a request body is
+not accepted as a way to select the hub's municipality. Hubs are ordered by
+name. `occupancy` is calculated from vehicle assignments and is not stored.
+
+### Register a hub
+
+`POST /hubs` creates a hub in the caller's municipality.
+
+Request body:
+
+| Field | Type | Validation |
+| --- | --- | --- |
+| `name` | string | Required, not blank, at most 100 characters; unique within the municipality |
+| `latitude` | number | Required; from `-90` to `90`, inclusive |
+| `longitude` | number | Required; from `-180` to `180`, inclusive |
+| `greenSpace` | boolean | Required |
+
+```json
+{
+  "name": "Central Hub",
+  "latitude": 38.7223,
+  "longitude": -9.1393,
+  "greenSpace": true
+}
+```
+
+Success (`201 Created`):
+
+```json
+{
+  "id": 1,
+  "name": "Central Hub",
+  "latitude": 38.7223,
+  "longitude": -9.1393,
+  "greenSpace": true,
+  "municipality": "Lisbon",
+  "occupancy": 0
+}
+```
+
+Responses: `201` created; `400` invalid or missing fields; `403` caller is not
+a fleet operator or has no municipality; `409` name already exists in the
+caller's municipality.
+
+### List hubs
+
+`GET /hubs` returns all hubs in the caller's municipality with current
+occupancy. It requires the session cookie and has no request body.
+
+Request:
+
+```http
+GET /hubs
+Cookie: JSESSIONID=<session-id>
+```
+
+Success (`200 OK`):
+
+```json
+[
+  {
+    "id": 1,
+    "name": "Central Hub",
+    "latitude": 38.7223,
+    "longitude": -9.1393,
+    "greenSpace": true,
+    "municipality": "Lisbon",
+    "occupancy": 5
+  }
+]
+```
+
+No hubs returns `200 OK` with `[]`. Responses: `200` success; `403` caller is
+not a fleet operator or has no municipality.
+
+### View hub details
+
+`GET /hubs/{id}` returns the hub and vehicles assigned to it. The hub must
+belong to the caller's municipality; a foreign hub is returned as `404`.
+
+Request:
+
+```http
+GET /hubs/1
+Cookie: JSESSIONID=<session-id>
+```
+
+Success (`200 OK`):
+
+```json
+{
+  "id": 1,
+  "name": "Central Hub",
+  "latitude": 38.7223,
+  "longitude": -9.1393,
+  "greenSpace": true,
+  "municipality": "Lisbon",
+  "occupancy": 1,
+  "vehicles": [
+    {
+      "id": 10,
+      "uniqueSerial": "MT-EB-01",
+      "status": "AVAILABLE",
+      "hub": {
+        "id": 1,
+        "name": "Central Hub"
+      },
+      "type": {
+        "id": 1,
+        "name": "E-Scooter",
+        "batteryCapacity": 500,
+        "maxLoad": 40,
+        "autonomy": 30
+      },
+      "municipality": {
+        "id": 1,
+        "name": "Lisbon"
+      }
+    }
+  ]
+}
+```
+
+The response vehicle objects use the existing vehicle response schema.
+Responses: `200` success; `403` caller is not a fleet operator or has no
+municipality; `404` hub does not exist in the caller's municipality.
+
+### Edit a hub
+
+`PUT /hubs/{id}` replaces the hub's editable fields. It uses the same body and
+validation rules as hub registration. Municipality cannot be changed and
+vehicles assigned to the hub remain assigned.
+
+Request:
+
+```http
+PUT /hubs/1
+Content-Type: application/json
+Cookie: JSESSIONID=<session-id>
+```
+
+```json
+{
+  "name": "Updated Central Hub",
+  "latitude": 38.7223,
+  "longitude": -9.1393,
+  "greenSpace": false
+}
+```
+
+Success (`200 OK`) returns the updated hub response shown for registration,
+including the current `occupancy`.
+
+Responses: `200` success; `400` invalid or missing fields; `403` caller is not
+a fleet operator or has no municipality; `404` hub does not exist in the
+caller's municipality; `409` name already exists in the caller's municipality.
 
 ## Vehicle types
 
@@ -260,6 +429,62 @@ The vehicle must belong to the caller's municipality. Unknown vehicles and
 vehicles from another municipality return `404`. Unlike `GET /vehicles/{id}`,
 this endpoint also returns history for soft-deleted vehicles so their past
 status changes remain auditable.
+
+### Transfer a vehicle
+
+`POST /vehicles/{id}/transfer` moves an idle vehicle to another hub in the
+caller's municipality. Transfers are atomic; hub occupancy is derived from the
+vehicle's current `hubId` assignment.
+
+Request headers:
+
+```http
+Content-Type: application/json
+Cookie: JSESSIONID=<session-id>
+```
+
+Request body:
+
+| Field | Type | Validation |
+| --- | --- | --- |
+| `targetHubId` | integer | Required, positive; hub must exist in the caller's municipality |
+
+```json
+{
+  "targetHubId": 2
+}
+```
+
+Success (`200 OK`) returns the vehicle response with the new hub:
+
+```json
+{
+  "id": 10,
+  "uniqueSerial": "MT-EB-01",
+  "status": "AVAILABLE",
+  "active": true,
+  "hub": {
+    "id": 2,
+    "name": "Botanical Hub"
+  },
+  "type": {
+    "id": 1,
+    "name": "E-Scooter",
+    "batteryCapacity": 500,
+    "maxLoad": 40,
+    "autonomy": 30
+  },
+  "municipality": {
+    "id": 1,
+    "name": "Lisbon"
+  }
+}
+```
+
+Responses: `200` success; `400` missing or invalid `targetHubId`; `403` caller
+is not a fleet operator or has no municipality; `404` vehicle or target hub is
+not found in the caller's municipality; `409` vehicle is reserved/in use,
+already assigned to the target hub, or the transfer cannot be persisted.
 
 ### Delete a vehicle
 
