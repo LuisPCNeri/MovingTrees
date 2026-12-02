@@ -44,6 +44,9 @@ public class Vehicle {
     @Column(name = "deleted", nullable = false)
     private boolean deleted;
 
+    @Column(name = "active", nullable = false)
+    private boolean active;
+
     @ManyToOne(optional = false)
     @JoinColumn(name = "municipality_id", nullable = false, updatable = false)
     private Municipality municipality;
@@ -55,10 +58,19 @@ public class Vehicle {
         this.status = status;
         this.municipality = municipality;
         this.deleted = false;
+        this.active = true;
     }
 
     public void softDelete() {
         this.deleted = true;
+    }
+
+    public void activate() {
+        this.active = true;
+    }
+
+    public void deactivate() {
+        this.active = false;
     }
 
     public void update(String uniqueSerial, VehicleType vehicleType, Hub hub) {
