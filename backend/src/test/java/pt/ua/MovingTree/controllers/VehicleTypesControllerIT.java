@@ -62,6 +62,26 @@ class VehicleTypesControllerIT extends PostgresIntegrationTest {
                 "select municipality_id from vehicle_type where name = 'E-Scooter X1'", Long.class));
     }
 
+    @Test
+    @DisplayName("Rejects a duplicate vehicle type name with a field error")
+    void rejectsDuplicateVehicleTypeName() throws Exception {
+        long municipalityId = municipality(jdbc, "vehicle-type-duplicate-name");
+        jdbc.update("""
+                insert into vehicle_type (name, battery_capacity, max_load, autonomy, municipality_id)
+                values ('Repeated Type', 100, 20, 50, ?)
+                """, municipalityId);
+
+        mockMvc.perform(post("/vehicle-types")
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Repeated Type","batteryCapacity":500,"maxLoad":120,"autonomy":80}
+                                """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("Vehicle type name already exists: Repeated Type"))
+                .andExpect(jsonPath("$.fieldErrors.name").value("must be unique"));
+    }
+
     @ParameterizedTest
     @MethodSource("invalidPayloads")
     @DisplayName("Rejects invalid vehicle type payload fields")
@@ -174,6 +194,48 @@ class VehicleTypesControllerIT extends PostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("Rejects renaming a vehicle type to an existing name")
+    void rejectsDuplicateNameOnUpdate() throws Exception {
+        long municipalityId = municipality(jdbc, "vehicle-type-update-duplicate");
+        long typeId = jdbc.queryForObject("""
+                insert into vehicle_type (name, battery_capacity, max_load, autonomy, municipality_id)
+                values ('Taken Name', 100, 20, 50, ?) returning id
+                """, Long.class, municipalityId);
+        jdbc.update("""
+                insert into vehicle_type (name, battery_capacity, max_load, autonomy, municipality_id)
+                values ('Other Type', 100, 20, 50, ?)
+                """, municipalityId);
+
+        mockMvc.perform(put("/vehicle-types/{id}", typeId)
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Other Type","batteryCapacity":650,"maxLoad":150,"autonomy":100}
+                                """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.fieldErrors.name").value("must be unique"));
+    }
+
+    @Test
+    @DisplayName("Allows a vehicle type to keep its own name on update")
+    void allowsKeepingOwnNameOnUpdate() throws Exception {
+        long municipalityId = municipality(jdbc, "vehicle-type-update-own-name");
+        long typeId = jdbc.queryForObject("""
+                insert into vehicle_type (name, battery_capacity, max_load, autonomy, municipality_id)
+                values ('Own Name', 100, 20, 50, ?) returning id
+                """, Long.class, municipalityId);
+
+        mockMvc.perform(put("/vehicle-types/{id}", typeId)
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Own Name","batteryCapacity":650,"maxLoad":150,"autonomy":100}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Own Name"));
+    }
+
+    @Test
     @DisplayName("Deletes an unused vehicle type")
     void deletesUnusedVehicleType() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-type-delete-unused");
@@ -208,7 +270,8 @@ class VehicleTypesControllerIT extends PostgresIntegrationTest {
 
         mockMvc.perform(delete("/vehicle-types/{id}", typeId)
                         .session(session(AppUserRole.FLEET_OPERATOR, municipalityId)))
-                .andExpect(status().isConflict());
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("Vehicle type is in use and cannot be deleted"));
 
         assertEquals(1, jdbc.queryForObject("select count(*) from vehicle_type where id = ?", Integer.class, typeId));
         assertEquals(1, jdbc.queryForObject("select count(*) from vehicle where id = ?", Integer.class, vehicleId));

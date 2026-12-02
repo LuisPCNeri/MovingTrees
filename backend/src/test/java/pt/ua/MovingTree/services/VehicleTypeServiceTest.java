@@ -18,6 +18,7 @@ import pt.ua.MovingTree.dtos.CreateVehicleTypeRequest;
 import pt.ua.MovingTree.dtos.VehicleTypeResponse;
 import pt.ua.MovingTree.entities.Municipality;
 import pt.ua.MovingTree.entities.VehicleType;
+import pt.ua.MovingTree.exceptions.DuplicateVehicleTypeNameException;
 import pt.ua.MovingTree.exceptions.ForbiddenOperationException;
 import pt.ua.MovingTree.exceptions.VehicleTypeInUseException;
 import pt.ua.MovingTree.exceptions.VehicleTypeNotFoundException;
@@ -60,6 +61,17 @@ class VehicleTypeServiceTest {
     }
 
     @Test
+    @DisplayName("Rejects creating a vehicle type with a duplicate name")
+    void rejectsDuplicateNameOnCreate() {
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(vehicleTypeRepository.existsByName("E-Scooter")).thenReturn(true);
+
+        assertThrows(DuplicateVehicleTypeNameException.class,
+                () -> service.create(new CreateVehicleTypeRequest("E-Scooter", 500, 120, 80)));
+        verify(vehicleTypeRepository, org.mockito.Mockito.never()).save(any(VehicleType.class));
+    }
+
+    @Test
     @DisplayName("Rejects non-operators before accessing repositories")
     void rejectsNonOperatorBeforeAccessingRepositories() {
         when(callerGuard.requireFleetOperator()).thenThrow(new ForbiddenOperationException("Only fleet operators"));
@@ -99,6 +111,40 @@ class VehicleTypeServiceTest {
         assertThrows(VehicleTypeNotFoundException.class,
                 () -> service.update(7L, new CreateVehicleTypeRequest("New", 650, 150, 100)));
         verify(vehicleTypeRepository, org.mockito.Mockito.never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Rejects renaming a vehicle type to an existing name")
+    void rejectsDuplicateNameOnUpdate() {
+        Municipality municipality = new Municipality("Operator municipality");
+        VehicleType vehicleType = new VehicleType("Old", 400, 100, 60, municipality);
+        ReflectionTestUtils.setField(vehicleType, "id", 7L);
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(vehicleTypeRepository.findByIdAndMunicipality_Id(7L, 42L))
+                .thenReturn(java.util.Optional.of(vehicleType));
+        when(vehicleTypeRepository.existsByNameAndIdNot("Taken", 7L)).thenReturn(true);
+
+        assertThrows(DuplicateVehicleTypeNameException.class,
+                () -> service.update(7L, new CreateVehicleTypeRequest("Taken", 650, 150, 100)));
+        verify(vehicleTypeRepository, org.mockito.Mockito.never()).save(any(VehicleType.class));
+    }
+
+    @Test
+    @DisplayName("Allows a vehicle type to keep its own name on update")
+    void allowsKeepingOwnNameOnUpdate() {
+        Municipality municipality = new Municipality("Operator municipality");
+        VehicleType vehicleType = new VehicleType("Same", 400, 100, 60, municipality);
+        ReflectionTestUtils.setField(vehicleType, "id", 7L);
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(vehicleTypeRepository.findByIdAndMunicipality_Id(7L, 42L))
+                .thenReturn(java.util.Optional.of(vehicleType));
+        when(vehicleTypeRepository.existsByNameAndIdNot("Same", 7L)).thenReturn(false);
+        when(vehicleTypeRepository.save(vehicleType)).thenReturn(vehicleType);
+
+        VehicleTypeResponse response = service.update(7L, new CreateVehicleTypeRequest("Same", 650, 150, 100));
+
+        assertEquals("Same", response.name());
+        verify(vehicleTypeRepository).save(vehicleType);
     }
 
     @Test
