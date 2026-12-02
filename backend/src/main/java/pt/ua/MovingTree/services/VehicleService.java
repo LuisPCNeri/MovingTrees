@@ -31,16 +31,19 @@ public class VehicleService {
     private final VehicleTypeRepository vehicleTypeRepository;
     private final HubRepository hubRepository;
     private final CallerGuard callerGuard;
+    private final VehicleLifecycleService vehicleLifecycleService;
 
     public VehicleService(
             VehicleRepository vehicleRepository,
             VehicleTypeRepository vehicleTypeRepository,
             HubRepository hubRepository,
-            CallerGuard callerGuard) {
+            CallerGuard callerGuard,
+            VehicleLifecycleService vehicleLifecycleService) {
         this.vehicleRepository = vehicleRepository;
         this.vehicleTypeRepository = vehicleTypeRepository;
         this.hubRepository = hubRepository;
         this.callerGuard = callerGuard;
+        this.vehicleLifecycleService = vehicleLifecycleService;
     }
 
     public VehicleResponse register(CreateVehicleRequest request) {
@@ -57,7 +60,9 @@ public class VehicleService {
                         "hubId", "Hub must belong to the operator's municipality"));
         Vehicle vehicle = new Vehicle(
                 request.uniqueSerial(), vehicleType, hub, VehicleStatus.AVAILABLE, hub.getMunicipality());
-        return VehicleResponse.from(vehicleRepository.save(vehicle));
+        Vehicle savedVehicle = vehicleRepository.save(vehicle);
+        vehicleLifecycleService.recordInitialStatus(savedVehicle, "Vehicle registered");
+        return VehicleResponse.from(savedVehicle);
     }
 
     @Transactional(readOnly = true)
@@ -106,8 +111,13 @@ public class VehicleService {
         Hub hub = hubRepository.findByIdAndMunicipality_Id(request.hubId(), municipalityId)
                 .orElseThrow(() -> new InvalidVehicleAssignmentException(
                         "hubId", "Hub must belong to the operator's municipality"));
-        vehicle.update(request.uniqueSerial(), vehicleType, hub, request.status());
-        return VehicleResponse.from(vehicleRepository.save(vehicle));
+        vehicle.update(request.uniqueSerial(), vehicleType, hub);
+        if (vehicle.getStatus() != request.status()) {
+            vehicleLifecycleService.changeStatus(vehicle, request.status(), "Vehicle updated");
+        } else {
+            vehicleRepository.save(vehicle);
+        }
+        return VehicleResponse.from(vehicle);
     }
 
     public void delete(Long id) {

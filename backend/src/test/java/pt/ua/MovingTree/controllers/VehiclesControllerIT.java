@@ -64,6 +64,13 @@ class VehiclesControllerIT extends PostgresIntegrationTest {
                 where unique_serial = 'VH-REGISTER-001' and vehicle_type_id = ? and hub_id = ?
                   and municipality_id = ? and status = 'AVAILABLE' and deleted = false
                 """, Integer.class, typeId, hubId, municipalityId));
+        assertEquals(1, jdbc.queryForObject("""
+                select count(*) from vehicle_status_event e
+                join vehicle v on v.id = e.vehicle_id
+                where v.unique_serial = 'VH-REGISTER-001'
+                  and e.from_status is null and e.to_status = 'AVAILABLE'
+                  and e.reason = 'Vehicle registered'
+                """, Integer.class));
 
         mockMvc.perform(get("/vehicles").session(session(AppUserRole.FLEET_OPERATOR, municipalityId)))
                 .andExpect(status().isOk())
@@ -262,6 +269,37 @@ class VehiclesControllerIT extends PostgresIntegrationTest {
                 where id = ? and unique_serial = 'VH-UPDATE-NEW' and vehicle_type_id = ?
                   and hub_id = ? and status = 'MAINTENANCE'
                 """, Integer.class, vehicleId, typeB, hubB));
+        assertEquals(1, jdbc.queryForObject("""
+                select count(*) from vehicle_status_event
+                where vehicle_id = ? and from_status = 'AVAILABLE' and to_status = 'MAINTENANCE'
+                  and reason = 'Vehicle updated'
+                """, Integer.class, vehicleId));
+    }
+
+    @Test
+    @DisplayName("Rejects a status transition that is not allowed by the lifecycle")
+    void rejectsInvalidStatusTransition() throws Exception {
+        long municipalityId = municipality(jdbc, "vehicle-update-invalid-transition");
+        long typeId = vehicleType(municipalityId, "invalid-transition-type");
+        long hubId = hub(municipalityId, "invalid-transition-hub");
+        long vehicleId = vehicle("VH-INVALID-TRANSITION", typeId, hubId, municipalityId, "MAINTENANCE");
+
+        mockMvc.perform(put("/vehicles/{id}", vehicleId)
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"uniqueSerial":"VH-INVALID-TRANSITION","vehicleTypeId":%d,"hubId":%d,"status":"AVAILABLE"}
+                                """.formatted(typeId, hubId)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message")
+                        .value("Invalid vehicle status transition: MAINTENANCE -> AVAILABLE"));
+
+        assertEquals("MAINTENANCE", jdbc.queryForObject(
+                "select status from vehicle where id = ?", String.class, vehicleId));
+        assertEquals(0, jdbc.queryForObject(
+                "select count(*) from vehicle_status_event where vehicle_id = ?",
+                Integer.class,
+                vehicleId));
     }
 
     @ParameterizedTest

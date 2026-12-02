@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -47,6 +49,8 @@ class VehicleServiceTest {
     private HubRepository hubRepository;
     @Mock
     private CallerGuard callerGuard;
+    @Mock
+    private VehicleLifecycleService vehicleLifecycleService;
     @InjectMocks
     private VehicleService service;
 
@@ -73,6 +77,7 @@ class VehicleServiceTest {
         assertEquals(VehicleStatus.AVAILABLE, response.status());
         assertEquals(42L, response.municipality().id());
         verify(vehicleRepository).save(any(Vehicle.class));
+        verify(vehicleLifecycleService).recordInitialStatus(any(Vehicle.class), eq("Vehicle registered"));
     }
 
     @Test
@@ -170,14 +175,41 @@ class VehicleServiceTest {
         when(vehicleRepository.existsByUniqueSerialAndIdNot("VH-001", 1L)).thenReturn(false);
         when(vehicleTypeRepository.findByIdAndMunicipality_Id(1L, 42L)).thenReturn(Optional.of(vehicleType));
         when(hubRepository.findByIdAndMunicipality_Id(5L, 42L)).thenReturn(Optional.of(hub));
-        when(vehicleRepository.save(vehicle)).thenReturn(vehicle);
+        doAnswer(invocation -> {
+            Vehicle updated = invocation.getArgument(0);
+            updated.changeStatus(invocation.getArgument(1));
+            return null;
+        }).when(vehicleLifecycleService).changeStatus(any(Vehicle.class), any(VehicleStatus.class), any());
 
         VehicleResponse response = service.update(
                 1L, new UpdateVehicleRequest("VH-001", 1L, 5L, VehicleStatus.MAINTENANCE));
 
         assertEquals(VehicleStatus.MAINTENANCE, response.status());
         verify(vehicleRepository).existsByUniqueSerialAndIdNot("VH-001", 1L);
+        verify(vehicleLifecycleService).changeStatus(vehicle, VehicleStatus.MAINTENANCE, "Vehicle updated");
+    }
+
+    @Test
+    @DisplayName("Does not record a transition when the status is unchanged")
+    void doesNotRecordTransitionWhenStatusIsUnchanged() {
+        Municipality municipality = municipality(42L, "Operator municipality");
+        VehicleType vehicleType = new VehicleType("Scooter", 500, 120, 80, municipality);
+        Hub hub = new Hub(municipality, "Central", 0, 0);
+        Vehicle vehicle = new Vehicle("VH-001", vehicleType, hub, VehicleStatus.AVAILABLE, municipality);
+        ReflectionTestUtils.setField(vehicle, "id", 1L);
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(1L, 42L)).thenReturn(Optional.of(vehicle));
+        when(vehicleRepository.existsByUniqueSerialAndIdNot("VH-001", 1L)).thenReturn(false);
+        when(vehicleTypeRepository.findByIdAndMunicipality_Id(1L, 42L)).thenReturn(Optional.of(vehicleType));
+        when(hubRepository.findByIdAndMunicipality_Id(5L, 42L)).thenReturn(Optional.of(hub));
+        when(vehicleRepository.save(vehicle)).thenReturn(vehicle);
+
+        VehicleResponse response = service.update(
+                1L, new UpdateVehicleRequest("VH-001", 1L, 5L, VehicleStatus.AVAILABLE));
+
+        assertEquals(VehicleStatus.AVAILABLE, response.status());
         verify(vehicleRepository).save(vehicle);
+        verify(vehicleLifecycleService, never()).changeStatus(any(Vehicle.class), any(), any());
     }
 
     @Test
@@ -198,6 +230,7 @@ class VehicleServiceTest {
         assertThrows(DuplicateVehicleSerialException.class,
                 () -> service.update(1L, new UpdateVehicleRequest("VH-002", 1L, 5L, VehicleStatus.AVAILABLE)));
         verify(vehicleRepository, never()).save(any(Vehicle.class));
+        verify(vehicleLifecycleService, never()).changeStatus(any(Vehicle.class), any(), any());
     }
 
     @Test
@@ -254,6 +287,7 @@ class VehicleServiceTest {
         assertThrows(VehicleInUseException.class,
                 () -> service.update(1L, new UpdateVehicleRequest("VH-ACTIVE", 1L, 5L, VehicleStatus.AVAILABLE)));
         verify(vehicleRepository, never()).save(any(Vehicle.class));
+        verify(vehicleLifecycleService, never()).changeStatus(any(Vehicle.class), any(), any());
     }
 
     private void assertDeleteBlockedForStatus(VehicleStatus status) {
