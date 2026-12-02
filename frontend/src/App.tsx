@@ -4,6 +4,7 @@ import { NewUserPage } from './pages/admin/NewUserPage'
 import { UserDetailPage } from './pages/admin/UserDetailPage'
 import { UsersPage } from './pages/admin/UsersPage'
 import { ReservationPage } from './pages/reservations/ReservationPage'
+import { ReserveVehiclePage } from './pages/reservations/ReserveVehiclePage'
 
 // shortcut: path switch with plain <a> links (full reloads), move to a router when navigation grows
 export default function App() {
@@ -15,5 +16,7 @@ export default function App() {
   if (detail) return <UserDetailPage id={detail[1]} />
   const reservation = path.match(/^\/reservations\/([^/]+)$/)
   if (reservation) return <ReservationPage id={reservation[1]} />
+  const reserve = path.match(/^\/vehicles\/([^/]+)\/reserve$/)
+  if (reserve) return <ReserveVehiclePage id={reserve[1]} />
   return <LoginPage />
 }
