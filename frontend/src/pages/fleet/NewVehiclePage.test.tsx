@@ -48,6 +48,18 @@ describe('NewVehiclePage', () => {
     expect(screen.getByLabelText(/^Serial number/).getAttribute('aria-invalid')).toBe('true')
   })
 
+  it('clears the error of a field once it is changed', async () => {
+    mockApi(() => [200, [cargo]])
+    render(<NewVehiclePage hubs={HUBS} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Save vehicle' }))
+
+    await userEvent.selectOptions(screen.getByLabelText(/^Initial hub/), 'parque-central')
+
+    expect(screen.queryByText('Choose the hub where the vehicle starts.')).toBeNull()
+    expect(screen.getByLabelText(/^Initial hub/).getAttribute('aria-invalid')).toBe('false')
+    expect(screen.getAllByText('Enter the serial number.')).toHaveLength(2)
+  })
+
   it('says when hubs are not available yet', () => {
     mockApi(() => [200, [cargo]])
     render(<NewVehiclePage />)

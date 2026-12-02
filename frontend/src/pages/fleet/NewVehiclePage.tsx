@@ -56,6 +56,12 @@ export function NewVehiclePage({ hubs }: { hubs?: Hub[] }) {
     if (!Object.keys(found).length) void save(data)
   }
 
+  // a field stops being highlighted as soon as it is changed
+  function clearError(e: FormEvent<HTMLFormElement>) {
+    const name = (e.target as Element).getAttribute('name')
+    setErrors(Object.fromEntries(Object.entries(errors).filter(([key]) => key !== name)))
+  }
+
   // back to the first highlighted field
   const correct = () => form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
   const messages = Object.values(errors)
@@ -72,7 +78,13 @@ export function NewVehiclePage({ hubs }: { hubs?: Hub[] }) {
       </nav>
 
       <div className="mt-6 grid max-w-5xl items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <form ref={form} onSubmit={onSubmit} noValidate className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+        <form
+          ref={form}
+          onSubmit={onSubmit}
+          onChange={clearError}
+          noValidate
+          className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
+        >
           <h2 className="text-lg font-semibold">Vehicle details</h2>
           {error && <Banner tone="error">{error}</Banner>}
 
