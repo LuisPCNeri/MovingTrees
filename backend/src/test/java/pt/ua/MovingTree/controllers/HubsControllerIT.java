@@ -64,6 +64,24 @@ class HubsControllerIT extends PostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("Makes a newly registered hub visible in the caller's hub list")
+    void newlyRegisteredHubAppearsInHubList() throws Exception {
+        long municipalityId = municipality(jdbc, "hub-register-then-list");
+
+        mockMvc.perform(post("/hubs")
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validRequest()))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(get("/hubs").session(session(AppUserRole.FLEET_OPERATOR, municipalityId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].name").value("Central Hub"))
+                .andExpect(jsonPath("$[0].occupancy").value(0));
+    }
+
+    @Test
     @DisplayName("Returns bad request for missing or invalid hub fields")
     void rejectsMissingAndInvalidHubFields() throws Exception {
         long municipalityId = municipality(jdbc, "hub-register-invalid");
