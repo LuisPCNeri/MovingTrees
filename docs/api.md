@@ -43,7 +43,7 @@ Errors use this response body:
 | `401` | Missing or incorrect simulator API key |
 | `403` | Caller is not a fleet operator or has no municipality |
 | `404` | Resource not found in the caller's municipality |
-| `409` | Duplicate vehicle serial, vehicle type still in use, or vehicle actively in use |
+| `409` | Duplicate vehicle serial, vehicle type still in use, vehicle actively in use, or blocked vehicle activation |
 
 ## Endpoints
 
@@ -57,6 +57,7 @@ Errors use this response body:
 | `GET` | `/vehicles` | List the municipality's vehicles | `200` |
 | `GET` | `/vehicles/{id}` | Get a vehicle | `200` |
 | `PUT` | `/vehicles/{id}` | Update a vehicle | `200` |
+| `PATCH` | `/vehicles/{id}/activation` | Activate or deactivate a vehicle | `200` |
 | `DELETE` | `/vehicles/{id}` | Soft-delete an idle vehicle | `204` |
 | `GET` | `/internal/simulator/fleet` | Fleet snapshot for the simulator | `200` |
 
@@ -109,7 +110,7 @@ the type.
 
 `uniqueSerial` is required, limited to 100 characters, and must be globally
 unique. The vehicle type and hub must belong to the caller's municipality.
-New vehicles start with status `AVAILABLE`.
+New vehicles start with status `AVAILABLE` and `active: true`.
 
 Vehicle response:
 
@@ -118,6 +119,7 @@ Vehicle response:
   "id": 1,
   "uniqueSerial": "MT-EB-01",
   "status": "AVAILABLE",
+  "active": true,
   "hub": {
     "id": 1,
     "name": "central-hub"
@@ -175,6 +177,28 @@ The `hub.name` field contains the hub code.
 
 The duplicate-serial check excludes the vehicle being updated. A vehicle with
 status `RESERVED` or `IN_USE` cannot be updated.
+
+### Activate or deactivate a vehicle
+
+`PATCH /vehicles/{id}/activation` toggles the vehicle's administrative
+activation flag without changing its lifecycle `status`:
+
+```json
+{
+  "active": false
+}
+```
+
+The request requires `active` and the caller must be a fleet operator for the
+vehicle's municipality. The response is the updated vehicle.
+
+Deactivating keeps the current lifecycle status and is allowed for every status
+except `IN_USE`. Reservations that already exist are not cancelled by this
+operation. Deactivated vehicles remain visible in `GET /vehicles`, but they are
+excluded from bookable listings. Reactivating a vehicle is rejected with `409`
+while any blocker remains: an open maintenance ticket, insufficient battery, or
+an active fault. When no blocker exists, the vehicle is activated and becomes
+bookable if its lifecycle status is `AVAILABLE`.
 
 ### Delete a vehicle
 

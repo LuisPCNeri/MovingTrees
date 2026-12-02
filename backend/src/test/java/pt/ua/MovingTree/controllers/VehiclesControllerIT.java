@@ -55,6 +55,7 @@ class VehiclesControllerIT extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.id").isNumber())
                 .andExpect(jsonPath("$.uniqueSerial").value("VH-REGISTER-001"))
                 .andExpect(jsonPath("$.status").value("AVAILABLE"))
+                .andExpect(jsonPath("$.active").value(true))
                 .andExpect(jsonPath("$.hub.id").value(hubId))
                 .andExpect(jsonPath("$.type.id").value(typeId))
                 .andExpect(jsonPath("$.municipality.id").value(municipalityId));
@@ -213,6 +214,7 @@ class VehiclesControllerIT extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.id").value(vehicleId))
                 .andExpect(jsonPath("$.uniqueSerial").value("VH-DETAIL"))
                 .andExpect(jsonPath("$.status").value("AVAILABLE"))
+                .andExpect(jsonPath("$.active").value(true))
                 .andExpect(jsonPath("$.hub.id").value(hubId))
                 .andExpect(jsonPath("$.hub.name").value("Central Hub"))
                 .andExpect(jsonPath("$.type.id").value(typeId))
