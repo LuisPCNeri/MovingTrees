@@ -3,6 +3,7 @@ package pt.ua.MovingTree.controllers;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import pt.ua.MovingTree.dtos.CreateVehicleRequest;
 import pt.ua.MovingTree.dtos.VehicleResponse;
 import pt.ua.MovingTree.dtos.PagedResponse;
+import pt.ua.MovingTree.dtos.UpdateVehicleRequest;
 import pt.ua.MovingTree.enums.VehicleStatus;
 import pt.ua.MovingTree.services.VehicleService;
 
@@ -44,5 +46,12 @@ public class VehiclesController {
     @GetMapping("/{id}")
     public VehicleResponse getById(@PathVariable Long id) {
         return vehicleService.getById(id);
+    }
+
+    @PutMapping("/{id}")
+    public VehicleResponse update(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateVehicleRequest request) {
+        return vehicleService.update(id, request);
     }
 }

@@ -8,5 +8,6 @@ import pt.ua.MovingTree.entities.Vehicle;
 public interface VehicleRepository extends JpaRepository<Vehicle, Long>, JpaSpecificationExecutor<Vehicle> {
     boolean existsByVehicleType_Id(Long vehicleTypeId);
     boolean existsByUniqueSerial(String uniqueSerial);
+    boolean existsByUniqueSerialAndIdNot(String uniqueSerial, Long id);
     Optional<Vehicle> findByIdAndMunicipality_IdAndDeletedFalse(Long id, Long municipalityId);
 }

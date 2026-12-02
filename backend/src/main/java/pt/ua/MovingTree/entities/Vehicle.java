@@ -60,4 +60,11 @@ public class Vehicle {
     public void softDelete() {
         this.deleted = true;
     }
+
+    public void update(String uniqueSerial, VehicleType vehicleType, Hub hub, VehicleStatus status) {
+        this.uniqueSerial = uniqueSerial;
+        this.vehicleType = vehicleType;
+        this.hub = hub;
+        this.status = status;
+    }
 }

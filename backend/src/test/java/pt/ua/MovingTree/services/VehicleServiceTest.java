@@ -21,6 +21,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.test.util.ReflectionTestUtils;
 import pt.ua.MovingTree.dtos.CreateVehicleRequest;
 import pt.ua.MovingTree.dtos.VehicleResponse;
+import pt.ua.MovingTree.dtos.UpdateVehicleRequest;
 import pt.ua.MovingTree.entities.Hub;
 import pt.ua.MovingTree.entities.Municipality;
 import pt.ua.MovingTree.entities.Vehicle;
@@ -28,6 +29,8 @@ import pt.ua.MovingTree.entities.VehicleType;
 import pt.ua.MovingTree.enums.VehicleStatus;
 import pt.ua.MovingTree.exceptions.InvalidVehicleAssignmentException;
 import pt.ua.MovingTree.exceptions.InvalidPagingException;
+import pt.ua.MovingTree.exceptions.VehicleInUseException;
+import pt.ua.MovingTree.exceptions.DuplicateVehicleSerialException;
 import pt.ua.MovingTree.repositories.HubRepository;
 import pt.ua.MovingTree.repositories.VehicleRepository;
 import pt.ua.MovingTree.repositories.VehicleTypeRepository;
@@ -135,9 +138,77 @@ class VehicleServiceTest {
         verify(vehicleRepository, never()).findAll(any(Specification.class), any(Pageable.class));
     }
 
+    @Test
+    void blocksUpdateForReservedVehicle() {
+        assertUpdateBlockedForStatus(VehicleStatus.RESERVED);
+    }
+
+    @Test
+    void blocksUpdateForVehicleOnActiveTrip() {
+        assertUpdateBlockedForStatus(VehicleStatus.IN_USE);
+    }
+
+    @Test
+    void sameSerialDoesNotConflictWithVehicleItself() {
+        Municipality municipality = municipality(42L, "Operator municipality");
+        VehicleType vehicleType = new VehicleType("Scooter", 500, 120, 80, municipality);
+        Hub hub = new Hub(municipality, "Central", 0, 0);
+        Vehicle vehicle = new Vehicle("VH-001", vehicleType, hub, VehicleStatus.AVAILABLE, municipality);
+        ReflectionTestUtils.setField(vehicle, "id", 1L);
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(1L, 42L)).thenReturn(Optional.of(vehicle));
+        when(vehicleRepository.existsByUniqueSerialAndIdNot("VH-001", 1L)).thenReturn(false);
+        when(vehicleTypeRepository.findByIdAndMunicipality_Id(1L, 42L)).thenReturn(Optional.of(vehicleType));
+        when(hubRepository.findByIdAndMunicipality_Id(5L, 42L)).thenReturn(Optional.of(hub));
+        when(vehicleRepository.save(vehicle)).thenReturn(vehicle);
+
+        VehicleResponse response = service.update(
+                1L, new UpdateVehicleRequest("VH-001", 1L, 5L, VehicleStatus.MAINTENANCE));
+
+        assertEquals(VehicleStatus.MAINTENANCE, response.status());
+        verify(vehicleRepository).existsByUniqueSerialAndIdNot("VH-001", 1L);
+        verify(vehicleRepository).save(vehicle);
+    }
+
+    @Test
+    void rejectsSerialUsedByAnotherVehicle() {
+        Municipality municipality = municipality(42L, "Operator municipality");
+        Vehicle vehicle = new Vehicle(
+                "VH-001",
+                new VehicleType("Scooter", 500, 120, 80, municipality),
+                new Hub(municipality, "Central", 0, 0),
+                VehicleStatus.AVAILABLE,
+                municipality);
+        ReflectionTestUtils.setField(vehicle, "id", 1L);
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(1L, 42L)).thenReturn(Optional.of(vehicle));
+        when(vehicleRepository.existsByUniqueSerialAndIdNot("VH-002", 1L)).thenReturn(true);
+
+        assertThrows(DuplicateVehicleSerialException.class,
+                () -> service.update(1L, new UpdateVehicleRequest("VH-002", 1L, 5L, VehicleStatus.AVAILABLE)));
+        verify(vehicleRepository, never()).save(any(Vehicle.class));
+    }
+
     private static Municipality municipality(long id, String name) {
         Municipality municipality = new Municipality(name);
         ReflectionTestUtils.setField(municipality, "id", id);
         return municipality;
+    }
+
+    private void assertUpdateBlockedForStatus(VehicleStatus status) {
+        Municipality municipality = municipality(42L, "Operator municipality");
+        Vehicle vehicle = new Vehicle(
+                "VH-ACTIVE",
+                new VehicleType("Scooter", 500, 120, 80, municipality),
+                new Hub(municipality, "Central", 0, 0),
+                status,
+                municipality);
+        ReflectionTestUtils.setField(vehicle, "id", 1L);
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(1L, 42L)).thenReturn(Optional.of(vehicle));
+
+        assertThrows(VehicleInUseException.class,
+                () -> service.update(1L, new UpdateVehicleRequest("VH-ACTIVE", 1L, 5L, VehicleStatus.AVAILABLE)));
+        verify(vehicleRepository, never()).save(any(Vehicle.class));
     }
 }

@@ -23,6 +23,7 @@ import pt.ua.MovingTree.exceptions.VehicleTypeInUseException;
 import pt.ua.MovingTree.exceptions.DuplicateVehicleSerialException;
 import pt.ua.MovingTree.exceptions.InvalidVehicleAssignmentException;
 import pt.ua.MovingTree.exceptions.VehicleNotFoundException;
+import pt.ua.MovingTree.exceptions.VehicleInUseException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
@@ -101,6 +102,12 @@ public class ApiExceptionHandler {
     @ExceptionHandler(VehicleTypeInUseException.class)
     @ResponseStatus(HttpStatus.CONFLICT)
     public ApiError handleVehicleTypeInUse(VehicleTypeInUseException exception) {
+        return ApiError.of(exception.getMessage());
+    }
+
+    @ExceptionHandler(VehicleInUseException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ApiError handleVehicleInUse(VehicleInUseException exception) {
         return ApiError.of(exception.getMessage());
     }
 

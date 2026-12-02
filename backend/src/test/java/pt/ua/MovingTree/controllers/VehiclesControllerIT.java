@@ -3,11 +3,14 @@ package pt.ua.MovingTree.controllers;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static pt.ua.MovingTree.support.IdentityTestData.municipality;
 
 import java.util.stream.Stream;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -32,6 +35,8 @@ class VehiclesControllerIT extends PostgresIntegrationTest {
     private MockMvc mockMvc;
     @Autowired
     private JdbcTemplate jdbc;
+    @PersistenceContext
+    private EntityManager entityManager;
 
     @Test
     void registersVehicleAndPersistsItInTheDatabase() throws Exception {
@@ -218,6 +223,90 @@ class VehiclesControllerIT extends PostgresIntegrationTest {
                 .andExpect(status().isNotFound());
     }
 
+    @Test
+    void updatesVehicleAndPersistsAllEditableFields() throws Exception {
+        long municipalityId = municipality(jdbc, "vehicle-update");
+        long typeA = vehicleType(municipalityId, "update-type-a");
+        long typeB = vehicleType(municipalityId, "update-type-b");
+        long hubA = hub(municipalityId, "update-hub-a");
+        long hubB = hub(municipalityId, "update-hub-b");
+        long vehicleId = vehicle("VH-UPDATE-OLD", typeA, hubA, municipalityId, "AVAILABLE");
+
+        mockMvc.perform(put("/vehicles/{id}", vehicleId)
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"uniqueSerial":"VH-UPDATE-NEW","vehicleTypeId":%d,"hubId":%d,"status":"MAINTENANCE"}
+                                """.formatted(typeB, hubB)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.uniqueSerial").value("VH-UPDATE-NEW"))
+                .andExpect(jsonPath("$.status").value("MAINTENANCE"))
+                .andExpect(jsonPath("$.type.id").value(typeB))
+                .andExpect(jsonPath("$.hub.id").value(hubB));
+
+        entityManager.flush();
+        assertEquals(1, jdbc.queryForObject("""
+                select count(*) from vehicle
+                where id = ? and unique_serial = 'VH-UPDATE-NEW' and vehicle_type_id = ?
+                  and hub_id = ? and status = 'MAINTENANCE'
+                """, Integer.class, vehicleId, typeB, hubB));
+    }
+
+    @ParameterizedTest
+    @MethodSource("activeStatuses")
+    void rejectsUpdateWhileReservedOrOnActiveTrip(String activeStatus) throws Exception {
+        long municipalityId = municipality(jdbc, "vehicle-update-active-" + activeStatus);
+        long typeId = vehicleType(municipalityId, "active-type-" + activeStatus);
+        long hubId = hub(municipalityId, "active-hub-" + activeStatus);
+        long vehicleId = vehicle("VH-ACTIVE-" + activeStatus, typeId, hubId, municipalityId, activeStatus);
+
+        mockMvc.perform(put("/vehicles/{id}", vehicleId)
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"uniqueSerial":"VH-CHANGED","vehicleTypeId":%d,"hubId":%d,"status":"AVAILABLE"}
+                                """.formatted(typeId, hubId)))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void rejectsInvalidUpdateAndDuplicateSerialWithFieldErrors() throws Exception {
+        long municipalityId = municipality(jdbc, "vehicle-update-invalid");
+        long typeId = vehicleType(municipalityId, "invalid-update-type");
+        long hubId = hub(municipalityId, "invalid-update-hub");
+        long vehicleId = vehicle("VH-UPDATE-TARGET", typeId, hubId, municipalityId, "AVAILABLE");
+        vehicle("VH-UPDATE-TAKEN", typeId, hubId, municipalityId, "AVAILABLE");
+
+        mockMvc.perform(put("/vehicles/{id}", vehicleId)
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"uniqueSerial":"VH-UPDATE-TARGET","vehicleTypeId":%d,"hubId":%d}
+                                """.formatted(typeId, hubId)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.status").exists());
+        mockMvc.perform(put("/vehicles/{id}", vehicleId)
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"uniqueSerial":"VH-UPDATE-TAKEN","vehicleTypeId":%d,"hubId":%d,"status":"AVAILABLE"}
+                                """.formatted(typeId, hubId)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.fieldErrors.uniqueSerial").exists());
+    }
+
+    @Test
+    void returnsNotFoundWhenUpdatingUnknownVehicle() throws Exception {
+        long municipalityId = municipality(jdbc, "vehicle-update-missing");
+        mockMvc.perform(put("/vehicles/999999")
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"uniqueSerial":"VH-MISSING","vehicleTypeId":1,"hubId":1,"status":"AVAILABLE"}
+                                """))
+                .andExpect(status().isNotFound());
+    }
+
     private long vehicleType(long municipalityId, String name) {
         return jdbc.queryForObject("""
                 insert into vehicle_type (name, battery_capacity, max_load, autonomy, municipality_id)
@@ -263,5 +352,9 @@ class VehiclesControllerIT extends PostgresIntegrationTest {
                 Arguments.of("""
                         {"uniqueSerial":"VH-1","vehicleTypeId":1}
                         """, "hubId"));
+    }
+
+    private static Stream<Arguments> activeStatuses() {
+        return Stream.of(Arguments.of("RESERVED"), Arguments.of("IN_USE"));
     }
 }
