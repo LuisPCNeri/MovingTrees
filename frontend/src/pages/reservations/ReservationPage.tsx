@@ -3,11 +3,9 @@ import { Clock, MapPin } from 'lucide-react'
 import { FieldWorkerLayout } from '../../components/AdminLayout'
 import { ReservationStatusBadge } from '../../components/ReservationStatusBadge'
 import type { Reservation, ReservationStatus } from '../../api/reservations'
+import { date, dateTime, time } from '../../format'
 
 const CARD = 'mt-6 max-w-2xl rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6'
-const date = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-const time = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' })
-const dateTime = (iso: string) => `${date.format(new Date(iso))} · ${time.format(new Date(iso))}`
 
 const SUMMARY: Partial<Record<ReservationStatus, string>> = {
   IN_PROGRESS: 'The vehicle was collected and the trip is under way.',
