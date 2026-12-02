@@ -2,6 +2,7 @@ package pt.ua.MovingTree.services;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.util.List;
 import pt.ua.MovingTree.dtos.CreateVehicleTypeRequest;
 import pt.ua.MovingTree.dtos.VehicleTypeResponse;
 import pt.ua.MovingTree.entities.Municipality;
@@ -32,5 +33,13 @@ public class VehicleTypeService {
         VehicleType vehicleType = new VehicleType(
                 request.name(), request.batteryCapacity(), request.maxLoad(), request.autonomy(), municipality);
         return VehicleTypeResponse.from(vehicleTypeRepository.save(vehicleType));
+    }
+
+    @Transactional(readOnly = true)
+    public List<VehicleTypeResponse> list() {
+        Long municipalityId = callerGuard.requireFleetOperator();
+        return vehicleTypeRepository.findAllByMunicipality_IdOrderByNameAsc(municipalityId).stream()
+                .map(VehicleTypeResponse::from)
+                .toList();
     }
 }

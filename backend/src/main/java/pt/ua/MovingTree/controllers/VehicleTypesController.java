@@ -1,6 +1,8 @@
 package pt.ua.MovingTree.controllers;
 
 import jakarta.validation.Valid;
+import java.util.List;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -24,5 +26,10 @@ public class VehicleTypesController {
     @ResponseStatus(HttpStatus.CREATED)
     public VehicleTypeResponse create(@Valid @RequestBody CreateVehicleTypeRequest request) {
         return vehicleTypeService.create(request);
+    }
+
+    @GetMapping
+    public List<VehicleTypeResponse> list() {
+        return vehicleTypeService.list();
     }
 }

@@ -1,6 +1,7 @@
 package pt.ua.MovingTree.controllers;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -75,6 +76,32 @@ class VehicleTypesControllerIT extends PostgresIntegrationTest {
                                 {"name":"E-Scooter","batteryCapacity":1,"maxLoad":1,"autonomy":1}
                                 """))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void listsVehicleTypesAndReturnsEmptyListWhenNoneExist() throws Exception {
+        long municipalityId = municipality(jdbc, "vehicle-type-list-empty");
+        mockMvc.perform(get("/vehicle-types")
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void listsOnlyVehicleTypesFromCallersMunicipality() throws Exception {
+        long municipalityA = municipality(jdbc, "vehicle-type-list-a");
+        long municipalityB = municipality(jdbc, "vehicle-type-list-b");
+        jdbc.update("""
+                insert into vehicle_type (name, battery_capacity, max_load, autonomy, municipality_id)
+                values ('Type A', 100, 20, 50, ?), ('Type B', 200, 30, 60, ?)
+                """, municipalityA, municipalityB);
+
+        mockMvc.perform(get("/vehicle-types")
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityA)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].name").value("Type A"))
+                .andExpect(jsonPath("$[0].municipalityId").value(municipalityA));
     }
 
     private MockHttpSession session(AppUserRole role, long municipalityId) {
