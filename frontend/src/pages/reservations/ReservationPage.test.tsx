@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import type { Reservation } from '../../api/reservations'
 import { ReservationPage } from './ReservationPage'
 
 // local times, so the expected text does not depend on the machine's time zone
-const at = (h: number, m: number) => new Date(2026, 10, 22, h, m).toISOString()
+const at = (h: number, m: number, s = 0) => new Date(2026, 10, 22, h, m, s).toISOString()
 
 const reservation: Reservation = {
   id: 42,
@@ -19,7 +19,10 @@ const reservation: Reservation = {
   createdAt: at(8, 30),
 }
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
 
 describe('ReservationPage', () => {
   it('opens in the field worker area with My reservations selected', () => {
@@ -55,13 +58,30 @@ describe('ReservationPage', () => {
     expect(card.textContent).toContain('Pickup deadline22 Nov 2026 · 10:00')
   })
 
-  it('tells the worker when to collect a confirmed reservation', () => {
+  it('counts down to the pickup deadline', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(at(9, 48, 30)))
     render(<ReservationPage id="42" reservation={reservation} />)
     expect(screen.getByText('Collect by 10:00 to keep this reservation.')).toBeTruthy()
+    expect(screen.getByRole('timer').textContent).toBe('11:30 left')
+
+    act(() => vi.advanceTimersByTime(5000))
+    expect(screen.getByRole('timer').textContent).toBe('11:25 left')
+
+    act(() => vi.advanceTimersByTime(11 * 60 * 1000 + 25_000))
+    expect(screen.getByRole('timer').textContent).toBe('Pickup time is over')
   })
 
-  it('explains why an expired reservation was released', () => {
+  it('shows hours when the deadline is more than an hour away', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(at(8, 30)))
+    render(<ReservationPage id="42" reservation={reservation} />)
+    expect(screen.getByRole('timer').textContent).toBe('1:30:00 left')
+  })
+
+  it('has no countdown once the reservation expired', () => {
     render(<ReservationPage id="42" reservation={{ ...reservation, status: 'EXPIRED' }} />)
+    expect(screen.queryByRole('timer')).toBeNull()
     expect(screen.getByText('Reservation released because it was not collected.')).toBeTruthy()
   })
 })

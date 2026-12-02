@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { Clock, MapPin } from 'lucide-react'
 import { FieldWorkerLayout } from '../../components/AdminLayout'
 import { ReservationStatusBadge } from '../../components/ReservationStatusBadge'
@@ -52,9 +53,11 @@ function ReservationCard({ reservation: r }: { reservation: Reservation }) {
         {r.hubName}
       </p>
 
-      <p className="mt-5 text-sm text-slate-600">
-        {r.status === 'CONFIRMED' ? `Collect by ${time.format(new Date(r.pickupDeadline))} to keep this reservation.` : SUMMARY[r.status]}
-      </p>
+      {r.status === 'CONFIRMED' ? (
+        <PickupCountdown deadline={r.pickupDeadline} />
+      ) : (
+        <p className="mt-5 text-sm text-slate-600">{SUMMARY[r.status]}</p>
+      )}
 
       <dl className="mt-6 grid gap-x-4 gap-y-3 border-t border-slate-200 pt-5 text-sm sm:grid-cols-2">
         <div>
@@ -67,5 +70,27 @@ function ReservationCard({ reservation: r }: { reservation: Reservation }) {
         </div>
       </dl>
     </article>
+  )
+}
+
+function PickupCountdown({ deadline }: { deadline: string }) {
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [])
+
+  const end = new Date(deadline)
+  const left = Math.max(0, Math.ceil((end.getTime() - now) / 1000))
+  const [h, m, s] = [Math.floor(left / 3600), Math.floor((left % 3600) / 60), left % 60]
+  const pad = (n: number) => String(n).padStart(2, '0')
+
+  return (
+    <div className="mt-5 rounded-lg bg-green-50 px-4 py-3 text-sm text-green-900">
+      <p>Collect by {time.format(end)} to keep this reservation.</p>
+      <p role="timer" aria-label="Time left to collect" className="mt-1 text-lg font-semibold tabular-nums">
+        {left === 0 ? 'Pickup time is over' : `${h ? `${h}:` : ''}${pad(m)}:${pad(s)} left`}
+      </p>
+    </div>
   )
 }
