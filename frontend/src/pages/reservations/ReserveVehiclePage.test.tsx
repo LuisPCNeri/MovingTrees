@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Booking, ReservationRules, Vehicle } from '../../api/vehicles'
@@ -18,10 +18,16 @@ const vehicle: Vehicle = {
 const rules: ReservationRules = { maxDurationMinutes: 120, depositCents: 2000, overtimeCentsPerMinute: 50, pickupWindowMinutes: 15 }
 // local times, so the expected text does not depend on the machine's time zone
 const booking = (from: string, to: string): Booking => ({
-  startAt: new Date(`2026-11-23T${from}`).toISOString(),
-  endAt: new Date(`2026-11-23T${to}`).toISOString(),
+  startAt: new Date(`2030-11-23T${from}`).toISOString(),
+  endAt: new Date(`2030-11-23T${to}`).toISOString(),
 })
 const booked = [booking('09:30', '11:30')]
+// booked from 30 to 60 minutes from now
+const bookedSoon = (): Booking => ({
+  startAt: new Date(Date.now() + 30 * 60_000).toISOString(),
+  endAt: new Date(Date.now() + 60 * 60_000).toISOString(),
+})
+const tricycle: Vehicle = { ...vehicle, id: 9, code: 'MT-027', name: 'Electric tricycle', type: 'Tricycle', batteryPercent: 68, rangeKm: 30 }
 
 afterEach(cleanup)
 
@@ -40,7 +46,7 @@ function returnAfter(minutes: number) {
 
 function schedule(start: string, end: string) {
   fireEvent.click(modeButton('Scheduled'))
-  change('Collection date', '2026-11-23')
+  change('Collection date', '2030-11-23')
   change('Start time', start)
   change(/^End time/, end)
 }
@@ -115,7 +121,7 @@ describe('ReserveVehiclePage', () => {
   it('disables the booked slots and lists the booked periods of the day', () => {
     render(<ReserveVehiclePage id="7" vehicle={vehicle} rules={rules} booked={booked} />)
     fireEvent.click(modeButton('Scheduled'))
-    change('Collection date', '2026-11-23')
+    change('Collection date', '2030-11-23')
 
     expect(screen.getByText('Already booked: 09:30–11:30')).toBeTruthy()
     expect(option('Start time', '09:15').disabled).toBe(false)
@@ -132,20 +138,69 @@ describe('ReserveVehiclePage', () => {
   it('does not list bookings from other days', () => {
     render(<ReserveVehiclePage id="7" vehicle={vehicle} rules={rules} booked={booked} />)
     fireEvent.click(modeButton('Scheduled'))
-    change('Collection date', '2026-11-24')
+    change('Collection date', '2030-11-24')
 
     expect(screen.queryByText(/Already booked/)).toBeNull()
     expect(option('Start time', '10:00').disabled).toBe(false)
   })
 
   it('explains why an immediate return that runs into a booking is unavailable', () => {
-    const soon = { startAt: new Date(Date.now() + 30 * 60_000).toISOString(), endAt: new Date(Date.now() + 60 * 60_000).toISOString() }
-    render(<ReserveVehiclePage id="7" vehicle={vehicle} rules={rules} booked={[soon]} />)
+    render(<ReserveVehiclePage id="7" vehicle={vehicle} rules={rules} booked={[bookedSoon()]} />)
     returnAfter(90)
 
     const alert = screen.getByRole('alert')
     expect(alert.textContent).toContain('This time is unavailable')
     expect(alert.textContent).toContain('MT-024 is already reserved from')
     expect(submit().disabled).toBe(true)
+  })
+
+  it('sends the chosen period and confirms the reservation', async () => {
+    const onReserve = vi.fn().mockResolvedValue({})
+    render(<ReserveVehiclePage id="7" vehicle={vehicle} rules={rules} onReserve={onReserve} />)
+    schedule('09:45', '11:00')
+    fireEvent.click(submit())
+
+    expect(await screen.findByText('Reservation confirmed.')).toBeTruthy()
+    expect(onReserve).toHaveBeenCalledWith(booking('09:45', '11:00'))
+  })
+
+  it('shows why the server rejected the reservation and offers an alternative', async () => {
+    const onReserve = vi.fn().mockRejectedValue(new Error('Tricycles are not available to your team.'))
+    render(<ReserveVehiclePage id="7" vehicle={vehicle} rules={rules} alternative={tricycle} onReserve={onReserve} />)
+    expect(screen.queryByText('An alternative for you')).toBeNull()
+
+    schedule('09:45', '11:00')
+    fireEvent.click(submit())
+
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toBe('Reservation rejectedTricycles are not available to your team.')
+    expect(screen.getByRole('link', { name: 'Reserve MT-027' }).getAttribute('href')).toBe('/vehicles/9/reserve')
+  })
+
+  it('clears the rejection once the period changes', async () => {
+    const onReserve = vi.fn().mockRejectedValue(new Error('MT-024 was just reserved by someone else.'))
+    render(<ReserveVehiclePage id="7" vehicle={vehicle} rules={rules} onReserve={onReserve} />)
+    schedule('09:45', '11:00')
+    fireEvent.click(submit())
+    await screen.findByRole('alert')
+
+    change(/^End time/, '10:30')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('offers the alternative when the period runs into a booking', () => {
+    render(<ReserveVehiclePage id="7" vehicle={vehicle} rules={rules} booked={[bookedSoon()]} alternative={tricycle} />)
+    returnAfter(15)
+    expect(screen.queryByText('An alternative for you')).toBeNull()
+
+    returnAfter(90)
+    expect(screen.getByText('An alternative for you')).toBeTruthy()
+  })
+
+  it('says reservations cannot be sent while there is no way to send them', () => {
+    render(<ReserveVehiclePage id="7" vehicle={vehicle} rules={rules} />)
+    schedule('09:45', '11:00')
+    fireEvent.click(submit())
+    expect(screen.getByRole('status').textContent).toBe('Reservations cannot be sent yet.')
   })
 })

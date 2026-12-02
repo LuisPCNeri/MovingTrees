@@ -22,17 +22,23 @@ interface Props {
   vehicle?: Vehicle
   rules?: ReservationRules
   booked?: Booking[]
+  /** a similar vehicle to offer when this one cannot be reserved */
+  alternative?: Vehicle
+  /** sends the reservation; a rejection's message is shown as the reason */
+  onReserve?: (period: Booking) => Promise<unknown>
 }
 
 // TODO: load the vehicle and the rules once the backend has them
-export function ReserveVehiclePage({ id, vehicle, rules, booked = [] }: Props) {
+export function ReserveVehiclePage({ id, vehicle, rules, booked = [], alternative, onReserve }: Props) {
   const [mode, setMode] = useState<Mode>('IMMEDIATE')
   const [collection] = useState(() => localDateTime(new Date()))
   const [returnAt, setReturnAt] = useState('')
   const [day, setDay] = useState('')
   const [start, setStart] = useState('')
   const [end, setEnd] = useState('')
-  const [submitted, setSubmitted] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [rejection, setRejection] = useState<string | null>(null)
 
   const [from, to] = mode === 'IMMEDIATE' ? [collection, returnAt] : [day && start && `${day}T${start}`, day && end && `${day}T${end}`]
   const minutes = from && to ? (Date.parse(to) - Date.parse(from)) / 60_000 : 0
@@ -54,10 +60,25 @@ export function ReserveVehiclePage({ id, vehicle, rules, booked = [] }: Props) {
     else setEnd(latest.slice(11))
   }
 
+  async function reserve(send: NonNullable<Props['onReserve']>) {
+    setSending(true)
+    try {
+      await send({ startAt: new Date(from).toISOString(), endAt: new Date(to).toISOString() })
+      setNotice('Reservation confirmed.')
+    } catch (err) {
+      setRejection((err as Error).message)
+    } finally {
+      setSending(false)
+    }
+  }
+
   function onSubmit(e: FormEvent) {
     e.preventDefault()
-    // TODO: send the reservation once the backend has an endpoint for it
-    setSubmitted(true)
+    setNotice(null)
+    setRejection(null)
+    // TODO: pass the reservations API call as onReserve once the backend has it
+    if (onReserve) void reserve(onReserve)
+    else setNotice('Reservations cannot be sent yet.')
   }
 
   return (
@@ -99,7 +120,8 @@ export function ReserveVehiclePage({ id, vehicle, rules, booked = [] }: Props) {
             </section>
           ))}
 
-        <form onSubmit={onSubmit} aria-label="Reservation period" className={CARD}>
+        {/* a rejection is about the period that was sent, so it goes away as soon as the period changes */}
+        <form onSubmit={onSubmit} onChange={() => setRejection(null)} aria-label="Reservation period" className={CARD}>
           <div role="group" aria-label="Reservation type" className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
             <ModeButton selected={mode === 'IMMEDIATE'} onClick={() => setMode('IMMEDIATE')}>
               Immediate
@@ -160,12 +182,19 @@ export function ReserveVehiclePage({ id, vehicle, rules, booked = [] }: Props) {
             </p>
           )}
 
-          <button type="submit" disabled={!vehicle || overLimit || !!conflict} className={`mt-6 w-full ${BUTTON_PRIMARY}`}>
-            {overLimit ? 'Reservation blocked' : 'Confirm reservation'}
+          {rejection && (
+            <div role="alert" className="mt-6 rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-800">
+              <p className="font-semibold">Reservation rejected</p>
+              <p className="mt-1">{rejection}</p>
+            </div>
+          )}
+
+          <button type="submit" disabled={!vehicle || overLimit || !!conflict || sending} className={`mt-6 w-full ${BUTTON_PRIMARY}`}>
+            {overLimit ? 'Reservation blocked' : sending ? 'Sending…' : 'Confirm reservation'}
           </button>
-          {submitted && (
+          {notice && (
             <p role="status" className="mt-3 text-sm text-slate-600">
-              Reservations cannot be sent yet.
+              {notice}
             </p>
           )}
         </form>
@@ -189,6 +218,8 @@ export function ReserveVehiclePage({ id, vehicle, rules, booked = [] }: Props) {
             )}
           </section>
         )}
+
+        {alternative && (conflict || rejection) && <AlternativeCard vehicle={alternative} />}
       </div>
     </FieldWorkerLayout>
   )
@@ -248,6 +279,25 @@ function VehicleCard({ vehicle: v }: { vehicle: Vehicle }) {
         <div className="h-full rounded-full bg-brand" style={{ width: `${v.batteryPercent}%` }} />
       </div>
     </article>
+  )
+}
+
+function AlternativeCard({ vehicle: v }: { vehicle: Vehicle }) {
+  return (
+    <section aria-labelledby="alternative" className="rounded-xl border border-green-100 bg-[#e8f5eb] p-4 shadow-sm sm:p-6">
+      <h2 id="alternative" className="text-lg font-semibold">
+        An alternative for you
+      </h2>
+      <p className="mt-5 text-3xl font-bold">{v.code}</p>
+      <p className="mt-2 text-sm text-slate-700">{v.name}</p>
+      <p className="text-sm text-slate-700">
+        {v.batteryPercent}% battery · {v.rangeKm} km range
+      </p>
+      <p className="text-sm text-slate-700">{v.payloadKg} kg payload</p>
+      <a href={`/vehicles/${v.id}/reserve`} className={`mt-6 w-full ${BUTTON_PRIMARY}`}>
+        Reserve {v.code}
+      </a>
+    </section>
   )
 }
 
