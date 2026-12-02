@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { ArrowRight, Check } from 'lucide-react'
 import { FieldWorkerLayout } from '../../components/AdminLayout'
 import { Banner, Field } from '../../components/form'
@@ -15,7 +15,21 @@ export interface TaskRequirements {
   distanceKm: number
 }
 
+export interface Recommendations {
+  /** suitable vehicles, best first */
+  vehicles: Vehicle[]
+  /** the requirements no available vehicle meets, when there are no vehicles */
+  unmet: (keyof TaskRequirements)[]
+}
+
+type Search = Recommendations & { task: TaskRequirements }
+
 const ordinal = (i: number) => ['1st', '2nd', '3rd'][i] ?? `${i + 1}th`
+
+const REQUIREMENT: Record<keyof TaskRequirements, { field: string; text: (t: TaskRequirements) => string }> = {
+  loadKg: { field: 'load', text: (t) => `carry ${t.loadKg} kg` },
+  distanceKm: { field: 'distance', text: (t) => `cover ${t.distanceKm} km` },
+}
 
 // both values must be positive numbers
 function validate(form: FormData): Errors {
@@ -25,18 +39,18 @@ function validate(form: FormData): Errors {
   return errors
 }
 
-/** `onSearch` returns the suitable vehicles, best first. */
-export function RecommendPage({ onSearch }: { onSearch?: (task: TaskRequirements) => Promise<Vehicle[]> }) {
+export function RecommendPage({ onSearch }: { onSearch?: (task: TaskRequirements) => Promise<Recommendations> }) {
+  const form = useRef<HTMLFormElement>(null)
   const [errors, setErrors] = useState<Errors>({})
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [searching, setSearching] = useState(false)
-  const [results, setResults] = useState<Vehicle[] | null>(null)
+  const [results, setResults] = useState<Search | null>(null)
 
   async function search(find: NonNullable<typeof onSearch>, task: TaskRequirements) {
     setSearching(true)
     try {
-      setResults(await find(task))
+      setResults({ task, ...(await find(task)) })
     } catch (err) {
       setError((err as Error).message)
     } finally {
@@ -46,15 +60,15 @@ export function RecommendPage({ onSearch }: { onSearch?: (task: TaskRequirements
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    const form = new FormData(e.currentTarget)
-    const found = validate(form)
+    const data = new FormData(e.currentTarget)
+    const found = validate(data)
     setErrors(found)
     setNotice(null)
     setError(null)
     setResults(null)
     if (Object.keys(found).length) return
     // TODO: pass the recommendations API call as onSearch once the backend has it
-    if (onSearch) void search(onSearch, { loadKg: Number(form.get('load')), distanceKm: Number(form.get('distance')) })
+    if (onSearch) void search(onSearch, { loadKg: Number(data.get('load')), distanceKm: Number(data.get('distance')) })
     else setNotice('Recommendations are not available yet.')
   }
 
@@ -63,7 +77,7 @@ export function RecommendPage({ onSearch }: { onSearch?: (task: TaskRequirements
       <h1 className="text-3xl font-bold tracking-tight">Vehicle recommendations</h1>
       <p className="mt-3 text-sm text-slate-600">Compare vehicles by payload and range.</p>
 
-      <form onSubmit={onSubmit} noValidate aria-label="Task requirements" className={`${CARD} mt-6 max-w-5xl`}>
+      <form ref={form} onSubmit={onSubmit} noValidate aria-label="Task requirements" className={`${CARD} mt-6 max-w-5xl`}>
         <div className="grid items-start gap-x-4 gap-y-5 sm:grid-cols-[1fr_1fr_auto]">
           <UnitField label="Estimated load" name="load" unit="kg" error={errors.load} />
           <UnitField label="Total distance" name="distance" unit="km" error={errors.distance} />
@@ -79,14 +93,21 @@ export function RecommendPage({ onSearch }: { onSearch?: (task: TaskRequirements
         {error && <Banner tone="error">{error}</Banner>}
       </form>
 
-      {results && results.length > 0 && (
+      {results?.vehicles.length === 0 && (
+        <NoMatch
+          search={results}
+          onAdjust={() => (form.current?.elements.namedItem(REQUIREMENT[results.unmet[0] ?? 'loadKg'].field) as HTMLInputElement).focus()}
+        />
+      )}
+
+      {results && results.vehicles.length > 0 && (
         <section aria-labelledby="options" className="mt-8 max-w-5xl">
           <h2 id="options" className="text-lg font-semibold">
-            {results.length === 1 ? '1 option' : `${results.length} options`} for your task
+            {results.vehicles.length === 1 ? '1 option' : `${results.vehicles.length} options`} for your task
           </h2>
           <p className="mt-1 text-xs text-slate-600">Ranked by suitability · Payload and range checked</p>
           <ol className="mt-4 grid gap-4 md:grid-cols-2">
-            {results.map((v, i) => (
+            {results.vehicles.map((v, i) => (
               <li key={v.id}>
                 <VehicleCard
                   vehicle={v}
@@ -111,6 +132,25 @@ export function RecommendPage({ onSearch }: { onSearch?: (task: TaskRequirements
         </section>
       )}
     </FieldWorkerLayout>
+  )
+}
+
+function NoMatch({ search: { task, unmet }, onAdjust }: { search: Search; onAdjust: () => void }) {
+  return (
+    <section aria-labelledby="no-match" className="mt-6 max-w-5xl rounded-xl border border-green-100 bg-[#e8f5eb] p-4 shadow-sm sm:p-8">
+      <h2 id="no-match" className="text-2xl font-bold">
+        No suitable vehicle available
+      </h2>
+      <p className="mt-4 text-sm text-slate-700">
+        {unmet.length
+          ? `No vehicle available can ${unmet.map((r) => REQUIREMENT[r].text(task)).join(' or ')}.`
+          : 'No vehicle available meets these requirements.'}
+      </p>
+      <p className="mt-4 text-sm text-slate-700">Try a lighter load, a shorter distance or another collection hub.</p>
+      <button type="button" onClick={onAdjust} className={`mt-8 ${BUTTON_PRIMARY}`}>
+        Adjust load and distance
+      </button>
+    </section>
   )
 }
 

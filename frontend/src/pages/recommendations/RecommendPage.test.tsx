@@ -24,6 +24,7 @@ async function search(load = '40', distance = '18') {
   await userEvent.type(input(/^Total distance/), distance)
   await find()
 }
+const ranked = { vehicles: [bike(24, 'MT-024', 86), bike(27, 'MT-027', 68)], unmet: [] }
 const find = () => userEvent.click(screen.getByRole('button', { name: 'Find the best vehicle' }))
 
 describe('RecommendPage', () => {
@@ -59,7 +60,7 @@ describe('RecommendPage', () => {
   })
 
   it('sends the requirements and lists the vehicles in ranked order', async () => {
-    const onSearch = vi.fn().mockResolvedValue([bike(24, 'MT-024', 86), bike(27, 'MT-027', 68)])
+    const onSearch = vi.fn().mockResolvedValue(ranked)
     render(<RecommendPage onSearch={onSearch} />)
     await search('40', '18')
 
@@ -73,7 +74,7 @@ describe('RecommendPage', () => {
   })
 
   it('links every suggestion to its reservation page', async () => {
-    render(<RecommendPage onSearch={() => Promise.resolve([bike(24, 'MT-024', 86), bike(27, 'MT-027', 68)])} />)
+    render(<RecommendPage onSearch={() => Promise.resolve(ranked)} />)
     await search()
 
     const [first, second] = await screen.findAllByRole('listitem')
@@ -87,5 +88,29 @@ describe('RecommendPage', () => {
 
     expect((await screen.findByRole('alert')).textContent).toBe('Could not reach the server. Try again.')
     expect(screen.queryByRole('listitem')).toBeNull()
+  })
+
+  it('names the requirement no vehicle meets', async () => {
+    render(<RecommendPage onSearch={() => Promise.resolve({ vehicles: [], unmet: ['loadKg'] })} />)
+    await search('120', '18')
+
+    expect(await screen.findByRole('heading', { name: 'No suitable vehicle available' })).toBeTruthy()
+    expect(screen.getByText('No vehicle available can carry 120 kg.')).toBeTruthy()
+    expect(screen.queryByRole('listitem')).toBeNull()
+  })
+
+  it('names every requirement no vehicle meets', async () => {
+    render(<RecommendPage onSearch={() => Promise.resolve({ vehicles: [], unmet: ['loadKg', 'distanceKm'] })} />)
+    await search('120', '60')
+
+    expect(await screen.findByText('No vehicle available can carry 120 kg or cover 60 km.')).toBeTruthy()
+  })
+
+  it('takes the worker back to the requirement to adjust', async () => {
+    render(<RecommendPage onSearch={() => Promise.resolve({ vehicles: [], unmet: ['distanceKm'] })} />)
+    await search('40', '60')
+    await userEvent.click(await screen.findByRole('button', { name: 'Adjust load and distance' }))
+
+    expect(document.activeElement).toBe(input(/^Total distance/))
   })
 })
