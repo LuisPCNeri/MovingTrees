@@ -1,7 +1,7 @@
 package pt.ua.MovingTree.exceptions;
 
 public class VehicleTypeInUseException extends RuntimeException {
-    public VehicleTypeInUseException(Long id) {
-        super("Vehicle type is in use: " + id);
+    public VehicleTypeInUseException() {
+        super("Vehicle type is in use and cannot be deleted");
     }
 }

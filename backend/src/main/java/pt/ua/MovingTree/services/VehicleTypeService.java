@@ -5,6 +5,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import pt.ua.MovingTree.dtos.CreateVehicleTypeRequest;
 import pt.ua.MovingTree.dtos.VehicleTypeResponse;
+import pt.ua.MovingTree.exceptions.DuplicateVehicleTypeNameException;
 import pt.ua.MovingTree.exceptions.VehicleTypeInUseException;
 import pt.ua.MovingTree.exceptions.VehicleTypeNotFoundException;
 import pt.ua.MovingTree.entities.Municipality;
@@ -35,6 +36,9 @@ public class VehicleTypeService {
 
     public VehicleTypeResponse create(CreateVehicleTypeRequest request) {
         Long municipalityId = callerGuard.requireFleetOperator();
+        if (vehicleTypeRepository.existsByName(request.name())) {
+            throw new DuplicateVehicleTypeNameException(request.name());
+        }
         Municipality municipality = municipalityRepository.getReferenceById(municipalityId);
         VehicleType vehicleType = new VehicleType(
                 request.name(), request.batteryCapacity(), request.maxLoad(), request.autonomy(), municipality);
@@ -53,6 +57,9 @@ public class VehicleTypeService {
         Long municipalityId = callerGuard.requireFleetOperator();
         VehicleType vehicleType = vehicleTypeRepository.findByIdAndMunicipality_Id(id, municipalityId)
                 .orElseThrow(() -> new VehicleTypeNotFoundException(id));
+        if (vehicleTypeRepository.existsByNameAndIdNot(request.name(), id)) {
+            throw new DuplicateVehicleTypeNameException(request.name());
+        }
         vehicleType.updateCharacteristics(
                 request.name(), request.batteryCapacity(), request.maxLoad(), request.autonomy());
         return VehicleTypeResponse.from(vehicleTypeRepository.save(vehicleType));
@@ -63,7 +70,7 @@ public class VehicleTypeService {
         VehicleType vehicleType = vehicleTypeRepository.findByIdAndMunicipality_Id(id, municipalityId)
                 .orElseThrow(() -> new VehicleTypeNotFoundException(id));
         if (vehicleRepository.existsByVehicleType_Id(id)) {
-            throw new VehicleTypeInUseException(id);
+            throw new VehicleTypeInUseException();
         }
         vehicleTypeRepository.delete(vehicleType);
     }
