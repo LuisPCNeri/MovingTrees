@@ -70,7 +70,7 @@ public class VehicleTypeService {
         VehicleType vehicleType = vehicleTypeRepository.findByIdAndMunicipality_Id(id, municipalityId)
                 .orElseThrow(() -> new VehicleTypeNotFoundException(id));
         if (vehicleRepository.existsByVehicleType_Id(id)) {
-            throw new VehicleTypeInUseException(id);
+            throw new VehicleTypeInUseException();
         }
         vehicleTypeRepository.delete(vehicleType);
     }
