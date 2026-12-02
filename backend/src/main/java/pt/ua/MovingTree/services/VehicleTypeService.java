@@ -57,6 +57,9 @@ public class VehicleTypeService {
         Long municipalityId = callerGuard.requireFleetOperator();
         VehicleType vehicleType = vehicleTypeRepository.findByIdAndMunicipality_Id(id, municipalityId)
                 .orElseThrow(() -> new VehicleTypeNotFoundException(id));
+        if (vehicleTypeRepository.existsByNameAndIdNot(request.name(), id)) {
+            throw new DuplicateVehicleTypeNameException(request.name());
+        }
         vehicleType.updateCharacteristics(
                 request.name(), request.batteryCapacity(), request.maxLoad(), request.autonomy());
         return VehicleTypeResponse.from(vehicleTypeRepository.save(vehicleType));
