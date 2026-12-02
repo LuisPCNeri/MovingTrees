@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.PutMapping;
 import pt.ua.MovingTree.dtos.CreateHubRequest;
 import pt.ua.MovingTree.dtos.HubDetailsResponse;
 import pt.ua.MovingTree.dtos.HubResponse;
@@ -38,5 +39,12 @@ public class HubsController {
     @GetMapping("/{id}")
     public HubDetailsResponse getById(@PathVariable Long id) {
         return hubService.getById(id);
+    }
+
+    @PutMapping("/{id}")
+    public HubResponse update(
+            @PathVariable Long id,
+            @Valid @RequestBody CreateHubRequest request) {
+        return hubService.update(id, request);
     }
 }

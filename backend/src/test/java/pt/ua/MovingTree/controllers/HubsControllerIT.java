@@ -3,10 +3,13 @@ package pt.ua.MovingTree.controllers;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static pt.ua.MovingTree.support.IdentityTestData.municipality;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,6 +33,8 @@ class HubsControllerIT extends PostgresIntegrationTest {
     private MockMvc mockMvc;
     @Autowired
     private JdbcTemplate jdbc;
+    @PersistenceContext
+    private EntityManager entityManager;
 
     @Test
     @DisplayName("Registers a hub in the caller's municipality and returns created data")
@@ -190,6 +195,73 @@ class HubsControllerIT extends PostgresIntegrationTest {
         mockMvc.perform(get("/hubs/{id}", foreignHubId)
                         .session(session(AppUserRole.FLEET_OPERATOR, municipalityA)))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("Updates hub fields while preserving assigned vehicle links")
+    void updatesHubAndPreservesAssignedVehicles() throws Exception {
+        long municipalityId = municipality(jdbc, "hub-update-owner");
+        long hubId = insertHub(municipalityId, "Before update");
+        long vehicleTypeId = jdbc.queryForObject("""
+                insert into vehicle_type (name, battery_capacity, max_load, autonomy, municipality_id)
+                values ('hub-update-type', 500, 120, 80, ?) returning id
+                """, Long.class, municipalityId);
+        long vehicleId = jdbc.queryForObject("""
+                insert into vehicle (unique_serial, vehicle_type_id, hub_id, status, municipality_id)
+                values ('HUB-UPDATE-VEHICLE', ?, ?, 'AVAILABLE', ?) returning id
+                """, Long.class, vehicleTypeId, hubId, municipalityId);
+
+        mockMvc.perform(put("/hubs/{id}", hubId)
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"After update","latitude":38.7,"longitude":-9.1,"greenSpace":false}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("After update"))
+                .andExpect(jsonPath("$.greenSpace").value(false));
+
+        entityManager.flush();
+        assertEquals(1, jdbc.queryForObject("""
+                select count(*) from vehicle where id = ? and hub_id = ?
+                """, Integer.class, vehicleId, hubId));
+        assertEquals(1, jdbc.queryForObject("""
+                select count(*) from hub where id = ? and municipality_id = ?
+                  and name = 'After update' and green_space = false
+                """, Integer.class, hubId, municipalityId));
+        assertEquals(38.7, jdbc.queryForObject(
+                "select latitude from hub where id = ?", Double.class, hubId), 0.00001);
+        assertEquals(-9.1, jdbc.queryForObject(
+                "select longitude from hub where id = ?", Double.class, hubId), 0.00001);
+    }
+
+    @Test
+    @DisplayName("Returns bad request, not found, and conflict for invalid hub updates")
+    void rejectsInvalidMissingAndDuplicateUpdates() throws Exception {
+        long municipalityId = municipality(jdbc, "hub-update-validation");
+        long hubId = insertHub(municipalityId, "Existing hub");
+        insertHub(municipalityId, "Taken hub");
+
+        mockMvc.perform(put("/hubs/{id}", hubId)
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Invalid coordinates","latitude":-90.1,"longitude":0,"greenSpace":true}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.latitude").exists());
+        mockMvc.perform(put("/hubs/{id}", 999999L)
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validRequest()))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(put("/hubs/{id}", hubId)
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Taken hub","latitude":0,"longitude":0,"greenSpace":true}
+                                """))
+                .andExpect(status().isConflict());
     }
 
     private String validRequest() {

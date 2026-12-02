@@ -119,4 +119,55 @@ class HubServiceTest {
         assertEquals(1, response.vehicles().size());
         assertEquals("VH-001", response.vehicles().getFirst().uniqueSerial());
     }
+
+    @Test
+    @DisplayName("Updates editable hub fields without changing its municipality")
+    void updatesEditableFieldsAndPreservesMunicipality() {
+        Municipality municipality = new Municipality("Caller municipality");
+        ReflectionTestUtils.setField(municipality, "id", 42L);
+        Hub hub = new Hub(municipality, "Old name", 1.0, 2.0, false);
+        ReflectionTestUtils.setField(hub, "id", 7L);
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(hubRepository.findByIdAndMunicipality_Id(7L, 42L)).thenReturn(java.util.Optional.of(hub));
+        when(hubRepository.existsByNameAndMunicipality_IdAndIdNot("New name", 42L, 7L)).thenReturn(false);
+        when(hubRepository.save(hub)).thenReturn(hub);
+        when(hubRepository.countVehiclesByHubId(7L)).thenReturn(3L);
+
+        HubResponse response = service.update(7L, new CreateHubRequest("New name", 38.7, -9.1, true));
+
+        assertEquals("New name", response.name());
+        assertEquals("Caller municipality", response.municipality());
+        assertEquals(3L, response.occupancy());
+        assertEquals(38.7, hub.getLatitude());
+        assertEquals(-9.1, hub.getLongitude());
+        assertEquals(true, hub.isGreenSpace());
+    }
+
+    @Test
+    @DisplayName("Rejects a duplicate update name without modifying the hub")
+    void rejectsDuplicateUpdateName() {
+        Municipality municipality = new Municipality("Caller municipality");
+        Hub hub = new Hub(municipality, "Old name", 1.0, 2.0, false);
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(hubRepository.findByIdAndMunicipality_Id(7L, 42L)).thenReturn(java.util.Optional.of(hub));
+        when(hubRepository.existsByNameAndMunicipality_IdAndIdNot("Taken", 42L, 7L)).thenReturn(true);
+
+        assertThrows(DuplicateHubNameException.class,
+                () -> service.update(7L, new CreateHubRequest("Taken", 0.0, 0.0, true)));
+
+        assertEquals("Old name", hub.getName());
+        verify(hubRepository, never()).save(any(Hub.class));
+    }
+
+    @Test
+    @DisplayName("Treats a hub outside the caller municipality as missing during update")
+    void rejectsUpdateForForeignHub() {
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(hubRepository.findByIdAndMunicipality_Id(7L, 42L)).thenReturn(java.util.Optional.empty());
+
+        assertThrows(pt.ua.MovingTree.exceptions.HubNotFoundException.class,
+                () -> service.update(7L, new CreateHubRequest("New name", 0.0, 0.0, true)));
+
+        verify(hubRepository, never()).save(any(Hub.class));
+    }
 }

@@ -67,4 +67,16 @@ public class HubService {
                 .toList();
         return HubDetailsResponse.from(hub, hubRepository.countVehiclesByHubId(id), vehicles);
     }
+
+    public HubResponse update(Long id, CreateHubRequest request) {
+        Long municipalityId = callerGuard.requireFleetOperator();
+        Hub hub = hubRepository.findByIdAndMunicipality_Id(id, municipalityId)
+                .orElseThrow(() -> new HubNotFoundException(id));
+        if (hubRepository.existsByNameAndMunicipality_IdAndIdNot(request.name(), municipalityId, id)) {
+            throw new DuplicateHubNameException(request.name());
+        }
+        hub.update(request.name(), request.latitude(), request.longitude(), request.greenSpace());
+        Hub saved = hubRepository.save(hub);
+        return HubResponse.from(saved, hubRepository.countVehiclesByHubId(id));
+    }
 }
