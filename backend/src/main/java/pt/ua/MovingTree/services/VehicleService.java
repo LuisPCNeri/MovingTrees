@@ -15,6 +15,7 @@ import pt.ua.MovingTree.enums.VehicleStatus;
 import pt.ua.MovingTree.exceptions.DuplicateVehicleSerialException;
 import pt.ua.MovingTree.exceptions.InvalidVehicleAssignmentException;
 import pt.ua.MovingTree.exceptions.InvalidPagingException;
+import pt.ua.MovingTree.exceptions.VehicleNotFoundException;
 import pt.ua.MovingTree.repositories.HubRepository;
 import pt.ua.MovingTree.repositories.VehicleRepository;
 import pt.ua.MovingTree.repositories.VehicleSpecifications;
@@ -77,5 +78,13 @@ public class VehicleService {
                         VehicleSpecifications.inMunicipality(municipalityId, status, hubId, typeId), pageRequest)
                 .map(VehicleResponse::from);
         return PagedResponse.from(result);
+    }
+
+    @Transactional(readOnly = true)
+    public VehicleResponse getById(Long id) {
+        Long municipalityId = callerGuard.requireFleetOperator();
+        Vehicle vehicle = vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(id, municipalityId)
+                .orElseThrow(() -> new VehicleNotFoundException(id));
+        return VehicleResponse.from(vehicle);
     }
 }

@@ -178,6 +178,46 @@ class VehiclesControllerIT extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.totalElements").value(0));
     }
 
+    @Test
+    void returnsCompleteVehicleDetails() throws Exception {
+        long municipalityId = municipality(jdbc, "vehicle-detail");
+        long typeId = vehicleType(municipalityId, "detail-type");
+        long hubId = hub(municipalityId, "Central Hub");
+        long vehicleId = vehicle("VH-DETAIL", typeId, hubId, municipalityId, "AVAILABLE");
+
+        mockMvc.perform(get("/vehicles/{id}", vehicleId)
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(vehicleId))
+                .andExpect(jsonPath("$.uniqueSerial").value("VH-DETAIL"))
+                .andExpect(jsonPath("$.status").value("AVAILABLE"))
+                .andExpect(jsonPath("$.hub.id").value(hubId))
+                .andExpect(jsonPath("$.hub.name").value("Central Hub"))
+                .andExpect(jsonPath("$.type.id").value(typeId))
+                .andExpect(jsonPath("$.type.name").value("detail-type"))
+                .andExpect(jsonPath("$.type.batteryCapacity").value(500))
+                .andExpect(jsonPath("$.type.maxLoad").value(120))
+                .andExpect(jsonPath("$.type.autonomy").value(80))
+                .andExpect(jsonPath("$.municipality.id").value(municipalityId))
+                .andExpect(jsonPath("$.municipality.name").value("vehicle-detail"));
+    }
+
+    @Test
+    void returnsNotFoundForUnknownOrForeignVehicle() throws Exception {
+        long municipalityA = municipality(jdbc, "vehicle-detail-a");
+        long municipalityB = municipality(jdbc, "vehicle-detail-b");
+        long typeId = vehicleType(municipalityB, "foreign-detail-type");
+        long hubId = hub(municipalityB, "foreign-detail-hub");
+        long foreignVehicle = vehicle("VH-FOREIGN-DETAIL", typeId, hubId, municipalityB, "AVAILABLE");
+
+        mockMvc.perform(get("/vehicles/{id}", 999999L)
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityA)))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/vehicles/{id}", foreignVehicle)
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityA)))
+                .andExpect(status().isNotFound());
+    }
+
     private long vehicleType(long municipalityId, String name) {
         return jdbc.queryForObject("""
                 insert into vehicle_type (name, battery_capacity, max_load, autonomy, municipality_id)

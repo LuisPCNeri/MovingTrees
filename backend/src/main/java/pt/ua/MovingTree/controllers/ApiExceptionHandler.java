@@ -22,6 +22,7 @@ import pt.ua.MovingTree.exceptions.VehicleTypeNotFoundException;
 import pt.ua.MovingTree.exceptions.VehicleTypeInUseException;
 import pt.ua.MovingTree.exceptions.DuplicateVehicleSerialException;
 import pt.ua.MovingTree.exceptions.InvalidVehicleAssignmentException;
+import pt.ua.MovingTree.exceptions.VehicleNotFoundException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
@@ -70,7 +71,7 @@ public class ApiExceptionHandler {
         return ApiError.of(exception.getMessage());
     }
 
-    @ExceptionHandler({UserNotFoundException.class, VehicleTypeNotFoundException.class})
+    @ExceptionHandler({UserNotFoundException.class, VehicleTypeNotFoundException.class, VehicleNotFoundException.class})
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public ApiError handleNotFound(RuntimeException exception) {
         return ApiError.of(exception.getMessage());
