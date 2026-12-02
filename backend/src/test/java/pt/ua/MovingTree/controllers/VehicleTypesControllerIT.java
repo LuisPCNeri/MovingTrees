@@ -2,12 +2,15 @@ package pt.ua.MovingTree.controllers;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static pt.ua.MovingTree.support.IdentityTestData.municipality;
 
 import java.util.stream.Stream;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -32,6 +35,8 @@ class VehicleTypesControllerIT extends PostgresIntegrationTest {
     private MockMvc mockMvc;
     @Autowired
     private JdbcTemplate jdbc;
+    @PersistenceContext
+    private EntityManager entityManager;
 
     @Test
     void createsVehicleTypeOnceInCallersMunicipality() throws Exception {
@@ -102,6 +107,61 @@ class VehicleTypesControllerIT extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].name").value("Type A"))
                 .andExpect(jsonPath("$[0].municipalityId").value(municipalityA));
+    }
+
+    @Test
+    void updatesVehicleTypeAndExistingVehiclesSeeUpdatedCharacteristics() throws Exception {
+        long municipalityId = municipality(jdbc, "vehicle-type-update");
+        long hubId = jdbc.queryForObject("""
+                insert into hub (municipality_id, code, latitude, longitude) values (?, 'update-hub', 0, 0)
+                returning id
+                """, Long.class, municipalityId);
+        long typeId = jdbc.queryForObject("""
+                insert into vehicle_type (name, battery_capacity, max_load, autonomy, municipality_id)
+                values ('Old Type', 400, 100, 60, ?) returning id
+                """, Long.class, municipalityId);
+        long vehicleId = jdbc.queryForObject("""
+                insert into vehicle (unique_serial, vehicle_type_id, hub_id, status, municipality_id)
+                values ('update-vehicle', ?, ?, 'AVAILABLE', ?) returning id
+                """, Long.class, typeId, hubId, municipalityId);
+
+        mockMvc.perform(put("/vehicle-types/{id}", typeId)
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"New Type","batteryCapacity":650,"maxLoad":150,"autonomy":100}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("New Type"))
+                .andExpect(jsonPath("$.batteryCapacity").value(650))
+                .andExpect(jsonPath("$.maxLoad").value(150))
+                .andExpect(jsonPath("$.autonomy").value(100));
+
+        entityManager.flush();
+        assertEquals(1, jdbc.queryForObject("""
+                select count(*) from vehicle v join vehicle_type vt on vt.id = v.vehicle_type_id
+                where v.id = ? and vt.battery_capacity = 650 and vt.max_load = 150 and vt.autonomy = 100
+                """, Integer.class, vehicleId));
+    }
+
+    @Test
+    void rejectsInvalidUpdateAndReturnsNotFoundForUnknownType() throws Exception {
+        long municipalityId = municipality(jdbc, "vehicle-type-update-invalid");
+        mockMvc.perform(put("/vehicle-types/999999")
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Invalid","batteryCapacity":0,"maxLoad":1,"autonomy":1}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.batteryCapacity").exists());
+        mockMvc.perform(put("/vehicle-types/999999")
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Missing","batteryCapacity":1,"maxLoad":1,"autonomy":1}
+                                """))
+                .andExpect(status().isNotFound());
     }
 
     private MockHttpSession session(AppUserRole role, long municipalityId) {

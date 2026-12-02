@@ -18,6 +18,7 @@ import pt.ua.MovingTree.exceptions.InvalidPagingException;
 import pt.ua.MovingTree.exceptions.InvalidUserUpdateException;
 import pt.ua.MovingTree.exceptions.TeamNotInMunicipalityException;
 import pt.ua.MovingTree.exceptions.UserNotFoundException;
+import pt.ua.MovingTree.exceptions.VehicleTypeNotFoundException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
@@ -60,9 +61,9 @@ public class ApiExceptionHandler {
         return ApiError.of(exception.getMessage());
     }
 
-    @ExceptionHandler(UserNotFoundException.class)
+    @ExceptionHandler({UserNotFoundException.class, VehicleTypeNotFoundException.class})
     @ResponseStatus(HttpStatus.NOT_FOUND)
-    public ApiError handleUserNotFound(UserNotFoundException exception) {
+    public ApiError handleNotFound(RuntimeException exception) {
         return ApiError.of(exception.getMessage());
     }
 

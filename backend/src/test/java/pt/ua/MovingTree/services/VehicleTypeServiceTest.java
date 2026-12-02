@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -18,6 +19,7 @@ import pt.ua.MovingTree.dtos.VehicleTypeResponse;
 import pt.ua.MovingTree.entities.Municipality;
 import pt.ua.MovingTree.entities.VehicleType;
 import pt.ua.MovingTree.exceptions.ForbiddenOperationException;
+import pt.ua.MovingTree.exceptions.VehicleTypeNotFoundException;
 import pt.ua.MovingTree.repositories.MunicipalityRepository;
 import pt.ua.MovingTree.repositories.VehicleTypeRepository;
 import pt.ua.MovingTree.security.CallerGuard;
@@ -59,5 +61,35 @@ class VehicleTypeServiceTest {
         assertThrows(ForbiddenOperationException.class,
                 () -> service.create(new CreateVehicleTypeRequest("E-Scooter", 500, 120, 80)));
         verifyNoInteractions(vehicleTypeRepository, municipalityRepository);
+    }
+
+    @Test
+    void updatesTypeAndReturnsItsNewCharacteristics() {
+        Municipality municipality = new Municipality("Operator municipality");
+        ReflectionTestUtils.setField(municipality, "id", 42L);
+        VehicleType vehicleType = new VehicleType("Old", 400, 100, 60, municipality);
+        ReflectionTestUtils.setField(vehicleType, "id", 7L);
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(vehicleTypeRepository.findByIdAndMunicipality_Id(7L, 42L))
+                .thenReturn(java.util.Optional.of(vehicleType));
+        when(vehicleTypeRepository.save(vehicleType)).thenReturn(vehicleType);
+
+        VehicleTypeResponse response = service.update(7L, new CreateVehicleTypeRequest("New", 650, 150, 100));
+
+        assertEquals("New", response.name());
+        assertEquals(650, response.batteryCapacity());
+        assertEquals(150, response.maxLoad());
+        assertEquals(100, response.autonomy());
+        verify(vehicleTypeRepository).save(vehicleType);
+    }
+
+    @Test
+    void doesNotUpdateTypeOutsideCallerMunicipality() {
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(vehicleTypeRepository.findByIdAndMunicipality_Id(7L, 42L)).thenReturn(java.util.Optional.empty());
+
+        assertThrows(VehicleTypeNotFoundException.class,
+                () -> service.update(7L, new CreateVehicleTypeRequest("New", 650, 150, 100)));
+        verify(vehicleTypeRepository, org.mockito.Mockito.never()).save(any());
     }
 }

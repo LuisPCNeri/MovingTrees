@@ -55,6 +55,12 @@ class VehicleTypeRequestValidationTest {
         assertEquals("name", validator.validate(request).iterator().next().getPropertyPath().toString());
     }
 
+    @Test
+    void acceptsPositiveValuesForAllNumericFields() {
+        CreateVehicleTypeRequest request = new CreateVehicleTypeRequest("E-Scooter", 1, 1, 1);
+        assertTrue(validator.validate(request).isEmpty());
+    }
+
     private static Stream<Arguments> numericBoundaries() {
         return Stream.of("batteryCapacity", "maxLoad", "autonomy")
                 .flatMap(field -> Stream.of(

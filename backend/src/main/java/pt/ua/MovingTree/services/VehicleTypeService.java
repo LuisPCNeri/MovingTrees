@@ -5,6 +5,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import pt.ua.MovingTree.dtos.CreateVehicleTypeRequest;
 import pt.ua.MovingTree.dtos.VehicleTypeResponse;
+import pt.ua.MovingTree.exceptions.VehicleTypeNotFoundException;
 import pt.ua.MovingTree.entities.Municipality;
 import pt.ua.MovingTree.entities.VehicleType;
 import pt.ua.MovingTree.repositories.MunicipalityRepository;
@@ -41,5 +42,14 @@ public class VehicleTypeService {
         return vehicleTypeRepository.findAllByMunicipality_IdOrderByNameAsc(municipalityId).stream()
                 .map(VehicleTypeResponse::from)
                 .toList();
+    }
+
+    public VehicleTypeResponse update(Long id, CreateVehicleTypeRequest request) {
+        Long municipalityId = callerGuard.requireFleetOperator();
+        VehicleType vehicleType = vehicleTypeRepository.findByIdAndMunicipality_Id(id, municipalityId)
+                .orElseThrow(() -> new VehicleTypeNotFoundException(id));
+        vehicleType.updateCharacteristics(
+                request.name(), request.batteryCapacity(), request.maxLoad(), request.autonomy());
+        return VehicleTypeResponse.from(vehicleTypeRepository.save(vehicleType));
     }
 }
