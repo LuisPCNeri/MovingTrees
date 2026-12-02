@@ -2,6 +2,7 @@ package pt.ua.MovingTree.controllers;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -304,6 +305,56 @@ class VehiclesControllerIT extends PostgresIntegrationTest {
                         .content("""
                                 {"uniqueSerial":"VH-MISSING","vehicleTypeId":1,"hubId":1,"status":"AVAILABLE"}
                                 """))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void softDeletesIdleVehicleAndPreservesForeignKeys() throws Exception {
+        long municipalityId = municipality(jdbc, "vehicle-delete-idle");
+        long typeId = vehicleType(municipalityId, "delete-idle-type");
+        long hubId = hub(municipalityId, "delete-idle-hub");
+        long vehicleId = vehicle("VH-DELETE-IDLE", typeId, hubId, municipalityId, "AVAILABLE");
+
+        mockMvc.perform(delete("/vehicles/{id}", vehicleId)
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityId)))
+                .andExpect(status().isNoContent());
+        entityManager.flush();
+
+        assertEquals(true, jdbc.queryForObject("select deleted from vehicle where id = ?", Boolean.class, vehicleId));
+        assertEquals(1, jdbc.queryForObject("""
+                select count(*) from vehicle v
+                join vehicle_type vt on vt.id = v.vehicle_type_id
+                join hub h on h.id = v.hub_id
+                join municipality m on m.id = v.municipality_id
+                where v.id = ? and vt.id = ? and h.id = ? and m.id = ?
+                """, Integer.class, vehicleId, typeId, hubId, municipalityId));
+        mockMvc.perform(get("/vehicles").session(session(AppUserRole.FLEET_OPERATOR, municipalityId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
+        mockMvc.perform(get("/vehicles/{id}", vehicleId)
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityId)))
+                .andExpect(status().isNotFound());
+    }
+
+    @ParameterizedTest
+    @MethodSource("activeStatuses")
+    void rejectsDeleteWhileReservedOrOnActiveTrip(String activeStatus) throws Exception {
+        long municipalityId = municipality(jdbc, "vehicle-delete-active-" + activeStatus);
+        long typeId = vehicleType(municipalityId, "delete-active-type-" + activeStatus);
+        long hubId = hub(municipalityId, "delete-active-hub-" + activeStatus);
+        long vehicleId = vehicle("VH-DELETE-" + activeStatus, typeId, hubId, municipalityId, activeStatus);
+
+        mockMvc.perform(delete("/vehicles/{id}", vehicleId)
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityId)))
+                .andExpect(status().isConflict());
+        assertEquals(false, jdbc.queryForObject("select deleted from vehicle where id = ?", Boolean.class, vehicleId));
+    }
+
+    @Test
+    void returnsNotFoundWhenDeletingUnknownVehicle() throws Exception {
+        long municipalityId = municipality(jdbc, "vehicle-delete-missing");
+        mockMvc.perform(delete("/vehicles/999999")
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityId)))
                 .andExpect(status().isNotFound());
     }
 

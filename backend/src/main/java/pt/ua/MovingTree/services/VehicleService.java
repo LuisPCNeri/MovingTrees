@@ -110,6 +110,17 @@ public class VehicleService {
         return VehicleResponse.from(vehicleRepository.save(vehicle));
     }
 
+    public void delete(Long id) {
+        Long municipalityId = callerGuard.requireFleetOperator();
+        Vehicle vehicle = vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(id, municipalityId)
+                .orElseThrow(() -> new VehicleNotFoundException(id));
+        if (isActivelyUsed(vehicle)) {
+            throw new VehicleInUseException(id);
+        }
+        vehicle.softDelete();
+        vehicleRepository.save(vehicle);
+    }
+
     private boolean isActivelyUsed(Vehicle vehicle) {
         return vehicle.getStatus() == VehicleStatus.RESERVED || vehicle.getStatus() == VehicleStatus.IN_USE;
     }

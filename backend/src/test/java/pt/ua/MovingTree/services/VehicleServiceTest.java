@@ -189,6 +189,36 @@ class VehicleServiceTest {
         verify(vehicleRepository, never()).save(any(Vehicle.class));
     }
 
+    @Test
+    void blocksDeleteForReservedVehicle() {
+        assertDeleteBlockedForStatus(VehicleStatus.RESERVED);
+    }
+
+    @Test
+    void blocksDeleteForVehicleOnActiveTrip() {
+        assertDeleteBlockedForStatus(VehicleStatus.IN_USE);
+    }
+
+    @Test
+    void softDeletesIdleVehicleWithoutRemovingIt() {
+        Municipality municipality = municipality(42L, "Operator municipality");
+        Vehicle vehicle = new Vehicle(
+                "VH-IDLE",
+                new VehicleType("Scooter", 500, 120, 80, municipality),
+                new Hub(municipality, "Central", 0, 0),
+                VehicleStatus.AVAILABLE,
+                municipality);
+        ReflectionTestUtils.setField(vehicle, "id", 1L);
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(1L, 42L)).thenReturn(Optional.of(vehicle));
+        when(vehicleRepository.save(vehicle)).thenReturn(vehicle);
+
+        service.delete(1L);
+
+        assertEquals(true, vehicle.isDeleted());
+        verify(vehicleRepository).save(vehicle);
+    }
+
     private static Municipality municipality(long id, String name) {
         Municipality municipality = new Municipality(name);
         ReflectionTestUtils.setField(municipality, "id", id);
@@ -210,5 +240,22 @@ class VehicleServiceTest {
         assertThrows(VehicleInUseException.class,
                 () -> service.update(1L, new UpdateVehicleRequest("VH-ACTIVE", 1L, 5L, VehicleStatus.AVAILABLE)));
         verify(vehicleRepository, never()).save(any(Vehicle.class));
+    }
+
+    private void assertDeleteBlockedForStatus(VehicleStatus status) {
+        Municipality municipality = municipality(42L, "Operator municipality");
+        Vehicle vehicle = new Vehicle(
+                "VH-ACTIVE",
+                new VehicleType("Scooter", 500, 120, 80, municipality),
+                new Hub(municipality, "Central", 0, 0),
+                status,
+                municipality);
+        ReflectionTestUtils.setField(vehicle, "id", 1L);
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(1L, 42L)).thenReturn(Optional.of(vehicle));
+
+        assertThrows(VehicleInUseException.class, () -> service.delete(1L));
+        verify(vehicleRepository, never()).save(any(Vehicle.class));
+        assertEquals(false, vehicle.isDeleted());
     }
 }
