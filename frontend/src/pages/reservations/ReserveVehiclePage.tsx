@@ -1,15 +1,18 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Check } from 'lucide-react'
 import { FieldWorkerLayout } from '../../components/AdminLayout'
-import { Field } from '../../components/form'
+import { Field, Select } from '../../components/form'
 import { BUTTON_PRIMARY, FIELD } from '../../components/styles'
-import type { ReservationRules, Vehicle } from '../../api/vehicles'
+import type { Booking, ReservationRules, Vehicle } from '../../api/vehicles'
 import { duration, euros, time } from '../../format'
 
 const CARD = 'rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6'
 const INPUT = `px-3 ${FIELD} aria-invalid:border-red-400 aria-invalid:bg-red-50`
 
 type Mode = 'IMMEDIATE' | 'SCHEDULED'
+
+// scheduled reservations start and end on the quarter hour
+const SLOTS = Array.from({ length: 96 }, (_, i) => `${String(Math.floor(i / 4)).padStart(2, '0')}:${String((i % 4) * 15).padStart(2, '0')}`)
 
 // value for <input type="datetime-local">, in the browser's time zone
 const localDateTime = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
@@ -18,10 +21,11 @@ interface Props {
   id: string
   vehicle?: Vehicle
   rules?: ReservationRules
+  booked?: Booking[]
 }
 
 // TODO: load the vehicle and the rules once the backend has them
-export function ReserveVehiclePage({ id, vehicle, rules }: Props) {
+export function ReserveVehiclePage({ id, vehicle, rules, booked = [] }: Props) {
   const [mode, setMode] = useState<Mode>('IMMEDIATE')
   const [collection] = useState(() => localDateTime(new Date()))
   const [returnAt, setReturnAt] = useState('')
@@ -35,6 +39,14 @@ export function ReserveVehiclePage({ id, vehicle, rules }: Props) {
   const limit = rules && from ? new Date(Date.parse(from) + rules.maxDurationMinutes * 60_000) : undefined
   const overLimit = !!rules && minutes > rules.maxDurationMinutes
   const limitError = overLimit ? `Longer than the ${duration(rules.maxDurationMinutes)} limit.` : undefined
+
+  const bookingsIn = (s: number, e: number) => booked.filter((b) => s < Date.parse(b.endAt) && e > Date.parse(b.startAt))
+  const conflict = from && to ? bookingsIn(Date.parse(from), Date.parse(to))[0] : undefined
+  const at = (t: string) => Date.parse(`${day}T${t}`)
+  const bookedThatDay = day ? bookingsIn(at('00:00'), at('00:00') + 86_400_000) : []
+  // a start inside a booking, or an end that would run into one, cannot be picked
+  const startTaken = (t: string) => bookingsIn(at(t), at(t) + 1).length > 0
+  const endTaken = (t: string) => bookingsIn(start ? at(start) : at(t) - 1, at(t)).length > 0
 
   function applyLimit() {
     const latest = localDateTime(limit!)
@@ -116,22 +128,29 @@ export function ReserveVehiclePage({ id, vehicle, rules }: Props) {
             </div>
           ) : (
             <div className="mt-6 grid gap-x-4 gap-y-5 sm:grid-cols-2">
-              <Field label="Collection date" wide>
+              <Field
+                label="Collection date"
+                hint={bookedThatDay.length ? `Already booked: ${bookedThatDay.map(period).join(', ')}` : undefined}
+                wide
+              >
                 <input type="date" required min={collection.slice(0, 10)} value={day} onChange={(e) => setDay(e.target.value)} className={INPUT} />
               </Field>
               <Field label="Start time">
-                <input type="time" required value={start} onChange={(e) => setStart(e.target.value)} className={INPUT} />
+                <TimeSelect slots={SLOTS} value={start} onChange={setStart} taken={startTaken} />
               </Field>
               <Field label="End time" error={limitError}>
-                <input
-                  type="time"
-                  required
-                  value={end}
-                  onChange={(e) => setEnd(e.target.value)}
-                  aria-invalid={overLimit}
-                  className={INPUT}
-                />
+                <TimeSelect slots={SLOTS.filter((t) => t > start)} value={end} onChange={setEnd} taken={endTaken} invalid={overLimit} />
               </Field>
+            </div>
+          )}
+
+          {conflict && (
+            <div role="alert" className="mt-6 rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-800">
+              <p className="font-semibold">This time is unavailable</p>
+              <p className="mt-1">
+                {vehicle?.code ?? 'This vehicle'} is already reserved from {time.format(new Date(conflict.startAt))} to{' '}
+                {time.format(new Date(conflict.endAt))}.
+              </p>
             </div>
           )}
 
@@ -141,7 +160,7 @@ export function ReserveVehiclePage({ id, vehicle, rules }: Props) {
             </p>
           )}
 
-          <button type="submit" disabled={!vehicle || overLimit} className={`mt-6 w-full ${BUTTON_PRIMARY}`}>
+          <button type="submit" disabled={!vehicle || overLimit || !!conflict} className={`mt-6 w-full ${BUTTON_PRIMARY}`}>
             {overLimit ? 'Reservation blocked' : 'Confirm reservation'}
           </button>
           {submitted && (
@@ -172,6 +191,41 @@ export function ReserveVehiclePage({ id, vehicle, rules }: Props) {
         )}
       </div>
     </FieldWorkerLayout>
+  )
+}
+
+const period = (b: Booking) => `${time.format(new Date(b.startAt))}–${time.format(new Date(b.endAt))}`
+
+interface TimeSelectProps {
+  slots: string[]
+  value: string
+  onChange: (t: string) => void
+  taken: (t: string) => boolean
+  invalid?: boolean
+}
+
+function TimeSelect(props: TimeSelectProps) {
+  return (
+    <Select
+      options={[]}
+      required
+      value={props.value}
+      onChange={(e) => props.onChange(e.target.value)}
+      aria-invalid={props.invalid}
+      className="aria-invalid:border-red-400 aria-invalid:bg-red-50"
+    >
+      <option value="" disabled>
+        Select a time
+      </option>
+      {props.slots.map((t) => {
+        const taken = props.taken(t)
+        return (
+          <option key={t} value={t} disabled={taken}>
+            {taken ? `${t} (booked)` : t}
+          </option>
+        )
+      })}
+    </Select>
   )
 }
 

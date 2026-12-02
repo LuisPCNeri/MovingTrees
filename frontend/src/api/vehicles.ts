@@ -17,3 +17,9 @@ export interface ReservationRules {
   /** the reservation expires if the vehicle is not collected within this time */
   pickupWindowMinutes: number
 }
+
+/** a period in which the vehicle is already reserved */
+export interface Booking {
+  startAt: string
+  endAt: string
+}

@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { ReservationRules, Vehicle } from '../../api/vehicles'
+import type { Booking, ReservationRules, Vehicle } from '../../api/vehicles'
 import { ReserveVehiclePage } from './ReserveVehiclePage'
 
 const vehicle: Vehicle = {
@@ -16,13 +16,27 @@ const vehicle: Vehicle = {
   payloadKg: 80,
 }
 const rules: ReservationRules = { maxDurationMinutes: 120, depositCents: 2000, overtimeCentsPerMinute: 50, pickupWindowMinutes: 15 }
+// local times, so the expected text does not depend on the machine's time zone
+const booking = (from: string, to: string): Booking => ({
+  startAt: new Date(`2026-11-23T${from}`).toISOString(),
+  endAt: new Date(`2026-11-23T${to}`).toISOString(),
+})
+const booked = [booking('09:30', '11:30')]
 
 afterEach(cleanup)
 
 const modeButton = (name: string) => screen.getByRole('button', { name })
 const input = (label: string | RegExp) => screen.getByLabelText(label) as HTMLInputElement
 const submit = () => screen.getByRole('button', { name: /reservation/i }) as HTMLButtonElement
+const option = (label: string, value: string) =>
+  [...(input(label) as unknown as HTMLSelectElement).options].find((o) => o.value === value)!
 const change = (label: string | RegExp, value: string) => fireEvent.change(input(label), { target: { value } })
+
+// sets the immediate return a number of minutes after the collection time
+function returnAfter(minutes: number) {
+  const later = new Date(Date.parse(input(/^Collection/).value) + minutes * 60_000)
+  change('Expected return', new Date(later.getTime() - later.getTimezoneOffset() * 60_000).toISOString().slice(0, 16))
+}
 
 function schedule(start: string, end: string) {
   fireEvent.click(modeButton('Scheduled'))
@@ -92,11 +106,46 @@ describe('ReserveVehiclePage', () => {
 
   it('blocks an immediate return over the maximum duration', () => {
     render(<ReserveVehiclePage id="7" vehicle={vehicle} rules={rules} />)
-    const now = Date.parse(input(/^Collection/).value)
-    const later = new Date(now + 3 * 3600_000 - new Date(now).getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
-    change('Expected return', later)
+    returnAfter(180)
 
     expect(screen.getByRole('alert').textContent).toContain('Requested: 3 h')
+    expect(submit().disabled).toBe(true)
+  })
+
+  it('disables the booked slots and lists the booked periods of the day', () => {
+    render(<ReserveVehiclePage id="7" vehicle={vehicle} rules={rules} booked={booked} />)
+    fireEvent.click(modeButton('Scheduled'))
+    change('Collection date', '2026-11-23')
+
+    expect(screen.getByText('Already booked: 09:30–11:30')).toBeTruthy()
+    expect(option('Start time', '09:15').disabled).toBe(false)
+    expect(option('Start time', '09:30').disabled).toBe(true)
+    expect(option('Start time', '11:15').textContent).toBe('11:15 (booked)')
+    expect(option('Start time', '11:30').disabled).toBe(false)
+
+    change('Start time', '08:30')
+    expect(option('End time', '09:30').disabled).toBe(false)
+    expect(option('End time', '09:45').disabled).toBe(true)
+    expect(option('End time', '08:30')).toBeUndefined()
+  })
+
+  it('does not list bookings from other days', () => {
+    render(<ReserveVehiclePage id="7" vehicle={vehicle} rules={rules} booked={booked} />)
+    fireEvent.click(modeButton('Scheduled'))
+    change('Collection date', '2026-11-24')
+
+    expect(screen.queryByText(/Already booked/)).toBeNull()
+    expect(option('Start time', '10:00').disabled).toBe(false)
+  })
+
+  it('explains why an immediate return that runs into a booking is unavailable', () => {
+    const soon = { startAt: new Date(Date.now() + 30 * 60_000).toISOString(), endAt: new Date(Date.now() + 60 * 60_000).toISOString() }
+    render(<ReserveVehiclePage id="7" vehicle={vehicle} rules={rules} booked={[soon]} />)
+    returnAfter(90)
+
+    const alert = screen.getByRole('alert')
+    expect(alert.textContent).toContain('This time is unavailable')
+    expect(alert.textContent).toContain('MT-024 is already reserved from')
     expect(submit().disabled).toBe(true)
   })
 })
