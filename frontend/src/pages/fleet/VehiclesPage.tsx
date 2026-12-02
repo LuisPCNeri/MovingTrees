@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
+import { Plus } from 'lucide-react'
 import { AdminLayout } from '../../components/AdminLayout'
 import { Field, Select } from '../../components/form'
 import { Pager } from '../../components/Pager'
+import { BUTTON_PRIMARY } from '../../components/styles'
 import { VehicleStatusBadge } from '../../components/VehicleStatusBadge'
 import { listVehicles, VEHICLE_STATUS_LABELS, type FleetVehicle, type VehicleStatus } from '../../api/fleetVehicles'
 import { useVehicleTypes } from '../../api/useVehicleTypes'
@@ -43,8 +45,16 @@ export function VehiclesPage() {
 
   return (
     <AdminLayout active="Vehicles" breadcrumb="Municipality / Vehicles">
-      <h1 className="text-3xl font-bold tracking-tight">Vehicles</h1>
-      <p className="mt-3 text-sm text-slate-600">Track where each municipal fleet vehicle is and whether it can be used.</p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">Vehicles</h1>
+          <p className="mt-3 text-sm text-slate-600">Track where each municipal fleet vehicle is and whether it can be used.</p>
+        </div>
+        <a href="/fleet/vehicles/new" className={BUTTON_PRIMARY}>
+          <Plus className="size-4" aria-hidden />
+          New vehicle
+        </a>
+      </div>
 
       <div className="mt-6 grid gap-4 sm:max-w-xl sm:grid-cols-2">
         <Field label="Status">
