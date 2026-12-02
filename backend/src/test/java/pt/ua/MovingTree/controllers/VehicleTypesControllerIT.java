@@ -141,7 +141,7 @@ class VehicleTypesControllerIT extends PostgresIntegrationTest {
     void updatesVehicleTypeAndExistingVehiclesSeeUpdatedCharacteristics() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-type-update");
         long hubId = jdbc.queryForObject("""
-                insert into hub (municipality_id, code, latitude, longitude) values (?, 'update-hub', 0, 0)
+                insert into hub (municipality_id, name, latitude, longitude) values (?, 'update-hub', 0, 0)
                 returning id
                 """, Long.class, municipalityId);
         long typeId = jdbc.queryForObject("""
@@ -256,7 +256,7 @@ class VehicleTypesControllerIT extends PostgresIntegrationTest {
     void preservesVehicleTypeAndForeignKeysWhenDeletionIsBlocked() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-type-delete-blocked");
         long hubId = jdbc.queryForObject("""
-                insert into hub (municipality_id, code, latitude, longitude) values (?, 'blocked-hub', 0, 0)
+                insert into hub (municipality_id, name, latitude, longitude) values (?, 'blocked-hub', 0, 0)
                 returning id
                 """, Long.class, municipalityId);
         long typeId = jdbc.queryForObject("""

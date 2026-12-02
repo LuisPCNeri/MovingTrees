@@ -17,6 +17,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import pt.ua.MovingTree.support.PostgresIntegrationTest;
 
 @SpringBootTest
+@DisplayName("Vehicle schema integration tests")
 class VehicleSchemaIT extends PostgresIntegrationTest {
     @Autowired
     private JdbcTemplate jdbc;
@@ -56,13 +57,15 @@ class VehicleSchemaIT extends PostgresIntegrationTest {
         assertTrue(constraints.containsAll(Set.of(
                 "uq_vehicle_type_name", "uq_vehicle_unique_serial",
                 "ck_vehicle_type_battery_capacity", "ck_vehicle_type_max_load", "ck_vehicle_type_autonomy",
-                "fk_vehicle_vehicle_type", "fk_vehicle_hub", "fk_vehicle_municipality",
+                "fk_vehicle_vehicle_type", "fk_vehicle_hub_municipality", "fk_vehicle_municipality",
                 "fk_vehicle_type_municipality")));
 
-        assertEquals(3, jdbc.queryForObject("""
+        assertEquals(4, jdbc.queryForObject("""
                 select count(*) from information_schema.key_column_usage
                 where table_schema = current_schema() and table_name = 'vehicle'
-                  and constraint_name in ('fk_vehicle_vehicle_type', 'fk_vehicle_hub', 'fk_vehicle_municipality')
+                  and constraint_name in (
+                    'fk_vehicle_vehicle_type', 'fk_vehicle_hub_municipality', 'fk_vehicle_municipality'
+                  )
                 """, Integer.class));
         assertEquals("false", jdbc.queryForObject("""
                 select column_default from information_schema.columns
@@ -131,7 +134,7 @@ class VehicleSchemaIT extends PostgresIntegrationTest {
 
     private long hub(long municipalityId, String code) {
         return jdbc.queryForObject("""
-                insert into hub (municipality_id, code, latitude, longitude) values (?, ?, 0, 0) returning id
+                insert into hub (municipality_id, name, latitude, longitude) values (?, ?, 0, 0) returning id
                 """, Long.class, municipalityId, code);
     }
 

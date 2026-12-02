@@ -17,7 +17,9 @@ public record VehicleResponse(
                 vehicle.getUniqueSerial(),
                 vehicle.getStatus(),
                 vehicle.isActive(),
-                new HubSummary(vehicle.getHub().getId(), vehicle.getHub().getCode()),
+                vehicle.getHub() == null
+                        ? null
+                        : new HubSummary(vehicle.getHub().getId(), vehicle.getHub().getName()),
                 new TypeSummary(
                         vehicle.getVehicleType().getId(),
                         vehicle.getVehicleType().getName(),

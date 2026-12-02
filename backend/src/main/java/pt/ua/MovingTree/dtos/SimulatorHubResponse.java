@@ -10,7 +10,7 @@ public record SimulatorHubResponse(
     public static SimulatorHubResponse from(Hub hub) {
         return new SimulatorHubResponse(
                 hub.getMunicipality().getName(),
-                hub.getCode(),
+                hub.getName(),
                 hub.getLatitude(),
                 hub.getLongitude());
     }
