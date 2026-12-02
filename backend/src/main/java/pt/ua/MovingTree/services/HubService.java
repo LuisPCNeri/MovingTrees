@@ -1,5 +1,6 @@
 package pt.ua.MovingTree.services;
 
+import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pt.ua.MovingTree.dtos.CreateHubRequest;
@@ -37,5 +38,13 @@ public class HubService {
                 municipality, request.name(), request.latitude(), request.longitude(), request.greenSpace());
         Hub saved = hubRepository.save(hub);
         return HubResponse.from(saved, hubRepository.countVehiclesByHubId(saved.getId()));
+    }
+
+    @Transactional(readOnly = true)
+    public List<HubResponse> list() {
+        Long municipalityId = callerGuard.requireFleetOperator();
+        return hubRepository.findAllWithOccupancyByMunicipalityId(municipalityId).stream()
+                .map(HubResponse::from)
+                .toList();
     }
 }

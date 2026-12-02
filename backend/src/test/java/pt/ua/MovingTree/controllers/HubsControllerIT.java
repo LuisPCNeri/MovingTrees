@@ -117,10 +117,52 @@ class HubsControllerIT extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.fieldErrors.name").exists());
     }
 
+    @Test
+    @DisplayName("Lists only caller municipality hubs with vehicle occupancy")
+    void listsOnlyCallersHubsWithOccupancy() throws Exception {
+        long municipalityA = municipality(jdbc, "hub-list-a");
+        long municipalityB = municipality(jdbc, "hub-list-b");
+        long hubA = insertHub(municipalityA, "Caller hub");
+        insertHub(municipalityB, "Foreign hub");
+        long vehicleTypeId = jdbc.queryForObject("""
+                insert into vehicle_type (name, battery_capacity, max_load, autonomy, municipality_id)
+                values ('hub-list-type-a', 500, 120, 80, ?) returning id
+                """, Long.class, municipalityA);
+        jdbc.update("""
+                insert into vehicle (unique_serial, vehicle_type_id, hub_id, status, municipality_id)
+                values ('HUB-LIST-VEHICLE', ?, ?, 'AVAILABLE', ?)
+                """, vehicleTypeId, hubA, municipalityA);
+
+        mockMvc.perform(get("/hubs")
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityA)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].name").value("Caller hub"))
+                .andExpect(jsonPath("$[0].municipality").value("hub-list-a"))
+                .andExpect(jsonPath("$[0].occupancy").value(1));
+    }
+
+    @Test
+    @DisplayName("Returns an empty hub array when the caller's municipality has no hubs")
+    void returnsEmptyHubArrayWhenNoneExist() throws Exception {
+        long municipalityId = municipality(jdbc, "hub-list-empty");
+        mockMvc.perform(get("/hubs")
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
     private String validRequest() {
         return """
                 {"name":"Central Hub","latitude":38.7223,"longitude":-9.1393,"greenSpace":true}
                 """;
+    }
+
+    private long insertHub(long municipalityId, String name) {
+        return jdbc.queryForObject("""
+                insert into hub (municipality_id, name, latitude, longitude, green_space)
+                values (?, ?, 0, 0, true) returning id
+                """, Long.class, municipalityId, name);
     }
 
     private MockHttpSession session(AppUserRole role, long municipalityId) {

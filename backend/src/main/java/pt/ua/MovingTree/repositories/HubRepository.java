@@ -7,6 +7,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import pt.ua.MovingTree.entities.Hub;
+import pt.ua.MovingTree.dtos.HubOccupancyRow;
 
 public interface HubRepository extends JpaRepository<Hub, Long> {
     @EntityGraph(attributePaths = "municipality")
@@ -14,6 +15,18 @@ public interface HubRepository extends JpaRepository<Hub, Long> {
 
     @EntityGraph(attributePaths = "municipality")
     List<Hub> findAllByMunicipality_IdOrderByNameAsc(Long municipalityId);
+
+    @Query("""
+            select new pt.ua.MovingTree.dtos.HubOccupancyRow(
+                h.id, h.name, h.latitude, h.longitude, h.greenSpace, m.name, count(v.id))
+            from Hub h
+            join h.municipality m
+            left join Vehicle v on v.hub = h
+            where m.id = :municipalityId
+            group by h.id, h.name, h.latitude, h.longitude, h.greenSpace, m.name
+            order by h.name
+            """)
+    List<HubOccupancyRow> findAllWithOccupancyByMunicipalityId(@Param("municipalityId") Long municipalityId);
 
     Optional<Hub> findByIdAndMunicipality_Id(Long id, Long municipalityId);
     boolean existsByIdAndMunicipality_Id(Long id, Long municipalityId);

@@ -7,6 +7,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -16,6 +17,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 import pt.ua.MovingTree.dtos.CreateHubRequest;
 import pt.ua.MovingTree.dtos.HubResponse;
+import pt.ua.MovingTree.dtos.HubOccupancyRow;
 import pt.ua.MovingTree.entities.Hub;
 import pt.ua.MovingTree.entities.Municipality;
 import pt.ua.MovingTree.exceptions.DuplicateHubNameException;
@@ -70,5 +72,19 @@ class HubServiceTest {
 
         verify(municipalityRepository, never()).getReferenceById(any());
         verify(hubRepository, never()).save(any(Hub.class));
+    }
+
+    @Test
+    @DisplayName("Maps count-query occupancy into municipality hub responses")
+    void mapsOccupancyIntoHubResponses() {
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(hubRepository.findAllWithOccupancyByMunicipalityId(42L)).thenReturn(List.of(
+                new HubOccupancyRow(7L, "Central", 38.7, -9.1, true, "Caller municipality", 5L)));
+
+        List<HubResponse> response = service.list();
+
+        assertEquals(1, response.size());
+        assertEquals(5L, response.getFirst().occupancy());
+        assertEquals("Caller municipality", response.getFirst().municipality());
     }
 }

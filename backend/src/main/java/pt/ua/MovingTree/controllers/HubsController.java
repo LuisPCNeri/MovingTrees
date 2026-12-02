@@ -1,7 +1,9 @@
 package pt.ua.MovingTree.controllers;
 
 import jakarta.validation.Valid;
+import java.util.List;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -24,5 +26,10 @@ public class HubsController {
     @ResponseStatus(HttpStatus.CREATED)
     public HubResponse register(@Valid @RequestBody CreateHubRequest request) {
         return hubService.register(request);
+    }
+
+    @GetMapping
+    public List<HubResponse> list() {
+        return hubService.list();
     }
 }
