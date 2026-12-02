@@ -27,6 +27,7 @@ import pt.ua.MovingTree.exceptions.DuplicateVehicleTypeNameException;
 import pt.ua.MovingTree.exceptions.InvalidVehicleAssignmentException;
 import pt.ua.MovingTree.exceptions.InvalidVehicleStatusTransitionException;
 import pt.ua.MovingTree.exceptions.VehicleActivationBlockedException;
+import pt.ua.MovingTree.exceptions.SameHubTransferException;
 import pt.ua.MovingTree.exceptions.VehicleNotFoundException;
 import pt.ua.MovingTree.exceptions.VehicleInUseException;
 
@@ -127,9 +128,9 @@ public class ApiExceptionHandler {
         return ApiError.of(exception.getMessage());
     }
 
-    @ExceptionHandler(VehicleInUseException.class)
+    @ExceptionHandler({VehicleInUseException.class, SameHubTransferException.class})
     @ResponseStatus(HttpStatus.CONFLICT)
-    public ApiError handleVehicleInUse(VehicleInUseException exception) {
+    public ApiError handleVehicleInUse(RuntimeException exception) {
         return ApiError.of(exception.getMessage());
     }
 

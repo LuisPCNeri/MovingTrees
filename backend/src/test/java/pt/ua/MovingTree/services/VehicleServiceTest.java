@@ -30,6 +30,7 @@ import pt.ua.MovingTree.dtos.CreateVehicleRequest;
 import pt.ua.MovingTree.dtos.VehicleResponse;
 import pt.ua.MovingTree.dtos.UpdateVehicleRequest;
 import pt.ua.MovingTree.domain.VehicleActivationBlocker;
+import pt.ua.MovingTree.dtos.TransferVehicleRequest;
 import pt.ua.MovingTree.entities.Hub;
 import pt.ua.MovingTree.entities.Municipality;
 import pt.ua.MovingTree.entities.Vehicle;
@@ -39,6 +40,9 @@ import pt.ua.MovingTree.exceptions.InvalidVehicleAssignmentException;
 import pt.ua.MovingTree.exceptions.InvalidPagingException;
 import pt.ua.MovingTree.exceptions.VehicleActivationBlockedException;
 import pt.ua.MovingTree.exceptions.VehicleInUseException;
+import pt.ua.MovingTree.exceptions.VehicleNotFoundException;
+import pt.ua.MovingTree.exceptions.HubNotFoundException;
+import pt.ua.MovingTree.exceptions.SameHubTransferException;
 import pt.ua.MovingTree.exceptions.DuplicateVehicleSerialException;
 import pt.ua.MovingTree.repositories.HubRepository;
 import pt.ua.MovingTree.repositories.VehicleRepository;
@@ -46,6 +50,7 @@ import pt.ua.MovingTree.repositories.VehicleTypeRepository;
 import pt.ua.MovingTree.security.CallerGuard;
 
 @ExtendWith(MockitoExtension.class)
+@DisplayName("Vehicle service tests")
 class VehicleServiceTest {
     @Mock
     private VehicleRepository vehicleRepository;
@@ -156,6 +161,84 @@ class VehicleServiceTest {
         assertThrows(InvalidVehicleAssignmentException.class,
                 () -> service.list(null, 5L, null, 0, 20));
         verify(vehicleRepository, never()).findAll(any(Specification.class), any(Pageable.class));
+    }
+
+    @Test
+    @DisplayName("Transfers an idle vehicle and returns its updated hub assignment")
+    void transfersIdleVehicleToTargetHub() {
+        Municipality municipality = municipality(42L, "Operator municipality");
+        Hub currentHub = new Hub(municipality, "Current", 0, 0);
+        ReflectionTestUtils.setField(currentHub, "id", 5L);
+        Hub targetHub = new Hub(municipality, "Target", 1, 1);
+        ReflectionTestUtils.setField(targetHub, "id", 6L);
+        Vehicle vehicle = vehicleForTransfer(municipality, currentHub, VehicleStatus.AVAILABLE);
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(10L, 42L))
+                .thenReturn(Optional.of(vehicle));
+        when(hubRepository.findByIdAndMunicipality_Id(6L, 42L)).thenReturn(Optional.of(targetHub));
+        when(vehicleRepository.saveAndFlush(vehicle)).thenReturn(vehicle);
+
+        VehicleResponse response = service.transfer(10L, new TransferVehicleRequest(6L));
+
+        assertEquals(6L, response.hub().id());
+        assertEquals(targetHub, vehicle.getHub());
+        verify(vehicleRepository).saveAndFlush(vehicle);
+    }
+
+    @Test
+    @DisplayName("Rejects transfer while the vehicle is in use")
+    void rejectsTransferForVehicleInUse() {
+        Municipality municipality = municipality(42L, "Operator municipality");
+        Vehicle vehicle = vehicleForTransfer(municipality, null, VehicleStatus.IN_USE);
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(10L, 42L))
+                .thenReturn(Optional.of(vehicle));
+
+        assertThrows(VehicleInUseException.class,
+                () -> service.transfer(10L, new TransferVehicleRequest(6L)));
+        verify(hubRepository, never()).findByIdAndMunicipality_Id(any(), any());
+        verify(vehicleRepository, never()).saveAndFlush(any(Vehicle.class));
+    }
+
+    @Test
+    @DisplayName("Rejects transfer when the target hub does not exist")
+    void rejectsTransferForMissingTargetHub() {
+        assertTransferTargetNotFound();
+    }
+
+    @Test
+    @DisplayName("Rejects transfer when the target hub belongs to another municipality")
+    void rejectsTransferForForeignTargetHub() {
+        assertTransferTargetNotFound();
+    }
+
+    @Test
+    @DisplayName("Rejects transfer when the vehicle belongs to another municipality")
+    void rejectsTransferForForeignVehicle() {
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(10L, 42L))
+                .thenReturn(Optional.empty());
+
+        assertThrows(VehicleNotFoundException.class,
+                () -> service.transfer(10L, new TransferVehicleRequest(6L)));
+        verify(hubRepository, never()).findByIdAndMunicipality_Id(any(), any());
+    }
+
+    @Test
+    @DisplayName("Rejects transfer to the vehicle's current hub")
+    void rejectsTransferToCurrentHub() {
+        Municipality municipality = municipality(42L, "Operator municipality");
+        Hub currentHub = new Hub(municipality, "Current", 0, 0);
+        ReflectionTestUtils.setField(currentHub, "id", 5L);
+        Vehicle vehicle = vehicleForTransfer(municipality, currentHub, VehicleStatus.AVAILABLE);
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(10L, 42L))
+                .thenReturn(Optional.of(vehicle));
+        when(hubRepository.findByIdAndMunicipality_Id(5L, 42L)).thenReturn(Optional.of(currentHub));
+
+        assertThrows(SameHubTransferException.class,
+                () -> service.transfer(10L, new TransferVehicleRequest(5L)));
+        verify(vehicleRepository, never()).saveAndFlush(any(Vehicle.class));
     }
 
     @Test
@@ -390,5 +473,25 @@ class VehicleServiceTest {
         assertThrows(VehicleInUseException.class, () -> service.delete(1L));
         verify(vehicleRepository, never()).save(any(Vehicle.class));
         assertEquals(false, vehicle.isDeleted());
+    }
+
+    private void assertTransferTargetNotFound() {
+        Municipality municipality = municipality(42L, "Operator municipality");
+        Vehicle vehicle = vehicleForTransfer(municipality, null, VehicleStatus.AVAILABLE);
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(10L, 42L))
+                .thenReturn(Optional.of(vehicle));
+        when(hubRepository.findByIdAndMunicipality_Id(6L, 42L)).thenReturn(Optional.empty());
+
+        assertThrows(HubNotFoundException.class,
+                () -> service.transfer(10L, new TransferVehicleRequest(6L)));
+        verify(vehicleRepository, never()).saveAndFlush(any(Vehicle.class));
+    }
+
+    private Vehicle vehicleForTransfer(Municipality municipality, Hub hub, VehicleStatus status) {
+        VehicleType vehicleType = new VehicleType("Transfer type", 500, 120, 80, municipality);
+        Vehicle vehicle = new Vehicle("VH-TRANSFER", vehicleType, hub, status, municipality);
+        ReflectionTestUtils.setField(vehicle, "id", 10L);
+        return vehicle;
     }
 }
