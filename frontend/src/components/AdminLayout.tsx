@@ -1,11 +1,16 @@
 import type { ReactNode } from 'react'
 import {
   Bike,
+  CalendarDays,
   ChartColumn,
+  ClockArrowLeft,
   LayoutGrid,
   Leaf,
   MapPin,
+  Navigation,
   SlidersVertical,
+  Sparkles,
+  TriangleExclamationPoint,
   Users,
   Wallet,
   Wrench,
@@ -14,7 +19,7 @@ import {
 
 type Nav = [string, LucideIcon][]
 
-const NAV: Nav = [
+const ADMIN_NAV: Nav = [
   ['Overview', LayoutGrid],
   ['Vehicles', Bike],
   ['Hubs', MapPin],
@@ -25,13 +30,30 @@ const NAV: Nav = [
   ['Analytics', ChartColumn],
 ]
 
+const FIELD_WORKER_NAV: Nav = [
+  ['Vehicles', Leaf],
+  ['Recommendations', Sparkles],
+  ['My reservations', CalendarDays],
+  ['Active trip', Navigation],
+  ['Trip history', ClockArrowLeft],
+  ['Report a problem', TriangleExclamationPoint],
+]
+
 interface Props {
   active: string
   breadcrumb: string
   children: ReactNode
 }
 
-export function AdminLayout({ active, breadcrumb, children }: Props) {
+export function AdminLayout(props: Props) {
+  return <Shell nav={ADMIN_NAV} area="Fleet management" {...props} />
+}
+
+export function FieldWorkerLayout(props: Props) {
+  return <Shell nav={FIELD_WORKER_NAV} area="Field worker" {...props} />
+}
+
+function Shell({ nav, area, active, breadcrumb, children }: Props & { nav: Nav; area: string }) {
   return (
     <div className="flex min-h-screen bg-canvas text-slate-900">
       <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col bg-forest px-3 py-7 text-white md:flex">
@@ -39,9 +61,9 @@ export function AdminLayout({ active, breadcrumb, children }: Props) {
           <Leaf className="size-5" aria-hidden />
           MovingTrees
         </p>
-        <p className="mt-10 px-3 text-xs font-medium tracking-wide uppercase">Fleet management</p>
+        <p className="mt-10 px-3 text-xs font-medium tracking-wide uppercase">{area}</p>
         <nav className="mt-5 flex flex-col gap-1.5">
-          {NAV.map(([item, Icon]) => {
+          {nav.map(([item, Icon]) => {
             const current = item === active
             return (
               // shortcut: other sections are not built yet, turn into links when their routes exist
