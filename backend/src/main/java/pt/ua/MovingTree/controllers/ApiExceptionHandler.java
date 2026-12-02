@@ -19,6 +19,7 @@ import pt.ua.MovingTree.exceptions.InvalidUserUpdateException;
 import pt.ua.MovingTree.exceptions.TeamNotInMunicipalityException;
 import pt.ua.MovingTree.exceptions.UserNotFoundException;
 import pt.ua.MovingTree.exceptions.VehicleTypeNotFoundException;
+import pt.ua.MovingTree.exceptions.VehicleTypeInUseException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
@@ -86,5 +87,11 @@ public class ApiExceptionHandler {
             return ApiError.of(exception.getMessage());
         }
         return ApiError.of("User conflicts with existing data");
+    }
+
+    @ExceptionHandler(VehicleTypeInUseException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ApiError handleVehicleTypeInUse(VehicleTypeInUseException exception) {
+        return ApiError.of(exception.getMessage());
     }
 }

@@ -6,7 +6,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
-import static org.mockito.Mockito.verify;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -19,8 +18,10 @@ import pt.ua.MovingTree.dtos.VehicleTypeResponse;
 import pt.ua.MovingTree.entities.Municipality;
 import pt.ua.MovingTree.entities.VehicleType;
 import pt.ua.MovingTree.exceptions.ForbiddenOperationException;
+import pt.ua.MovingTree.exceptions.VehicleTypeInUseException;
 import pt.ua.MovingTree.exceptions.VehicleTypeNotFoundException;
 import pt.ua.MovingTree.repositories.MunicipalityRepository;
+import pt.ua.MovingTree.repositories.VehicleRepository;
 import pt.ua.MovingTree.repositories.VehicleTypeRepository;
 import pt.ua.MovingTree.security.CallerGuard;
 
@@ -30,6 +31,8 @@ class VehicleTypeServiceTest {
     private VehicleTypeRepository vehicleTypeRepository;
     @Mock
     private MunicipalityRepository municipalityRepository;
+    @Mock
+    private VehicleRepository vehicleRepository;
     @Mock
     private CallerGuard callerGuard;
     @InjectMocks
@@ -91,5 +94,33 @@ class VehicleTypeServiceTest {
         assertThrows(VehicleTypeNotFoundException.class,
                 () -> service.update(7L, new CreateVehicleTypeRequest("New", 650, 150, 100)));
         verify(vehicleTypeRepository, org.mockito.Mockito.never()).save(any());
+    }
+
+    @Test
+    void blocksDeletingTypeWhenVehiclesReferenceIt() {
+        Municipality municipality = new Municipality("Operator municipality");
+        VehicleType vehicleType = new VehicleType("Used", 400, 100, 60, municipality);
+        ReflectionTestUtils.setField(vehicleType, "id", 7L);
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(vehicleTypeRepository.findByIdAndMunicipality_Id(7L, 42L))
+                .thenReturn(java.util.Optional.of(vehicleType));
+        when(vehicleRepository.existsByVehicleType_Id(7L)).thenReturn(true);
+
+        assertThrows(VehicleTypeInUseException.class, () -> service.delete(7L));
+        verify(vehicleTypeRepository, org.mockito.Mockito.never()).delete(any(VehicleType.class));
+    }
+
+    @Test
+    void deletesUnusedType() {
+        Municipality municipality = new Municipality("Operator municipality");
+        VehicleType vehicleType = new VehicleType("Unused", 400, 100, 60, municipality);
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(vehicleTypeRepository.findByIdAndMunicipality_Id(7L, 42L))
+                .thenReturn(java.util.Optional.of(vehicleType));
+        when(vehicleRepository.existsByVehicleType_Id(7L)).thenReturn(false);
+
+        service.delete(7L);
+
+        verify(vehicleTypeRepository).delete(vehicleType);
     }
 }

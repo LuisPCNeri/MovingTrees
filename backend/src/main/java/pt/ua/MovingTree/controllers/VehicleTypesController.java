@@ -3,6 +3,7 @@ package pt.ua.MovingTree.controllers;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -40,5 +41,11 @@ public class VehicleTypesController {
             @PathVariable Long id,
             @Valid @RequestBody CreateVehicleTypeRequest request) {
         return vehicleTypeService.update(id, request);
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable Long id) {
+        vehicleTypeService.delete(id);
     }
 }

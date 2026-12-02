@@ -2,6 +2,7 @@ package pt.ua.MovingTree.controllers;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -161,6 +162,60 @@ class VehicleTypesControllerIT extends PostgresIntegrationTest {
                         .content("""
                                 {"name":"Missing","batteryCapacity":1,"maxLoad":1,"autonomy":1}
                                 """))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void deletesUnusedVehicleType() throws Exception {
+        long municipalityId = municipality(jdbc, "vehicle-type-delete-unused");
+        long typeId = jdbc.queryForObject("""
+                insert into vehicle_type (name, battery_capacity, max_load, autonomy, municipality_id)
+                values ('Unused Type', 100, 20, 50, ?) returning id
+                """, Long.class, municipalityId);
+
+        mockMvc.perform(delete("/vehicle-types/{id}", typeId)
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityId)))
+                .andExpect(status().isNoContent());
+        entityManager.flush();
+        assertEquals(0, jdbc.queryForObject("select count(*) from vehicle_type where id = ?", Integer.class, typeId));
+    }
+
+    @Test
+    void preservesVehicleTypeAndForeignKeysWhenDeletionIsBlocked() throws Exception {
+        long municipalityId = municipality(jdbc, "vehicle-type-delete-blocked");
+        long hubId = jdbc.queryForObject("""
+                insert into hub (municipality_id, code, latitude, longitude) values (?, 'blocked-hub', 0, 0)
+                returning id
+                """, Long.class, municipalityId);
+        long typeId = jdbc.queryForObject("""
+                insert into vehicle_type (name, battery_capacity, max_load, autonomy, municipality_id)
+                values ('In Use Type', 100, 20, 50, ?) returning id
+                """, Long.class, municipalityId);
+        long vehicleId = jdbc.queryForObject("""
+                insert into vehicle (unique_serial, vehicle_type_id, hub_id, status, municipality_id)
+                values ('blocked-vehicle', ?, ?, 'AVAILABLE', ?) returning id
+                """, Long.class, typeId, hubId, municipalityId);
+
+        mockMvc.perform(delete("/vehicle-types/{id}", typeId)
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityId)))
+                .andExpect(status().isConflict());
+
+        assertEquals(1, jdbc.queryForObject("select count(*) from vehicle_type where id = ?", Integer.class, typeId));
+        assertEquals(1, jdbc.queryForObject("select count(*) from vehicle where id = ?", Integer.class, vehicleId));
+        assertEquals(1, jdbc.queryForObject("""
+                select count(*) from vehicle v
+                join vehicle_type vt on vt.id = v.vehicle_type_id
+                join hub h on h.id = v.hub_id
+                join municipality m on m.id = v.municipality_id
+                where v.id = ? and vt.id = ? and h.id = ? and m.id = ?
+                """, Integer.class, vehicleId, typeId, hubId, municipalityId));
+    }
+
+    @Test
+    void returnsNotFoundWhenDeletingUnknownType() throws Exception {
+        long municipalityId = municipality(jdbc, "vehicle-type-delete-missing");
+        mockMvc.perform(delete("/vehicle-types/999999")
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityId)))
                 .andExpect(status().isNotFound());
     }
 
