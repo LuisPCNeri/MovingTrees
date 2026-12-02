@@ -9,9 +9,9 @@ public record SimulatorVehicleResponse(
         int batteryCapacityWh) {
     public static SimulatorVehicleResponse from(Vehicle vehicle) {
         return new SimulatorVehicleResponse(
-                vehicle.getSerial(),
+                vehicle.getUniqueSerial(),
                 vehicle.getMunicipality().getName(),
                 vehicle.getHub().getCode(),
-                vehicle.getBatteryCapacityWh());
+                vehicle.getVehicleType().getBatteryCapacity());
     }
 }

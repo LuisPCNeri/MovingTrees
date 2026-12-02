@@ -23,7 +23,7 @@ public class SimulatorFleetQueryService {
     }
 
     public SimulatorFleetResponse snapshot() {
-        List<SimulatorVehicleResponse> vehicles = vehicleRepository.findAllByOrderBySerialAsc()
+        List<SimulatorVehicleResponse> vehicles = vehicleRepository.findAllByOrderByUniqueSerialAsc()
                 .stream()
                 .map(SimulatorVehicleResponse::from)
                 .toList();
