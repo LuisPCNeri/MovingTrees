@@ -1,0 +1,63 @@
+package pt.ua.MovingTree.entities;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
+import pt.ua.MovingTree.enums.VehicleStatus;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+@Entity
+@Table(name = "vehicle", uniqueConstraints = @UniqueConstraint(
+        name = "uq_vehicle_unique_serial", columnNames = "unique_serial"))
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class Vehicle {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "unique_serial", nullable = false, length = 100)
+    private String uniqueSerial;
+
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "vehicle_type_id", nullable = false)
+    private VehicleType vehicleType;
+
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "hub_id", nullable = false)
+    private Hub hub;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 30)
+    private VehicleStatus status;
+
+    @Column(name = "deleted", nullable = false)
+    private boolean deleted;
+
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "municipality_id", nullable = false, updatable = false)
+    private Municipality municipality;
+
+    public Vehicle(String uniqueSerial, VehicleType vehicleType, Hub hub, VehicleStatus status, Municipality municipality) {
+        this.uniqueSerial = uniqueSerial;
+        this.vehicleType = vehicleType;
+        this.hub = hub;
+        this.status = status;
+        this.municipality = municipality;
+        this.deleted = false;
+    }
+
+    public void softDelete() {
+        this.deleted = true;
+    }
+}
