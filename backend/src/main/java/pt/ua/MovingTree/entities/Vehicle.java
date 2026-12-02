@@ -61,10 +61,13 @@ public class Vehicle {
         this.deleted = true;
     }
 
-    public void update(String uniqueSerial, VehicleType vehicleType, Hub hub, VehicleStatus status) {
+    public void update(String uniqueSerial, VehicleType vehicleType, Hub hub) {
         this.uniqueSerial = uniqueSerial;
         this.vehicleType = vehicleType;
         this.hub = hub;
+    }
+
+    public void changeStatus(VehicleStatus status) {
         this.status = status;
     }
 }
