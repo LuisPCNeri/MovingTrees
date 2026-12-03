@@ -29,6 +29,7 @@ class VehicleResponseTest {
         assertEquals(11L, response.id());
         assertEquals("VH-2024-001", response.uniqueSerial());
         assertEquals(VehicleStatus.AVAILABLE, response.status());
+        assertEquals(true, response.active());
         assertEquals(5L, response.hub().id());
         assertEquals("Central Hub", response.hub().name());
         assertEquals(1L, response.type().id());

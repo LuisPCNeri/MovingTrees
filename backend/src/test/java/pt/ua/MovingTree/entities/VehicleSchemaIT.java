@@ -32,7 +32,8 @@ class VehicleSchemaIT extends PostgresIntegrationTest {
 
         assertEquals(Set.of("id", "name", "battery_capacity", "max_load", "autonomy", "municipality_id"),
                 columns("vehicle_type"));
-        assertEquals(Set.of("id", "unique_serial", "vehicle_type_id", "hub_id", "status", "deleted", "municipality_id"),
+        assertEquals(Set.of("id", "unique_serial", "vehicle_type_id", "hub_id", "status", "deleted", "active",
+                        "municipality_id"),
                 columns("vehicle"));
         assertEquals("integer", jdbc.queryForObject("""
                 select data_type from information_schema.columns
@@ -42,6 +43,10 @@ class VehicleSchemaIT extends PostgresIntegrationTest {
         assertEquals("boolean", jdbc.queryForObject("""
                 select data_type from information_schema.columns
                 where table_schema = current_schema() and table_name = 'vehicle' and column_name = 'deleted'
+                """, String.class));
+        assertEquals("boolean", jdbc.queryForObject("""
+                select data_type from information_schema.columns
+                where table_schema = current_schema() and table_name = 'vehicle' and column_name = 'active'
                 """, String.class));
 
         Set<String> constraints = jdbc.queryForList("""
@@ -62,6 +67,10 @@ class VehicleSchemaIT extends PostgresIntegrationTest {
         assertEquals("false", jdbc.queryForObject("""
                 select column_default from information_schema.columns
                 where table_schema = current_schema() and table_name = 'vehicle' and column_name = 'deleted'
+                """, String.class));
+        assertEquals("true", jdbc.queryForObject("""
+                select column_default from information_schema.columns
+                where table_schema = current_schema() and table_name = 'vehicle' and column_name = 'active'
                 """, String.class));
     }
 

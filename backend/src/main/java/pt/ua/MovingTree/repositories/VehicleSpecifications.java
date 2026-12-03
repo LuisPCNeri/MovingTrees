@@ -29,4 +29,12 @@ public final class VehicleSpecifications {
             return criteriaBuilder.and(predicates.toArray(Predicate[]::new));
         };
     }
+
+    public static Specification<Vehicle> bookableInMunicipality(Long municipalityId) {
+        return (root, query, criteriaBuilder) -> criteriaBuilder.and(
+                criteriaBuilder.equal(root.get("municipality").get("id"), municipalityId),
+                criteriaBuilder.isFalse(root.get("deleted")),
+                criteriaBuilder.isTrue(root.get("active")),
+                criteriaBuilder.equal(root.get("status"), VehicleStatus.AVAILABLE));
+    }
 }

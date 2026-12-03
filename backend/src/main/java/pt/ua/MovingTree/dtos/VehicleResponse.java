@@ -7,6 +7,7 @@ public record VehicleResponse(
         Long id,
         String uniqueSerial,
         VehicleStatus status,
+        boolean active,
         HubSummary hub,
         TypeSummary type,
         MunicipalitySummary municipality) {
@@ -15,6 +16,7 @@ public record VehicleResponse(
                 vehicle.getId(),
                 vehicle.getUniqueSerial(),
                 vehicle.getStatus(),
+                vehicle.isActive(),
                 new HubSummary(vehicle.getHub().getId(), vehicle.getHub().getCode()),
                 new TypeSummary(
                         vehicle.getVehicleType().getId(),
