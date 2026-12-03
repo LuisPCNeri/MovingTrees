@@ -19,11 +19,13 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Long>, JpaSpec
             where v.municipality.id = :municipalityId
               and v.deleted = false
               and (:hubId is null or v.hub.id = :hubId)
+              and (:active is null or v.active = :active)
             group by v.status
             """)
     List<VehicleStatusCount> countByStatus(
             @Param("municipalityId") Long municipalityId,
-            @Param("hubId") Long hubId);
+            @Param("hubId") Long hubId,
+            @Param("active") Boolean active);
 
     boolean existsByVehicleType_Id(Long vehicleTypeId);
     boolean existsByUniqueSerial(String uniqueSerial);

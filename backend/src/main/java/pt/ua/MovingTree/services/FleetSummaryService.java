@@ -30,7 +30,7 @@ public class FleetSummaryService {
         this.callerGuard = callerGuard;
     }
 
-    public FleetSummaryResponse summary(Long hubId, VehicleStatus status) {
+    public FleetSummaryResponse summary(Long hubId, VehicleStatus status, Boolean active) {
         Long municipalityId = callerGuard.requireFleetOperator();
         if (hubId != null && !hubRepository.existsByIdAndMunicipality_Id(hubId, municipalityId)) {
             throw new InvalidVehicleAssignmentException(
@@ -41,7 +41,7 @@ public class FleetSummaryService {
         for (VehicleStatus vehicleStatus : VehicleStatus.values()) {
             counts.put(vehicleStatus, 0L);
         }
-        for (VehicleStatusCount row : vehicleRepository.countByStatus(municipalityId, hubId)) {
+        for (VehicleStatusCount row : vehicleRepository.countByStatus(municipalityId, hubId, active)) {
             if (status == null || row.status() == status) {
                 counts.put(row.status(), row.total());
             }

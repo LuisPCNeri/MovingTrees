@@ -20,7 +20,8 @@ public class FleetController {
     @GetMapping("/summary")
     public FleetSummaryResponse summary(
             @RequestParam(required = false) Long hubId,
-            @RequestParam(required = false) VehicleStatus status) {
-        return fleetSummaryService.summary(hubId, status);
+            @RequestParam(required = false) VehicleStatus status,
+            @RequestParam(required = false) Boolean active) {
+        return fleetSummaryService.summary(hubId, status, active);
     }
 }
