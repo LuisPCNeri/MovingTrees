@@ -16,6 +16,7 @@ import pt.ua.MovingTree.enums.VehicleStatus;
 import pt.ua.MovingTree.exceptions.DuplicateVehicleSerialException;
 import pt.ua.MovingTree.exceptions.InvalidVehicleAssignmentException;
 import pt.ua.MovingTree.exceptions.InvalidPagingException;
+import pt.ua.MovingTree.exceptions.VehicleActivationBlockedException;
 import pt.ua.MovingTree.exceptions.VehicleNotFoundException;
 import pt.ua.MovingTree.exceptions.VehicleInUseException;
 import pt.ua.MovingTree.repositories.HubRepository;
@@ -31,16 +32,22 @@ public class VehicleService {
     private final VehicleTypeRepository vehicleTypeRepository;
     private final HubRepository hubRepository;
     private final CallerGuard callerGuard;
+    private final VehicleLifecycleService vehicleLifecycleService;
+    private final VehicleActivationBlockerChecker activationBlockerChecker;
 
     public VehicleService(
             VehicleRepository vehicleRepository,
             VehicleTypeRepository vehicleTypeRepository,
             HubRepository hubRepository,
-            CallerGuard callerGuard) {
+            CallerGuard callerGuard,
+            VehicleLifecycleService vehicleLifecycleService,
+            VehicleActivationBlockerChecker activationBlockerChecker) {
         this.vehicleRepository = vehicleRepository;
         this.vehicleTypeRepository = vehicleTypeRepository;
         this.hubRepository = hubRepository;
         this.callerGuard = callerGuard;
+        this.vehicleLifecycleService = vehicleLifecycleService;
+        this.activationBlockerChecker = activationBlockerChecker;
     }
 
     public VehicleResponse register(CreateVehicleRequest request) {
@@ -57,7 +64,9 @@ public class VehicleService {
                         "hubId", "Hub must belong to the operator's municipality"));
         Vehicle vehicle = new Vehicle(
                 request.uniqueSerial(), vehicleType, hub, VehicleStatus.AVAILABLE, hub.getMunicipality());
-        return VehicleResponse.from(vehicleRepository.save(vehicle));
+        Vehicle savedVehicle = vehicleRepository.save(vehicle);
+        vehicleLifecycleService.recordInitialStatus(savedVehicle, "Vehicle registered");
+        return VehicleResponse.from(savedVehicle);
     }
 
     @Transactional(readOnly = true)
@@ -106,8 +115,36 @@ public class VehicleService {
         Hub hub = hubRepository.findByIdAndMunicipality_Id(request.hubId(), municipalityId)
                 .orElseThrow(() -> new InvalidVehicleAssignmentException(
                         "hubId", "Hub must belong to the operator's municipality"));
-        vehicle.update(request.uniqueSerial(), vehicleType, hub, request.status());
-        return VehicleResponse.from(vehicleRepository.save(vehicle));
+        vehicle.update(request.uniqueSerial(), vehicleType, hub);
+        if (vehicle.getStatus() != request.status()) {
+            vehicleLifecycleService.changeStatus(vehicle, request.status(), "Vehicle updated");
+        } else {
+            vehicleRepository.save(vehicle);
+        }
+        return VehicleResponse.from(vehicle);
+    }
+
+    public VehicleResponse changeActivation(Long id, boolean active) {
+        Long municipalityId = callerGuard.requireFleetOperator();
+        Vehicle vehicle = vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(id, municipalityId)
+                .orElseThrow(() -> new VehicleNotFoundException(id));
+        if (vehicle.isActive() == active) {
+            return VehicleResponse.from(vehicle);
+        }
+        if (active) {
+            var blockers = activationBlockerChecker.findBlockers(vehicle);
+            if (!blockers.isEmpty()) {
+                throw new VehicleActivationBlockedException(id, blockers);
+            }
+            vehicle.activate();
+        } else {
+            if (vehicle.getStatus() == VehicleStatus.IN_USE) {
+                throw new VehicleInUseException(id);
+            }
+            vehicle.deactivate();
+        }
+        vehicleRepository.save(vehicle);
+        return VehicleResponse.from(vehicle);
     }
 
     public void delete(Long id) {

@@ -57,8 +57,11 @@ Errors use this response body:
 | `POST` | `/vehicles` | Register a vehicle | `201` |
 | `GET` | `/vehicles` | List the municipality's vehicles | `200` |
 | `GET` | `/vehicles/{id}` | Get a vehicle | `200` |
+| `GET` | `/vehicles/{id}/status-history` | View a vehicle's status history | `200` |
 | `PUT` | `/vehicles/{id}` | Update a vehicle | `200` |
+| `PATCH` | `/vehicles/{id}/activation` | Activate or deactivate a vehicle | `200` |
 | `DELETE` | `/vehicles/{id}` | Soft-delete an idle vehicle | `204` |
+| `GET` | `/fleet/summary` | Count the municipality's vehicles by status | `200` |
 | `GET` | `/internal/simulator/fleet` | Fleet snapshot for the simulator | `200` |
 | `POST` | `/users` | Create a user | `201` |
 | `GET` | `/users` | List the municipality's users | `200` |
@@ -123,7 +126,7 @@ references the type.
 
 `uniqueSerial` is required, limited to 100 characters, and must be globally
 unique. The vehicle type and hub must belong to the caller's municipality.
-New vehicles start with status `AVAILABLE`.
+New vehicles start with status `AVAILABLE` and `active: true`.
 
 Vehicle response:
 
@@ -132,6 +135,7 @@ Vehicle response:
   "id": 1,
   "uniqueSerial": "MT-EB-01",
   "status": "AVAILABLE",
+  "active": true,
   "hub": {
     "id": 1,
     "name": "central-hub"
@@ -190,11 +194,131 @@ The `hub.name` field contains the hub code.
 The duplicate-serial check excludes the vehicle being updated. A vehicle with
 status `RESERVED` or `IN_USE` cannot be updated.
 
+### Activate or deactivate a vehicle
+
+`PATCH /vehicles/{id}/activation` toggles the vehicle's administrative
+activation flag without changing its lifecycle `status`:
+
+```json
+{
+  "active": false
+}
+```
+
+The request requires `active` and the caller must be a fleet operator for the
+vehicle's municipality. The response is the updated vehicle.
+
+Deactivating keeps the current lifecycle status and is allowed for every status
+except `IN_USE`. Reservations that already exist are not cancelled by this
+operation. Deactivated vehicles remain visible in `GET /vehicles`, but they are
+excluded from bookable listings. Reactivating a vehicle is rejected with `409`
+while any blocker remains: an open maintenance ticket, insufficient battery, or
+an active fault. When no blocker exists, the vehicle is activated and becomes
+bookable if its lifecycle status is `AVAILABLE`.
+
+### View a vehicle's status history
+
+`GET /vehicles/{id}/status-history` returns the vehicle's lifecycle status
+changes in chronological order. Activation and deactivation are administrative
+flags and do not appear in this history.
+
+| Query parameter | Description |
+| --- | --- |
+| `page` | Zero-based page number; default `0` |
+| `size` | Page size from `1` to `100`; default `20` |
+
+Events are ordered by `occurredAt` ascending and then by event `id` ascending,
+so events created at the same timestamp keep a stable order across pages. The
+initial event has `fromStatus: null`.
+
+```json
+{
+  "content": [
+    {
+      "id": 1,
+      "fromStatus": null,
+      "toStatus": "AVAILABLE",
+      "reason": "Vehicle registered",
+      "occurredAt": "2026-01-01T08:00:00Z"
+    },
+    {
+      "id": 2,
+      "fromStatus": "AVAILABLE",
+      "toStatus": "RESERVED",
+      "reason": "Reserved",
+      "occurredAt": "2026-01-01T09:00:00Z"
+    }
+  ],
+  "page": 0,
+  "size": 20,
+  "totalElements": 2,
+  "totalPages": 1
+}
+```
+
+The vehicle must belong to the caller's municipality. Unknown vehicles and
+vehicles from another municipality return `404`. Unlike `GET /vehicles/{id}`,
+this endpoint also returns history for soft-deleted vehicles so their past
+status changes remain auditable.
+
 ### Delete a vehicle
 
 `DELETE /vehicles/{id}` sets `deleted = true` without removing the row or its
 foreign keys. Soft-deleted vehicles are excluded from vehicle inventory and
-detail lookups. A vehicle with status `RESERVED` or `IN_USE` cannot be deleted.
+detail lookups, but remain available through `GET /vehicles/{id}/status-history`.
+A vehicle with status `RESERVED` or `IN_USE` cannot be deleted.
+
+## Fleet summary
+
+`GET /fleet/summary` returns the caller municipality's vehicle counts grouped by
+lifecycle status.
+
+| Query parameter | Description |
+| --- | --- |
+| `hubId` | Optional hub filter; the hub must belong to the caller's municipality |
+| `status` | Optional status filter; one of `AVAILABLE`, `RESERVED`, `IN_USE`, `MAINTENANCE`, `OUT_OF_SERVICE` |
+| `active` | Optional activation filter: `true` counts only active vehicles, `false` only deactivated vehicles; omitted includes both |
+
+The response always contains all five statuses in enum order. Missing statuses
+have `count: 0`. When `status` is supplied, the other statuses are returned with
+`count: 0` instead of being omitted.
+
+```json
+{
+  "counts": [
+    {
+      "status": "AVAILABLE",
+      "count": 3
+    },
+    {
+      "status": "RESERVED",
+      "count": 1
+    },
+    {
+      "status": "IN_USE",
+      "count": 0
+    },
+    {
+      "status": "MAINTENANCE",
+      "count": 2
+    },
+    {
+      "status": "OUT_OF_SERVICE",
+      "count": 0
+    }
+  ]
+}
+```
+
+Soft-deleted vehicles are always excluded. Without `active`, deactivated
+vehicles are included because the endpoint reports inventory by lifecycle
+status. Use `active=true` for the administratively active fleet, or
+`active=false` for deactivated vehicles.
+
+The `active` filter only reflects the vehicle activation flag; it does not by
+itself mean a vehicle is bookable. Other constraints such as maintenance,
+battery and faults are handled separately. An unknown `hubId` or a hub from
+another municipality returns `400` with a `fieldErrors.hubId` entry.
 
 ## Simulator fleet
 

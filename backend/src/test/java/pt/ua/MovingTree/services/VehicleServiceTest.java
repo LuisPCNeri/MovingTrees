@@ -1,18 +1,24 @@
 package pt.ua.MovingTree.services;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.Optional;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -23,6 +29,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import pt.ua.MovingTree.dtos.CreateVehicleRequest;
 import pt.ua.MovingTree.dtos.VehicleResponse;
 import pt.ua.MovingTree.dtos.UpdateVehicleRequest;
+import pt.ua.MovingTree.domain.VehicleActivationBlocker;
 import pt.ua.MovingTree.entities.Hub;
 import pt.ua.MovingTree.entities.Municipality;
 import pt.ua.MovingTree.entities.Vehicle;
@@ -30,6 +37,7 @@ import pt.ua.MovingTree.entities.VehicleType;
 import pt.ua.MovingTree.enums.VehicleStatus;
 import pt.ua.MovingTree.exceptions.InvalidVehicleAssignmentException;
 import pt.ua.MovingTree.exceptions.InvalidPagingException;
+import pt.ua.MovingTree.exceptions.VehicleActivationBlockedException;
 import pt.ua.MovingTree.exceptions.VehicleInUseException;
 import pt.ua.MovingTree.exceptions.DuplicateVehicleSerialException;
 import pt.ua.MovingTree.repositories.HubRepository;
@@ -47,6 +55,10 @@ class VehicleServiceTest {
     private HubRepository hubRepository;
     @Mock
     private CallerGuard callerGuard;
+    @Mock
+    private VehicleLifecycleService vehicleLifecycleService;
+    @Mock
+    private VehicleActivationBlockerChecker activationBlockerChecker;
     @InjectMocks
     private VehicleService service;
 
@@ -73,6 +85,7 @@ class VehicleServiceTest {
         assertEquals(VehicleStatus.AVAILABLE, response.status());
         assertEquals(42L, response.municipality().id());
         verify(vehicleRepository).save(any(Vehicle.class));
+        verify(vehicleLifecycleService).recordInitialStatus(any(Vehicle.class), eq("Vehicle registered"));
     }
 
     @Test
@@ -170,14 +183,41 @@ class VehicleServiceTest {
         when(vehicleRepository.existsByUniqueSerialAndIdNot("VH-001", 1L)).thenReturn(false);
         when(vehicleTypeRepository.findByIdAndMunicipality_Id(1L, 42L)).thenReturn(Optional.of(vehicleType));
         when(hubRepository.findByIdAndMunicipality_Id(5L, 42L)).thenReturn(Optional.of(hub));
-        when(vehicleRepository.save(vehicle)).thenReturn(vehicle);
+        doAnswer(invocation -> {
+            Vehicle updated = invocation.getArgument(0);
+            updated.changeStatus(invocation.getArgument(1));
+            return null;
+        }).when(vehicleLifecycleService).changeStatus(any(Vehicle.class), any(VehicleStatus.class), any());
 
         VehicleResponse response = service.update(
                 1L, new UpdateVehicleRequest("VH-001", 1L, 5L, VehicleStatus.MAINTENANCE));
 
         assertEquals(VehicleStatus.MAINTENANCE, response.status());
         verify(vehicleRepository).existsByUniqueSerialAndIdNot("VH-001", 1L);
+        verify(vehicleLifecycleService).changeStatus(vehicle, VehicleStatus.MAINTENANCE, "Vehicle updated");
+    }
+
+    @Test
+    @DisplayName("Does not record a transition when the status is unchanged")
+    void doesNotRecordTransitionWhenStatusIsUnchanged() {
+        Municipality municipality = municipality(42L, "Operator municipality");
+        VehicleType vehicleType = new VehicleType("Scooter", 500, 120, 80, municipality);
+        Hub hub = new Hub(municipality, "Central", 0, 0);
+        Vehicle vehicle = new Vehicle("VH-001", vehicleType, hub, VehicleStatus.AVAILABLE, municipality);
+        ReflectionTestUtils.setField(vehicle, "id", 1L);
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(1L, 42L)).thenReturn(Optional.of(vehicle));
+        when(vehicleRepository.existsByUniqueSerialAndIdNot("VH-001", 1L)).thenReturn(false);
+        when(vehicleTypeRepository.findByIdAndMunicipality_Id(1L, 42L)).thenReturn(Optional.of(vehicleType));
+        when(hubRepository.findByIdAndMunicipality_Id(5L, 42L)).thenReturn(Optional.of(hub));
+        when(vehicleRepository.save(vehicle)).thenReturn(vehicle);
+
+        VehicleResponse response = service.update(
+                1L, new UpdateVehicleRequest("VH-001", 1L, 5L, VehicleStatus.AVAILABLE));
+
+        assertEquals(VehicleStatus.AVAILABLE, response.status());
         verify(vehicleRepository).save(vehicle);
+        verify(vehicleLifecycleService, never()).changeStatus(any(Vehicle.class), any(), any());
     }
 
     @Test
@@ -198,6 +238,7 @@ class VehicleServiceTest {
         assertThrows(DuplicateVehicleSerialException.class,
                 () -> service.update(1L, new UpdateVehicleRequest("VH-002", 1L, 5L, VehicleStatus.AVAILABLE)));
         verify(vehicleRepository, never()).save(any(Vehicle.class));
+        verify(vehicleLifecycleService, never()).changeStatus(any(Vehicle.class), any(), any());
     }
 
     @Test
@@ -233,10 +274,87 @@ class VehicleServiceTest {
         verify(vehicleRepository).save(vehicle);
     }
 
+    @ParameterizedTest
+    @EnumSource(value = VehicleStatus.class, names = {"AVAILABLE", "RESERVED", "MAINTENANCE", "OUT_OF_SERVICE"})
+    @DisplayName("Deactivates a vehicle unless it is in use")
+    void deactivatesVehicleUnlessItIsInUse(VehicleStatus status) {
+        Vehicle vehicle = vehicle(status);
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(1L, 42L)).thenReturn(Optional.of(vehicle));
+        when(vehicleRepository.save(vehicle)).thenReturn(vehicle);
+
+        VehicleResponse response = service.changeActivation(1L, false);
+
+        assertFalse(response.active());
+        assertFalse(vehicle.isActive());
+        assertEquals(status, vehicle.getStatus());
+        verify(vehicleRepository).save(vehicle);
+    }
+
+    @Test
+    @DisplayName("Blocks deactivation while the vehicle is in use")
+    void blocksDeactivationWhileVehicleIsInUse() {
+        Vehicle vehicle = vehicle(VehicleStatus.IN_USE);
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(1L, 42L)).thenReturn(Optional.of(vehicle));
+
+        assertThrows(VehicleInUseException.class, () -> service.changeActivation(1L, false));
+
+        assertTrue(vehicle.isActive());
+        verify(vehicleRepository, never()).save(any(Vehicle.class));
+    }
+
+    @Test
+    @DisplayName("Reactivates a vehicle when no blocker exists")
+    void reactivatesVehicleWhenNoBlockerExists() {
+        Vehicle vehicle = vehicle(VehicleStatus.AVAILABLE);
+        vehicle.deactivate();
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(1L, 42L)).thenReturn(Optional.of(vehicle));
+        when(activationBlockerChecker.findBlockers(vehicle)).thenReturn(Set.of());
+        when(vehicleRepository.save(vehicle)).thenReturn(vehicle);
+
+        VehicleResponse response = service.changeActivation(1L, true);
+
+        assertTrue(response.active());
+        assertTrue(vehicle.isActive());
+        verify(vehicleRepository).save(vehicle);
+    }
+
+    @ParameterizedTest
+    @EnumSource(VehicleActivationBlocker.class)
+    @DisplayName("Blocks reactivation for each outstanding vehicle blocker")
+    void blocksReactivationForEachOutstandingVehicleBlocker(VehicleActivationBlocker blocker) {
+        Vehicle vehicle = vehicle(VehicleStatus.AVAILABLE);
+        vehicle.deactivate();
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(1L, 42L)).thenReturn(Optional.of(vehicle));
+        when(activationBlockerChecker.findBlockers(vehicle)).thenReturn(Set.of(blocker));
+
+        VehicleActivationBlockedException exception = assertThrows(
+                VehicleActivationBlockedException.class, () -> service.changeActivation(1L, true));
+
+        assertEquals(Set.of(blocker), exception.getBlockers());
+        assertFalse(vehicle.isActive());
+        verify(vehicleRepository, never()).save(any(Vehicle.class));
+    }
+
     private static Municipality municipality(long id, String name) {
         Municipality municipality = new Municipality(name);
         ReflectionTestUtils.setField(municipality, "id", id);
         return municipality;
+    }
+
+    private static Vehicle vehicle(VehicleStatus status) {
+        Municipality municipality = municipality(42L, "Operator municipality");
+        Vehicle vehicle = new Vehicle(
+                "VH-ACTIVE",
+                new VehicleType("Scooter", 500, 120, 80, municipality),
+                new Hub(municipality, "Central", 0, 0),
+                status,
+                municipality);
+        ReflectionTestUtils.setField(vehicle, "id", 1L);
+        return vehicle;
     }
 
     private void assertUpdateBlockedForStatus(VehicleStatus status) {
@@ -254,6 +372,7 @@ class VehicleServiceTest {
         assertThrows(VehicleInUseException.class,
                 () -> service.update(1L, new UpdateVehicleRequest("VH-ACTIVE", 1L, 5L, VehicleStatus.AVAILABLE)));
         verify(vehicleRepository, never()).save(any(Vehicle.class));
+        verify(vehicleLifecycleService, never()).changeStatus(any(Vehicle.class), any(), any());
     }
 
     private void assertDeleteBlockedForStatus(VehicleStatus status) {
