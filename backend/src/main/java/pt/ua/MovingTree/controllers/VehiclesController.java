@@ -18,16 +18,21 @@ import pt.ua.MovingTree.dtos.VehicleResponse;
 import pt.ua.MovingTree.dtos.PagedResponse;
 import pt.ua.MovingTree.dtos.UpdateVehicleActivationRequest;
 import pt.ua.MovingTree.dtos.UpdateVehicleRequest;
+import pt.ua.MovingTree.dtos.VehicleStatusHistoryResponse;
 import pt.ua.MovingTree.enums.VehicleStatus;
 import pt.ua.MovingTree.services.VehicleService;
+import pt.ua.MovingTree.services.VehicleStatusHistoryService;
 
 @RestController
 @RequestMapping("/vehicles")
 public class VehiclesController {
     private final VehicleService vehicleService;
+    private final VehicleStatusHistoryService statusHistoryService;
 
-    public VehiclesController(VehicleService vehicleService) {
+    public VehiclesController(
+            VehicleService vehicleService, VehicleStatusHistoryService statusHistoryService) {
         this.vehicleService = vehicleService;
+        this.statusHistoryService = statusHistoryService;
     }
 
     @PostMapping
@@ -49,6 +54,14 @@ public class VehiclesController {
     @GetMapping("/{id}")
     public VehicleResponse getById(@PathVariable Long id) {
         return vehicleService.getById(id);
+    }
+
+    @GetMapping("/{id}/status-history")
+    public PagedResponse<VehicleStatusHistoryResponse> statusHistory(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return statusHistoryService.list(id, page, size);
     }
 
     @PutMapping("/{id}")
