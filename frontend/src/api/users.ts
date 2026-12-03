@@ -85,7 +85,8 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const body = await res.json().catch(() => null)
     throw new ApiError(body?.message ?? `Request failed (${res.status})`, body?.fieldErrors, res.status)
   }
-  return res.json()
+  // 204 (e.g. DELETE) has no body to parse
+  return res.status === 204 ? (undefined as T) : res.json()
 }
 
 export const json = (method: string, body: unknown): RequestInit => ({

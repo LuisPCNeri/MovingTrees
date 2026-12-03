@@ -17,9 +17,9 @@ const bike = {
 const cargo = { id: 3, name: 'Cargo Bike', batteryCapacity: 500, maxLoad: 80, autonomy: 50, municipalityId: 1 }
 
 type Reply = [number, unknown]
-// GET /vehicle-types answers the type options, GET /vehicles/7 answers `vehicle`, a PUT answers `saved`
-const mockVehicle = (vehicle: Reply, saved: Reply = [200, {}]) =>
-  mockApi((url, init) => (url === '/api/vehicle-types' ? [200, [cargo]] : init?.method === 'PUT' ? saved : vehicle))
+// GET /vehicle-types answers the type options, GET /vehicles/7 answers `vehicle`, a PUT or DELETE answers `done`
+const mockVehicle = (vehicle: Reply, done: Reply = [200, {}]) =>
+  mockApi((url, init) => (url === '/api/vehicle-types' ? [200, [cargo]] : init?.method ? done : vehicle))
 const save = () => userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
 afterEach(() => {
@@ -84,6 +84,7 @@ describe('VehiclePage', () => {
     expect((await screen.findByRole('status')).textContent).toContain("can't be edited until the trip ends")
     expect(screen.getByLabelText(/^Serial number/).matches(':disabled')).toBe(true)
     expect(screen.getByRole('button', { name: 'Save changes' })).toHaveProperty('disabled', true)
+    expect(screen.getByRole('button', { name: 'Remove vehicle' })).toHaveProperty('disabled', true)
   })
 
   it('names a duplicate serial number', async () => {
@@ -102,5 +103,49 @@ describe('VehiclePage', () => {
     await save()
 
     expect((await screen.findByRole('alert')).textContent).toBe('Vehicle cannot be edited while reserved or in use: 7')
+  })
+
+  it('removes the vehicle only after it is confirmed', async () => {
+    const assign = vi.fn()
+    vi.stubGlobal('location', { assign })
+    // a 204 can't carry a JSON body, so the DELETE gets an empty response
+    const fetch = mockApi((url, init) =>
+      init?.method === 'DELETE'
+        ? Promise.resolve(new Response(null, { status: 204 }))
+        : [200, url === '/api/vehicle-types' ? [cargo] : bike],
+    )
+    render(<VehiclePage id="7" />)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove vehicle' }))
+    const confirm = screen.getByRole('alertdialog')
+    expect(confirm.textContent).toContain('Remove MT-CB-01 from the fleet?')
+    expect(fetch.mock.calls.some(([, i]) => i?.method === 'DELETE')).toBe(false)
+
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Yes, remove' }))
+    await vi.waitFor(() => expect(assign).toHaveBeenCalledWith('/fleet/vehicles'))
+    expect(fetch.mock.calls.find(([, i]) => i?.method === 'DELETE')![0]).toBe('/api/vehicles/7')
+  })
+
+  it('keeps the vehicle when the removal is cancelled', async () => {
+    const fetch = mockVehicle([200, bike])
+    render(<VehiclePage id="7" />)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove vehicle' }))
+    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Cancel' }))
+
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(fetch.mock.calls.some(([, i]) => i?.method === 'DELETE')).toBe(false)
+  })
+
+  it('explains a removal refused because of a trip', async () => {
+    mockVehicle([200, bike], [409, { message: 'Vehicle cannot be edited while reserved or in use: 7', fieldErrors: {} }])
+    render(<VehiclePage id="7" />)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove vehicle' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, remove' }))
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      "This vehicle is reserved or in use, so it can't be removed until the trip ends.",
+    )
   })
 })

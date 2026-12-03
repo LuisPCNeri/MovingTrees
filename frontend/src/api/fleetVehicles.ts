@@ -49,3 +49,7 @@ export function updateVehicle(
 ): Promise<FleetVehicle> {
   return request(`/vehicles/${id}`, json('PUT', body))
 }
+
+export function deleteVehicle(id: number): Promise<void> {
+  return request(`/vehicles/${id}`, { method: 'DELETE' })
+}

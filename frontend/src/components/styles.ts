@@ -6,3 +6,6 @@ export const BUTTON_PRIMARY =
 
 export const BUTTON_SECONDARY =
   'inline-flex h-10 min-w-28 items-center justify-center rounded-lg border border-slate-500 bg-white px-6 text-sm font-semibold text-slate-900 transition-colors hover:bg-slate-50'
+
+export const BUTTON_DANGER =
+  'inline-flex h-10 items-center justify-center rounded-lg px-6 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-red-400 focus-visible:outline-none disabled:opacity-50'

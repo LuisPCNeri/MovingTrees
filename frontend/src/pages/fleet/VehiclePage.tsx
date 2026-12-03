@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { AdminLayout } from '../../components/AdminLayout'
+import { ConfirmBox } from '../../components/ConfirmBox'
 import { Banner } from '../../components/form'
+import { BUTTON_DANGER } from '../../components/styles'
 import { VehicleForm } from '../../components/VehicleForm'
 import { VehicleStatusBadge } from '../../components/VehicleStatusBadge'
-import { getVehicle, updateVehicle, type FleetVehicle, type VehicleStatus } from '../../api/fleetVehicles'
+import { deleteVehicle, getVehicle, updateVehicle, type FleetVehicle, type VehicleStatus } from '../../api/fleetVehicles'
 import type { ApiError } from '../../api/users'
 
 const CARD = 'mt-6 max-w-2xl rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6'
@@ -12,6 +14,8 @@ export function VehiclePage({ id }: { id: string }) {
   const [vehicle, setVehicle] = useState<FleetVehicle | null>(null)
   const [error, setError] = useState<ApiError | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [confirming, setConfirming] = useState(false)
+  const [removeError, setRemoveError] = useState<string | null>(null)
 
   useEffect(() => {
     const ctrl = new AbortController()
@@ -25,6 +29,19 @@ export function VehiclePage({ id }: { id: string }) {
   const notFound = error?.status === 404 || error?.status === 400
   // the backend refuses changes while a trip holds the vehicle
   const onTrip = vehicle?.status === 'RESERVED' || vehicle?.status === 'IN_USE'
+  async function remove(target: FleetVehicle) {
+    setConfirming(false)
+    setRemoveError(null)
+    try {
+      await deleteVehicle(target.id)
+      location.assign('/fleet/vehicles')
+    } catch (err) {
+      const { status, message } = err as ApiError
+      // 409 = a trip took the vehicle after the page loaded
+      setRemoveError(status === 409 ? "This vehicle is reserved or in use, so it can't be removed until the trip ends." : message)
+    }
+  }
+
   const title = vehicle?.uniqueSerial ?? (notFound ? 'Vehicle not found' : 'Vehicle')
 
   return (
@@ -86,6 +103,28 @@ export function VehiclePage({ id }: { id: string }) {
               setNotice('Changes saved.')
             }}
           />
+
+          <section aria-labelledby="remove" className={CARD}>
+            <h2 id="remove" className="text-lg font-semibold">
+              Remove vehicle
+            </h2>
+            <p className="mt-2 text-sm text-slate-600">A removed vehicle leaves the fleet list and can no longer be reserved.</p>
+            {removeError && <Banner tone="error">{removeError}</Banner>}
+            {confirming ? (
+              <ConfirmBox confirmLabel="Yes, remove" onConfirm={() => void remove(vehicle)} onCancel={() => setConfirming(false)}>
+                Remove {vehicle.uniqueSerial} from the fleet? This can't be undone here.
+              </ConfirmBox>
+            ) : (
+              <button
+                type="button"
+                disabled={onTrip}
+                onClick={() => setConfirming(true)}
+                className={`mt-5 border border-red-300 bg-white text-red-700 hover:bg-red-50 ${BUTTON_DANGER}`}
+              >
+                Remove vehicle
+              </button>
+            )}
+          </section>
         </>
       )}
     </AdminLayout>
