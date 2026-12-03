@@ -42,3 +42,10 @@ export function createVehicle(body: { uniqueSerial: string; vehicleTypeId: numbe
 export function getVehicle(id: string, signal?: AbortSignal): Promise<FleetVehicle> {
   return request(`/vehicles/${encodeURIComponent(id)}`, { signal })
 }
+
+export function updateVehicle(
+  id: number,
+  body: { uniqueSerial: string; vehicleTypeId: number; hubId: number; status: VehicleStatus },
+): Promise<FleetVehicle> {
+  return request(`/vehicles/${id}`, json('PUT', body))
+}

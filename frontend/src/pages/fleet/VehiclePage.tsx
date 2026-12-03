@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { AdminLayout } from '../../components/AdminLayout'
+import { Banner } from '../../components/form'
+import { VehicleForm } from '../../components/VehicleForm'
 import { VehicleStatusBadge } from '../../components/VehicleStatusBadge'
-import { getVehicle, type FleetVehicle } from '../../api/fleetVehicles'
+import { getVehicle, updateVehicle, type FleetVehicle, type VehicleStatus } from '../../api/fleetVehicles'
 import type { ApiError } from '../../api/users'
 
 const CARD = 'mt-6 max-w-2xl rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6'
@@ -9,6 +11,7 @@ const CARD = 'mt-6 max-w-2xl rounded-xl border border-slate-200 bg-white p-4 sha
 export function VehiclePage({ id }: { id: string }) {
   const [vehicle, setVehicle] = useState<FleetVehicle | null>(null)
   const [error, setError] = useState<ApiError | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
 
   useEffect(() => {
     const ctrl = new AbortController()
@@ -20,6 +23,8 @@ export function VehiclePage({ id }: { id: string }) {
 
   // 400 = id is not a number, 404 = missing, removed or from another municipality
   const notFound = error?.status === 404 || error?.status === 400
+  // the backend refuses changes while a trip holds the vehicle
+  const onTrip = vehicle?.status === 'RESERVED' || vehicle?.status === 'IN_USE'
   const title = vehicle?.uniqueSerial ?? (notFound ? 'Vehicle not found' : 'Vehicle')
 
   return (
@@ -62,6 +67,26 @@ export function VehiclePage({ id }: { id: string }) {
             ))}
           </dl>
         </section>
+      )}
+
+      {vehicle && (
+        <>
+          {onTrip && (
+            <p role="status" className="mt-6 max-w-5xl rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+              This vehicle is reserved or in use, so it can't be edited until the trip ends.
+            </p>
+          )}
+          {notice && <Banner tone="success">{notice}</Banner>}
+          <VehicleForm
+            vehicle={vehicle}
+            locked={onTrip}
+            onSave={async (fields) => {
+              setNotice(null)
+              setVehicle(await updateVehicle(vehicle.id, { ...fields, status: fields.status as VehicleStatus }))
+              setNotice('Changes saved.')
+            }}
+          />
+        </>
       )}
     </AdminLayout>
   )
