@@ -1,4 +1,4 @@
-import { request, type Page } from './users'
+import { json, request, type Page } from './users'
 
 // Mirrors VehicleResponse and VehicleStatus in pt.ua.MovingTree
 export type VehicleStatus = 'AVAILABLE' | 'RESERVED' | 'IN_USE' | 'MAINTENANCE' | 'OUT_OF_SERVICE'
@@ -33,4 +33,8 @@ export function listVehicles(query: VehicleQuery, signal?: AbortSignal): Promise
   const params = new URLSearchParams()
   for (const [key, value] of Object.entries(query)) if (value !== undefined && value !== '') params.set(key, String(value))
   return request(`/vehicles?${params}`, { signal })
+}
+
+export function createVehicle(body: { uniqueSerial: string; vehicleTypeId: number; hubId: number }): Promise<FleetVehicle> {
+  return request('/vehicles', json('POST', body))
 }

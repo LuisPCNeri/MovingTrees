@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
+import { Plus } from 'lucide-react'
 import { AdminLayout } from '../../components/AdminLayout'
 import { Field, Select } from '../../components/form'
 import { Pager } from '../../components/Pager'
+import { BUTTON_PRIMARY } from '../../components/styles'
 import { VehicleStatusBadge } from '../../components/VehicleStatusBadge'
 import { listVehicles, VEHICLE_STATUS_LABELS, type FleetVehicle, type VehicleStatus } from '../../api/fleetVehicles'
-import { listVehicleTypes, type VehicleType } from '../../api/vehicleTypes'
+import { useVehicleTypes } from '../../api/useVehicleTypes'
 import type { Page } from '../../api/users'
 
 const PAGE_SIZE = 20
@@ -20,8 +22,7 @@ interface Filters {
 export function VehiclesPage() {
   const [filters, setFilters] = useState<Filters>({ status: '', typeId: '' })
   const [page, setPage] = useState(0)
-  const [types, setTypes] = useState<VehicleType[]>([])
-  const [typesFailed, setTypesFailed] = useState(false)
+  const types = useVehicleTypes()
   const [data, setData] = useState<Page<FleetVehicle> | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -30,14 +31,6 @@ export function VehiclesPage() {
     setFilters({ ...filters, ...change })
     setPage(0)
   }
-
-  useEffect(() => {
-    const ctrl = new AbortController()
-    listVehicleTypes(ctrl.signal)
-      .then(setTypes)
-      .catch((e: Error) => e.name !== 'AbortError' && setTypesFailed(true))
-    return () => ctrl.abort()
-  }, [])
 
   useEffect(() => {
     const ctrl = new AbortController()
@@ -52,8 +45,16 @@ export function VehiclesPage() {
 
   return (
     <AdminLayout active="Vehicles" breadcrumb="Municipality / Vehicles">
-      <h1 className="text-3xl font-bold tracking-tight">Vehicles</h1>
-      <p className="mt-3 text-sm text-slate-600">Track where each municipal fleet vehicle is and whether it can be used.</p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">Vehicles</h1>
+          <p className="mt-3 text-sm text-slate-600">Track where each municipal fleet vehicle is and whether it can be used.</p>
+        </div>
+        <a href="/fleet/vehicles/new" className={BUTTON_PRIMARY}>
+          <Plus className="size-4" aria-hidden />
+          New vehicle
+        </a>
+      </div>
 
       <div className="mt-6 grid gap-4 sm:max-w-xl sm:grid-cols-2">
         <Field label="Status">
@@ -61,12 +62,8 @@ export function VehiclesPage() {
             <option value="">All statuses</option>
           </Select>
         </Field>
-        <Field label="Type" error={typesFailed ? 'Could not load vehicle types.' : undefined}>
-          <Select
-            options={types.map((t) => [String(t.id), t.name])}
-            value={filters.typeId}
-            onChange={(e) => updateFilters({ typeId: e.target.value })}
-          >
+        <Field label="Type" error={types.error}>
+          <Select options={types.options} value={filters.typeId} onChange={(e) => updateFilters({ typeId: e.target.value })}>
             <option value="">All types</option>
           </Select>
         </Field>
