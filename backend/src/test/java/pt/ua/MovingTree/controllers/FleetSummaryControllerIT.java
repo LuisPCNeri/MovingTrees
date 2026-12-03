@@ -93,6 +93,41 @@ class FleetSummaryControllerIT extends PostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("Filters counts by vehicle activation")
+    void filtersByVehicleActivation() throws Exception {
+        long municipalityId = municipality(jdbc, "fleet-summary-active");
+        long typeId = vehicleType(municipalityId, "fleet-summary-active-type");
+        long hubA = hub(municipalityId, "fleet-summary-active-hub-a");
+        long hubB = hub(municipalityId, "fleet-summary-active-hub-b");
+        vehicle("FLEET-ACTIVE-AVAILABLE", typeId, hubA, municipalityId, "AVAILABLE", true, false);
+        vehicle("FLEET-INACTIVE-AVAILABLE", typeId, hubA, municipalityId, "AVAILABLE", false, false);
+        vehicle("FLEET-ACTIVE-MAINTENANCE", typeId, hubB, municipalityId, "MAINTENANCE", true, false);
+
+        mockMvc.perform(get("/fleet/summary")
+                        .param("active", "true")
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.counts[0].count").value(1))
+                .andExpect(jsonPath("$.counts[3].count").value(1));
+
+        mockMvc.perform(get("/fleet/summary")
+                        .param("active", "false")
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.counts[0].count").value(1))
+                .andExpect(jsonPath("$.counts[3].count").value(0));
+
+        mockMvc.perform(get("/fleet/summary")
+                        .param("hubId", Long.toString(hubA))
+                        .param("status", "AVAILABLE")
+                        .param("active", "true")
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.counts[0].count").value(1))
+                .andExpect(jsonPath("$.counts[3].count").value(0));
+    }
+
+    @Test
     @DisplayName("Rejects invalid status and hub filters")
     void rejectsInvalidFilters() throws Exception {
         long municipalityId = municipality(jdbc, "fleet-summary-invalid");
@@ -115,6 +150,11 @@ class FleetSummaryControllerIT extends PostgresIntegrationTest {
                         .session(session(AppUserRole.FLEET_OPERATOR, municipalityId)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fieldErrors.hubId").exists());
+
+        mockMvc.perform(get("/fleet/summary")
+                        .param("active", "NOT_A_BOOLEAN")
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityId)))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

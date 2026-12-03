@@ -37,11 +37,11 @@ class FleetSummaryServiceTest {
     @DisplayName("Aggregates counts and fills every missing status with zero in enum order")
     void aggregatesCountsAndFillsMissingStatusesWithZero() {
         when(callerGuard.requireFleetOperator()).thenReturn(10L);
-        when(vehicleRepository.countByStatus(10L, null)).thenReturn(List.of(
+        when(vehicleRepository.countByStatus(10L, null, null)).thenReturn(List.of(
                 new VehicleStatusCount(VehicleStatus.MAINTENANCE, 2L),
                 new VehicleStatusCount(VehicleStatus.AVAILABLE, 3L)));
 
-        FleetSummaryResponse response = service.summary(null, null);
+        FleetSummaryResponse response = service.summary(null, null, null);
 
         assertEquals(List.of(
                 VehicleStatus.AVAILABLE,
@@ -59,11 +59,11 @@ class FleetSummaryServiceTest {
     @DisplayName("A status filter keeps all categories but zeroes the other counts")
     void statusFilterKeepsAllCategoriesAndZeroesOtherCounts() {
         when(callerGuard.requireFleetOperator()).thenReturn(10L);
-        when(vehicleRepository.countByStatus(10L, null)).thenReturn(List.of(
+        when(vehicleRepository.countByStatus(10L, null, null)).thenReturn(List.of(
                 new VehicleStatusCount(VehicleStatus.AVAILABLE, 4L),
                 new VehicleStatusCount(VehicleStatus.RESERVED, 2L)));
 
-        FleetSummaryResponse response = service.summary(null, VehicleStatus.AVAILABLE);
+        FleetSummaryResponse response = service.summary(null, VehicleStatus.AVAILABLE, null);
 
         assertEquals(List.of(4L, 0L, 0L, 0L, 0L),
                 response.counts().stream().map(FleetStatusCountResponse::count).toList());
@@ -73,9 +73,9 @@ class FleetSummaryServiceTest {
     @DisplayName("Returns all statuses with zero counts when the fleet has no vehicles")
     void returnsAllStatusesWithZeroCountsWhenEmpty() {
         when(callerGuard.requireFleetOperator()).thenReturn(10L);
-        when(vehicleRepository.countByStatus(10L, null)).thenReturn(List.of());
+        when(vehicleRepository.countByStatus(10L, null, null)).thenReturn(List.of());
 
-        FleetSummaryResponse response = service.summary(null, null);
+        FleetSummaryResponse response = service.summary(null, null, null);
 
         assertEquals(5, response.counts().size());
         assertEquals(List.of(0L, 0L, 0L, 0L, 0L),
@@ -87,13 +87,27 @@ class FleetSummaryServiceTest {
     void passesCallerMunicipalityAndHubFilterToAggregation() {
         when(callerGuard.requireFleetOperator()).thenReturn(10L);
         when(hubRepository.existsByIdAndMunicipality_Id(5L, 10L)).thenReturn(true);
-        when(vehicleRepository.countByStatus(10L, 5L)).thenReturn(List.of(
+        when(vehicleRepository.countByStatus(10L, 5L, null)).thenReturn(List.of(
                 new VehicleStatusCount(VehicleStatus.IN_USE, 1L)));
 
-        FleetSummaryResponse response = service.summary(5L, null);
+        FleetSummaryResponse response = service.summary(5L, null, null);
 
         assertEquals(1L, response.counts().get(2).count());
-        verify(vehicleRepository).countByStatus(10L, 5L);
+        verify(vehicleRepository).countByStatus(10L, 5L, null);
+    }
+
+    @Test
+    @DisplayName("Passes the activation filter to the aggregation")
+    void passesActivationFilterToAggregation() {
+        when(callerGuard.requireFleetOperator()).thenReturn(10L);
+        when(vehicleRepository.countByStatus(10L, null, true)).thenReturn(List.of(
+                new VehicleStatusCount(VehicleStatus.AVAILABLE, 1L)));
+
+        FleetSummaryResponse response = service.summary(null, null, true);
+
+        assertEquals(List.of(1L, 0L, 0L, 0L, 0L),
+                response.counts().stream().map(FleetStatusCountResponse::count).toList());
+        verify(vehicleRepository).countByStatus(10L, null, true);
     }
 
     @Test
@@ -103,7 +117,7 @@ class FleetSummaryServiceTest {
         when(hubRepository.existsByIdAndMunicipality_Id(99L, 10L)).thenReturn(false);
 
         InvalidVehicleAssignmentException exception = assertThrows(
-                InvalidVehicleAssignmentException.class, () -> service.summary(99L, null));
+                InvalidVehicleAssignmentException.class, () -> service.summary(99L, null, null));
 
         assertEquals("hubId", exception.getField());
         verifyNoInteractions(vehicleRepository);

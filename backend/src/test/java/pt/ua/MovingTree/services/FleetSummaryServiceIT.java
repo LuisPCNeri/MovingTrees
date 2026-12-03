@@ -29,7 +29,7 @@ class FleetSummaryServiceIT extends PostgresIntegrationTest {
     private CallerGuard callerGuard;
 
     @Test
-    @DisplayName("Counts only the caller municipality, excluding deleted and including deactivated vehicles")
+    @DisplayName("Counts caller municipality and honours activation filter while excluding deleted vehicles")
     void countsOnlyCallerMunicipality() {
         long municipalityA = municipality(jdbc, "fleet-summary-isolation-a");
         long municipalityB = municipality(jdbc, "fleet-summary-isolation-b");
@@ -46,9 +46,13 @@ class FleetSummaryServiceIT extends PostgresIntegrationTest {
         vehicle("FLEET-ISOLATION-B-MAINTENANCE", typeB, hubB, municipalityB, "MAINTENANCE", true, false);
         when(callerGuard.requireFleetOperator()).thenReturn(municipalityA);
 
-        FleetSummaryResponse response = service.summary(null, null);
+        FleetSummaryResponse all = service.summary(null, null, null);
+        FleetSummaryResponse activeOnly = service.summary(null, null, true);
+        FleetSummaryResponse inactiveOnly = service.summary(null, null, false);
 
-        assertEquals(List.of(2L, 0L, 0L, 1L, 0L), counts(response));
+        assertEquals(List.of(2L, 0L, 0L, 1L, 0L), counts(all));
+        assertEquals(List.of(1L, 0L, 0L, 1L, 0L), counts(activeOnly));
+        assertEquals(List.of(1L, 0L, 0L, 0L, 0L), counts(inactiveOnly));
     }
 
     @Test
@@ -64,9 +68,9 @@ class FleetSummaryServiceIT extends PostgresIntegrationTest {
         vehicle("FLEET-SUMMARY-FILTER-RESERVED", typeId, hubB, municipalityId, "RESERVED", true, false);
         when(callerGuard.requireFleetOperator()).thenReturn(municipalityId);
 
-        FleetSummaryResponse byHub = service.summary(hubA, null);
-        FleetSummaryResponse byStatus = service.summary(null, VehicleStatus.AVAILABLE);
-        FleetSummaryResponse byHubAndStatus = service.summary(hubA, VehicleStatus.AVAILABLE);
+        FleetSummaryResponse byHub = service.summary(hubA, null, null);
+        FleetSummaryResponse byStatus = service.summary(null, VehicleStatus.AVAILABLE, null);
+        FleetSummaryResponse byHubAndStatus = service.summary(hubA, VehicleStatus.AVAILABLE, null);
 
         assertEquals(List.of(2L, 0L, 0L, 1L, 0L), counts(byHub));
         assertEquals(List.of(2L, 0L, 0L, 0L, 0L), counts(byStatus));
