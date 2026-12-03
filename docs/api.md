@@ -263,6 +263,7 @@ lifecycle status.
 | --- | --- |
 | `hubId` | Optional hub filter; the hub must belong to the caller's municipality |
 | `status` | Optional status filter; one of `AVAILABLE`, `RESERVED`, `IN_USE`, `MAINTENANCE`, `OUT_OF_SERVICE` |
+| `active` | Optional activation filter: `true` counts only active vehicles, `false` only deactivated vehicles; omitted includes both |
 
 The response always contains all five statuses in enum order. Missing statuses
 have `count: 0`. When `status` is supplied, the other statuses are returned with
@@ -295,10 +296,15 @@ have `count: 0`. When `status` is supplied, the other statuses are returned with
 }
 ```
 
-Soft-deleted vehicles are excluded. Deactivated vehicles are included because
-this endpoint reports inventory by lifecycle status rather than bookability. An
-unknown `hubId` or a hub from another municipality returns `400` with a
-`fieldErrors.hubId` entry.
+Soft-deleted vehicles are always excluded. Without `active`, deactivated
+vehicles are included because the endpoint reports inventory by lifecycle
+status. Use `active=true` for the administratively active fleet, or
+`active=false` for deactivated vehicles.
+
+The `active` filter only reflects the vehicle activation flag; it does not by
+itself mean a vehicle is bookable. Other constraints such as maintenance,
+battery and faults are handled separately. An unknown `hubId` or a hub from
+another municipality returns `400` with a `fieldErrors.hubId` entry.
 
 ## Simulator fleet
 
