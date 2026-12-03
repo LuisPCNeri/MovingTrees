@@ -13,10 +13,11 @@ The generated OpenAPI documentation is available at:
 
 ## Authentication
 
-User endpoints require an authenticated HTTP session. Vehicle and vehicle-type
-operations require the session role `FLEET_OPERATOR`; the operator's
-`municipalityId` is read from the same session and scopes every lookup and
-write.
+User, team, vehicle, and vehicle-type endpoints require an authenticated HTTP
+session. User and team operations require the session role
+`MUNICIPAL_ADMINISTRATOR`. Vehicle and vehicle-type operations require the
+session role `FLEET_OPERATOR`. In every case the `municipalityId` is read from
+the same session and scopes every lookup and write.
 
 The simulator endpoint uses a shared API key instead of a session:
 
@@ -39,11 +40,11 @@ Errors use this response body:
 
 | Status | Meaning |
 | --- | --- |
-| `400` | Invalid body, paging, filter, or vehicle-type/hub assignment |
+| `400` | Invalid body, paging, filter, user update, or vehicle-type/hub/team assignment |
 | `401` | Missing or incorrect simulator API key |
-| `403` | Caller is not a fleet operator or has no municipality |
+| `403` | Caller lacks the required role or has no municipality |
 | `404` | Resource not found in the caller's municipality |
-| `409` | Duplicate vehicle type name, duplicate vehicle serial, vehicle type still in use, vehicle actively in use or blocked vehicle activation |
+| `409` | Duplicate username, duplicate vehicle type name, duplicate vehicle serial, vehicle type still in use, or vehicle actively in use |
 
 ## Endpoints
 
@@ -62,8 +63,12 @@ Errors use this response body:
 | `DELETE` | `/vehicles/{id}` | Soft-delete an idle vehicle | `204` |
 | `GET` | `/fleet/summary` | Count the municipality's vehicles by status | `200` |
 | `GET` | `/internal/simulator/fleet` | Fleet snapshot for the simulator | `200` |
-
-User and team endpoints are documented in the generated OpenAPI document.
+| `POST` | `/users` | Create a user | `201` |
+| `GET` | `/users` | List the municipality's users | `200` |
+| `GET` | `/users/{id}` | Get a user | `200` |
+| `PUT` | `/users/{id}` | Update a user's role and/or team | `200` |
+| `PATCH` | `/users/{id}/status` | Activate or deactivate a user | `200` |
+| `GET` | `/teams` | List the municipality's teams | `200` |
 
 ## Vehicle types
 
@@ -339,4 +344,111 @@ the telemetry simulator.
     }
   ]
 }
+```
+
+## Users
+
+All user endpoints require the session role `MUNICIPAL_ADMINISTRATOR` and only
+operate on users from the caller's municipality.
+
+Available roles: `MUNICIPAL_ADMINISTRATOR`, `FIELD_WORKER`, `FLEET_OPERATOR`,
+`FIELD_TECHNICIAN`, `CLIENT_MANAGER`, `PLATFORM_ADMIN`.
+
+Available statuses: `INACTIVE`, `ACTIVE`.
+
+### Create a user
+
+```json
+{
+  "name": "Ana Silva",
+  "username": "ana.silva",
+  "password": "password123",
+  "role": "FIELD_WORKER",
+  "teamId": 1
+}
+```
+
+`name` and `username` are required, limited to 255 characters, and `username`
+must be unique. `password` is required, limited to 72 characters, and is stored
+hashed. `role` and `teamId` are required. The team must belong to the caller's
+municipality. The caller's municipality is taken from the session; any
+`municipalityId` sent in the body is ignored. New users start with status
+`INACTIVE`. The response includes a `Location` header pointing to
+`/users/{id}`.
+
+User response:
+
+```json
+{
+  "id": 1,
+  "name": "Ana Silva",
+  "username": "ana.silva",
+  "role": "FIELD_WORKER",
+  "status": "INACTIVE",
+  "municipalityId": 1,
+  "teamId": 1
+}
+```
+
+A duplicate `username` returns `409`. A team from another municipality returns
+`400`.
+
+### List users
+
+`GET /users` returns only users from the caller's municipality.
+
+| Query parameter | Description |
+| --- | --- |
+| `role` | Filter by role |
+| `teamId` | Filter by team |
+| `status` | One of `INACTIVE`, `ACTIVE` |
+| `name` | Filter by name |
+| `page` | Zero-based page number; default `0` |
+| `size` | Page size from `1` to `100`; default `20` |
+
+The response uses the same paged shape as `GET /vehicles`.
+
+### Get a user
+
+`GET /users/{id}` returns the user. Users from another municipality and unknown
+ids both return `404` with an identical body.
+
+### Update a user
+
+`PUT /users/{id}` updates the role and/or team. At least one of `role` or
+`teamId` must be provided, otherwise `400` is returned.
+
+```json
+{
+  "role": "FLEET_OPERATOR",
+  "teamId": 2
+}
+```
+
+A team from another municipality returns `400`.
+
+### Change user status
+
+`PATCH /users/{id}/status` activates or deactivates a user.
+
+```json
+{
+  "status": "ACTIVE"
+}
+```
+
+`status` is required. The updated user is returned.
+
+## Teams
+
+`GET /teams` returns the caller's municipality teams ordered by name. Requires
+the session role `MUNICIPAL_ADMINISTRATOR`.
+
+```json
+[
+  {
+    "id": 1,
+    "name": "Cleaning"
+  }
+]
 ```
