@@ -104,7 +104,7 @@ class VehicleStatusHistoryServiceIT extends PostgresIntegrationTest {
                 values (?, 500, 120, 80, ?) returning id
                 """, Long.class, suffix + "-type", municipalityId);
         long hubId = jdbc.queryForObject("""
-                insert into hub (municipality_id, code, latitude, longitude)
+                insert into hub (municipality_id, name, latitude, longitude)
                 values (?, ?, 0, 0) returning id
                 """, Long.class, municipalityId, suffix + "-hub");
         return jdbc.queryForObject("""

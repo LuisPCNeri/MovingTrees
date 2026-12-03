@@ -27,7 +27,7 @@ public class SimulatorFleetQueryService {
                 .stream()
                 .map(SimulatorVehicleResponse::from)
                 .toList();
-        List<SimulatorHubResponse> hubs = hubRepository.findAllByOrderByMunicipality_NameAscCodeAsc()
+        List<SimulatorHubResponse> hubs = hubRepository.findAllByOrderByMunicipality_NameAscNameAsc()
                 .stream()
                 .map(SimulatorHubResponse::from)
                 .toList();

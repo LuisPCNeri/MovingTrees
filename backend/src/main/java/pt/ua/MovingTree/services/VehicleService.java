@@ -6,6 +6,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pt.ua.MovingTree.dtos.CreateVehicleRequest;
+import pt.ua.MovingTree.dtos.TransferVehicleRequest;
 import pt.ua.MovingTree.dtos.UpdateVehicleRequest;
 import pt.ua.MovingTree.dtos.PagedResponse;
 import pt.ua.MovingTree.dtos.VehicleResponse;
@@ -19,6 +20,8 @@ import pt.ua.MovingTree.exceptions.InvalidPagingException;
 import pt.ua.MovingTree.exceptions.VehicleActivationBlockedException;
 import pt.ua.MovingTree.exceptions.VehicleNotFoundException;
 import pt.ua.MovingTree.exceptions.VehicleInUseException;
+import pt.ua.MovingTree.exceptions.HubNotFoundException;
+import pt.ua.MovingTree.exceptions.SameHubTransferException;
 import pt.ua.MovingTree.repositories.HubRepository;
 import pt.ua.MovingTree.repositories.VehicleRepository;
 import pt.ua.MovingTree.repositories.VehicleSpecifications;
@@ -145,6 +148,22 @@ public class VehicleService {
         }
         vehicleRepository.save(vehicle);
         return VehicleResponse.from(vehicle);
+    }
+
+    public VehicleResponse transfer(Long id, TransferVehicleRequest request) {
+        Long municipalityId = callerGuard.requireFleetOperator();
+        Vehicle vehicle = vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(id, municipalityId)
+                .orElseThrow(() -> new VehicleNotFoundException(id));
+        if (isActivelyUsed(vehicle)) {
+            throw new VehicleInUseException(id);
+        }
+        Hub targetHub = hubRepository.findByIdAndMunicipality_Id(request.targetHubId(), municipalityId)
+                .orElseThrow(() -> new HubNotFoundException(request.targetHubId()));
+        if (vehicle.getHub() != null && vehicle.getHub().getId().equals(targetHub.getId())) {
+            throw new SameHubTransferException(targetHub.getId());
+        }
+        vehicle.transferTo(targetHub);
+        return VehicleResponse.from(vehicleRepository.saveAndFlush(vehicle));
     }
 
     public void delete(Long id) {

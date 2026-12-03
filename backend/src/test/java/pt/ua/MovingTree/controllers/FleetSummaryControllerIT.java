@@ -176,7 +176,7 @@ class FleetSummaryControllerIT extends PostgresIntegrationTest {
 
     private long hub(long municipalityId, String code) {
         return jdbc.queryForObject("""
-                insert into hub (municipality_id, code, latitude, longitude) values (?, ?, 0, 0) returning id
+                insert into hub (municipality_id, name, latitude, longitude) values (?, ?, 0, 0) returning id
                 """, Long.class, municipalityId, code);
     }
 

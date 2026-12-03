@@ -19,6 +19,7 @@ import pt.ua.MovingTree.dtos.PagedResponse;
 import pt.ua.MovingTree.dtos.UpdateVehicleActivationRequest;
 import pt.ua.MovingTree.dtos.UpdateVehicleRequest;
 import pt.ua.MovingTree.dtos.VehicleStatusHistoryResponse;
+import pt.ua.MovingTree.dtos.TransferVehicleRequest;
 import pt.ua.MovingTree.enums.VehicleStatus;
 import pt.ua.MovingTree.services.VehicleService;
 import pt.ua.MovingTree.services.VehicleStatusHistoryService;
@@ -76,6 +77,13 @@ public class VehiclesController {
             @PathVariable Long id,
             @Valid @RequestBody UpdateVehicleActivationRequest request) {
         return vehicleService.changeActivation(id, request.active());
+    }
+
+    @PostMapping("/{id}/transfer")
+    public VehicleResponse transfer(
+            @PathVariable Long id,
+            @Valid @RequestBody TransferVehicleRequest request) {
+        return vehicleService.transfer(id, request);
     }
 
     @DeleteMapping("/{id}")

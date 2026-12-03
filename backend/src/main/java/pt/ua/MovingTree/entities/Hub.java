@@ -8,13 +8,15 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import java.time.Instant;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 @Entity
-@Table(name = "hub")
+@Table(name = "hub", uniqueConstraints = @UniqueConstraint(
+        name = "uq_hub_municipality_name", columnNames = {"name", "municipality_id"}))
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Hub {
@@ -26,8 +28,8 @@ public class Hub {
     @JoinColumn(name = "municipality_id", nullable = false, updatable = false)
     private Municipality municipality;
 
-    @Column(name = "code", nullable = false, length = 100)
-    private String code;
+    @Column(name = "name", nullable = false, length = 100)
+    private String name;
 
     @Column(name = "latitude", nullable = false)
     private double latitude;
@@ -35,13 +37,28 @@ public class Hub {
     @Column(name = "longitude", nullable = false)
     private double longitude;
 
+    @Column(name = "green_space", nullable = false)
+    private boolean greenSpace;
+
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private Instant createdAt;
 
-    public Hub(Municipality municipality, String code, double latitude, double longitude) {
+    public Hub(Municipality municipality, String name, double latitude, double longitude) {
+        this(municipality, name, latitude, longitude, false);
+    }
+
+    public Hub(Municipality municipality, String name, double latitude, double longitude, boolean greenSpace) {
         this.municipality = municipality;
-        this.code = code;
+        this.name = name;
         this.latitude = latitude;
         this.longitude = longitude;
+        this.greenSpace = greenSpace;
+    }
+
+    public void update(String name, double latitude, double longitude, boolean greenSpace) {
+        this.name = name;
+        this.latitude = latitude;
+        this.longitude = longitude;
+        this.greenSpace = greenSpace;
     }
 }

@@ -27,6 +27,9 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Long>, JpaSpec
             @Param("hubId") Long hubId,
             @Param("active") Boolean active);
 
+    @EntityGraph(attributePaths = {"municipality", "hub", "vehicleType"})
+    List<Vehicle> findAllByHub_IdAndMunicipality_IdAndDeletedFalseOrderByIdAsc(Long hubId, Long municipalityId);
+
     boolean existsByVehicleType_Id(Long vehicleTypeId);
     boolean existsByUniqueSerial(String uniqueSerial);
     boolean existsByUniqueSerialAndIdNot(String uniqueSerial, Long id);

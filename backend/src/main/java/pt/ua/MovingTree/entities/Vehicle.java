@@ -33,8 +33,8 @@ public class Vehicle {
     @JoinColumn(name = "vehicle_type_id", nullable = false)
     private VehicleType vehicleType;
 
-    @ManyToOne(optional = false)
-    @JoinColumn(name = "hub_id", nullable = false)
+    @ManyToOne
+    @JoinColumn(name = "hub_id")
     private Hub hub;
 
     @Enumerated(EnumType.STRING)
@@ -71,6 +71,10 @@ public class Vehicle {
 
     public void deactivate() {
         this.active = false;
+    }
+
+    public void transferTo(Hub hub) {
+        this.hub = hub;
     }
 
     public void update(String uniqueSerial, VehicleType vehicleType, Hub hub) {

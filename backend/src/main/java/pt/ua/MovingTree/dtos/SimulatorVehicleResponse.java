@@ -11,7 +11,7 @@ public record SimulatorVehicleResponse(
         return new SimulatorVehicleResponse(
                 vehicle.getUniqueSerial(),
                 vehicle.getMunicipality().getName(),
-                vehicle.getHub().getCode(),
+                vehicle.getHub() == null ? null : vehicle.getHub().getName(),
                 vehicle.getVehicleType().getBatteryCapacity());
     }
 }
