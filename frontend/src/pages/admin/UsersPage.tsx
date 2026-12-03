@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { CalendarClock, ChevronLeft, ChevronRight, Plus, UserRoundCheck, type LucideIcon } from 'lucide-react'
+import { CalendarClock, ChevronRight, Plus, UserRoundCheck, type LucideIcon } from 'lucide-react'
 import { AdminLayout } from '../../components/AdminLayout'
 import { Field, Select } from '../../components/form'
+import { Pager } from '../../components/Pager'
 import { BUTTON_PRIMARY, FIELD } from '../../components/styles'
 import { StatusBadge } from '../../components/StatusBadge'
 import { useTeams } from '../../api/useTeams'
@@ -171,16 +172,7 @@ export function UsersPage() {
               </table>
             </div>
 
-            <div className="flex items-center justify-between px-5 py-5 text-xs text-slate-600">
-              <span>
-                Showing {data.page * data.size + 1}–{data.page * data.size + data.content.length} of {data.totalElements}
-              </span>
-              <div className="flex items-center gap-2">
-                <PageButton label="Previous page" icon={ChevronLeft} disabled={page === 0} onClick={() => setPage(page - 1)} />
-                <span aria-current="page">{page + 1}</span>
-                <PageButton label="Next page" icon={ChevronRight} disabled={page + 1 >= data.totalPages} onClick={() => setPage(page + 1)} />
-              </div>
-            </div>
+            <Pager data={data} onPage={setPage} />
           </>
         )}
       </section>
@@ -193,20 +185,5 @@ function Message({ alert, children }: { alert?: boolean; children: ReactNode }) 
     <p role={alert ? 'alert' : undefined} className={`px-5 pb-6 text-sm ${alert ? 'text-red-700' : 'text-slate-500'}`}>
       {children}
     </p>
-  )
-}
-
-function PageButton(props: { label: string; icon: LucideIcon; disabled: boolean; onClick: () => void }) {
-  const Icon = props.icon
-  return (
-    <button
-      type="button"
-      aria-label={props.label}
-      disabled={props.disabled}
-      onClick={props.onClick}
-      className="rounded p-1 hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-transparent"
-    >
-      <Icon className="size-3.5" />
-    </button>
   )
 }
