@@ -60,6 +60,7 @@ Errors use this response body:
 | `PUT` | `/vehicles/{id}` | Update a vehicle | `200` |
 | `PATCH` | `/vehicles/{id}/activation` | Activate or deactivate a vehicle | `200` |
 | `DELETE` | `/vehicles/{id}` | Soft-delete an idle vehicle | `204` |
+| `GET` | `/fleet/summary` | Count the municipality's vehicles by status | `200` |
 | `GET` | `/internal/simulator/fleet` | Fleet snapshot for the simulator | `200` |
 
 User and team endpoints are documented in the generated OpenAPI document.
@@ -252,6 +253,52 @@ status changes remain auditable.
 foreign keys. Soft-deleted vehicles are excluded from vehicle inventory and
 detail lookups, but remain available through `GET /vehicles/{id}/status-history`.
 A vehicle with status `RESERVED` or `IN_USE` cannot be deleted.
+
+## Fleet summary
+
+`GET /fleet/summary` returns the caller municipality's vehicle counts grouped by
+lifecycle status.
+
+| Query parameter | Description |
+| --- | --- |
+| `hubId` | Optional hub filter; the hub must belong to the caller's municipality |
+| `status` | Optional status filter; one of `AVAILABLE`, `RESERVED`, `IN_USE`, `MAINTENANCE`, `OUT_OF_SERVICE` |
+
+The response always contains all five statuses in enum order. Missing statuses
+have `count: 0`. When `status` is supplied, the other statuses are returned with
+`count: 0` instead of being omitted.
+
+```json
+{
+  "counts": [
+    {
+      "status": "AVAILABLE",
+      "count": 3
+    },
+    {
+      "status": "RESERVED",
+      "count": 1
+    },
+    {
+      "status": "IN_USE",
+      "count": 0
+    },
+    {
+      "status": "MAINTENANCE",
+      "count": 2
+    },
+    {
+      "status": "OUT_OF_SERVICE",
+      "count": 0
+    }
+  ]
+}
+```
+
+Soft-deleted vehicles are excluded. Deactivated vehicles are included because
+this endpoint reports inventory by lifecycle status rather than bookability. An
+unknown `hubId` or a hub from another municipality returns `400` with a
+`fieldErrors.hubId` entry.
 
 ## Simulator fleet
 
