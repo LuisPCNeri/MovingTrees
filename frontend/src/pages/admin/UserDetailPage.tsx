@@ -2,13 +2,12 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { AdminLayout } from '../../components/AdminLayout'
 import { Banner, Field, Select, UsersBreadcrumb } from '../../components/form'
 import { StatusBadge } from '../../components/StatusBadge'
-import { BUTTON_PRIMARY, BUTTON_SECONDARY } from '../../components/styles'
+import { ConfirmBox } from '../../components/ConfirmBox'
+import { BUTTON_DANGER, BUTTON_PRIMARY, BUTTON_SECONDARY } from '../../components/styles'
 import { useTeams } from '../../api/useTeams'
 import { changeStatus, getUser, ROLE_OPTIONS, updateUser, type ApiError, type Role, type Status, type User } from '../../api/users'
 
 const CARD = 'mt-6 max-w-2xl rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6'
-const BUTTON_DANGER =
-  'inline-flex h-10 items-center justify-center rounded-lg px-6 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-red-400 focus-visible:outline-none disabled:opacity-50'
 
 export function UserDetailPage({ id }: { id: string }) {
   const [user, setUser] = useState<User | null>(null)
@@ -84,9 +83,7 @@ export function UserDetailPage({ id }: { id: string }) {
 
       {loadError ? (
         <div role="alert" className={`${CARD} text-sm`}>
-          <p className="text-slate-700">
-            {notFound ? 'This user does not exist or belongs to another municipality.' : loadError.message}
-          </p>
+          <p className="text-slate-700">{notFound ? 'This user does not exist or belongs to another municipality.' : loadError.message}</p>
           <a href="/admin/users" className="mt-4 inline-block font-semibold text-brand hover:underline">
             Back to users
           </a>
@@ -149,26 +146,16 @@ function AccessCard({ user, busy, onChange }: { user: User; busy: boolean; onCha
       </div>
 
       {confirming ? (
-        <div role="alertdialog" aria-labelledby="confirm-text" className="mt-4 rounded-lg border border-red-200 bg-red-50 p-4">
-          <p id="confirm-text" className="text-sm text-red-900">
-            Deactivate {user.name}? They will not be able to sign in until their access is activated again.
-          </p>
-          <div className="mt-4 flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                setConfirming(false)
-                onChange('INACTIVE')
-              }}
-              className={`${BUTTON_DANGER} bg-red-700 text-white hover:bg-red-800`}
-            >
-              Yes, deactivate
-            </button>
-            <button type="button" onClick={() => setConfirming(false)} className={BUTTON_SECONDARY}>
-              Cancel
-            </button>
-          </div>
-        </div>
+        <ConfirmBox
+          confirmLabel="Yes, deactivate"
+          onConfirm={() => {
+            setConfirming(false)
+            onChange('INACTIVE')
+          }}
+          onCancel={() => setConfirming(false)}
+        >
+          Deactivate {user.name}? They will not be able to sign in until their access is activated again.
+        </ConfirmBox>
       ) : (
         <>
           <p className="mt-2 text-sm text-slate-600">

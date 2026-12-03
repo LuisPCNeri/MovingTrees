@@ -38,3 +38,18 @@ export function listVehicles(query: VehicleQuery, signal?: AbortSignal): Promise
 export function createVehicle(body: { uniqueSerial: string; vehicleTypeId: number; hubId: number }): Promise<FleetVehicle> {
   return request('/vehicles', json('POST', body))
 }
+
+export function getVehicle(id: string, signal?: AbortSignal): Promise<FleetVehicle> {
+  return request(`/vehicles/${encodeURIComponent(id)}`, { signal })
+}
+
+export function updateVehicle(
+  id: number,
+  body: { uniqueSerial: string; vehicleTypeId: number; hubId: number; status: VehicleStatus },
+): Promise<FleetVehicle> {
+  return request(`/vehicles/${id}`, json('PUT', body))
+}
+
+export function deleteVehicle(id: number): Promise<void> {
+  return request(`/vehicles/${id}`, { method: 'DELETE' })
+}
