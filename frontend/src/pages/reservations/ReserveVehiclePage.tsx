@@ -3,6 +3,7 @@ import { Check } from 'lucide-react'
 import { FieldWorkerLayout } from '../../components/AdminLayout'
 import { Field, Select } from '../../components/form'
 import { BUTTON_PRIMARY, FIELD } from '../../components/styles'
+import { VehicleCard } from '../../components/VehicleCard'
 import type { Booking, ReservationRules, Vehicle } from '../../api/vehicles'
 import { duration, euros, time } from '../../format'
 
@@ -257,28 +258,6 @@ function TimeSelect(props: TimeSelectProps) {
         )
       })}
     </Select>
-  )
-}
-
-function VehicleCard({ vehicle: v }: { vehicle: Vehicle }) {
-  return (
-    <article aria-labelledby="vehicle" className={CARD}>
-      <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">
-        {v.type} · {v.code}
-      </p>
-      <h2 id="vehicle" className="mt-2 text-xl font-semibold">
-        {v.name}
-      </h2>
-      <p className="mt-2 text-sm text-slate-600">{v.hubName}</p>
-      <p className="mt-4 flex gap-4 text-sm text-slate-700">
-        <span>{v.batteryPercent}% battery</span>
-        <span>{v.rangeKm} km</span>
-        <span>{v.payloadKg} kg</span>
-      </p>
-      <div role="meter" aria-label="Battery" aria-valuenow={v.batteryPercent} className="mt-4 h-2 rounded-full bg-slate-200">
-        <div className="h-full rounded-full bg-brand" style={{ width: `${v.batteryPercent}%` }} />
-      </div>
-    </article>
   )
 }
 
