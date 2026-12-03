@@ -103,6 +103,8 @@ describe('VehiclePage', () => {
     await save()
 
     expect((await screen.findByRole('alert')).textContent).toBe('Vehicle cannot be edited while reserved or in use: 7')
+    expect(screen.queryByText('Vehicle not saved')).toBeNull()
+    expect(screen.getByLabelText(/^Serial number/).getAttribute('aria-invalid')).toBe('false')
   })
 
   it('removes the vehicle only after it is confirmed', async () => {

@@ -29,6 +29,7 @@ export function VehiclePage({ id }: { id: string }) {
   const notFound = error?.status === 404 || error?.status === 400
   // the backend refuses changes while a trip holds the vehicle
   const onTrip = vehicle?.status === 'RESERVED' || vehicle?.status === 'IN_USE'
+
   async function remove(target: FleetVehicle) {
     setConfirming(false)
     setRemoveError(null)

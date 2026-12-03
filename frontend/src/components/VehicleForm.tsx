@@ -60,9 +60,9 @@ export function VehicleForm({ vehicle, hubs, locked, onSave }: Props) {
         ...(vehicle && { status: status as VehicleStatus }),
       })
     } catch (err) {
-      const { message, fieldErrors = {} } = err as ApiError
-      // a taken serial comes back as "must be unique"
-      if (fieldErrors.uniqueSerial === 'must be unique') setErrors({ uniqueSerial: 'This serial number is already in use.' })
+      const { status, message, fieldErrors = {} } = err as ApiError
+      // 409 with a serial error = the serial is taken; a 409 without one is a vehicle on a trip
+      if (status === 409 && fieldErrors.uniqueSerial) setErrors({ uniqueSerial: 'This serial number is already in use.' })
       else if (Object.keys(fieldErrors).length) setErrors(fieldErrors)
       else setError(message)
     } finally {

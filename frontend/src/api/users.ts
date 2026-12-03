@@ -79,7 +79,7 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
     if (e.name === 'AbortError') throw e
     throw new ApiError('Could not reach the server. Try again.')
   })
-  // the backend answers 403 to anyone who is not a municipal administrator
+  // the backend answers 403 when the caller's role can't use the endpoint
   if (res.status === 403) location.replace('/forbidden')
   if (!res.ok) {
     const body = await res.json().catch(() => null)
