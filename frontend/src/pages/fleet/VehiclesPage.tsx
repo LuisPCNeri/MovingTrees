@@ -101,7 +101,11 @@ export function VehiclesPage() {
                 <tbody className="text-slate-700">
                   {data.content.map((v) => (
                     <tr key={v.id} className="even:bg-[#f7f9f6]">
-                      <td className={`${CELL} font-medium text-slate-900`}>{v.uniqueSerial}</td>
+                      <td className={CELL}>
+                        <a href={`/fleet/vehicles/${v.id}`} className="font-semibold text-blue-700 hover:underline">
+                          {v.uniqueSerial}
+                        </a>
+                      </td>
                       <td className={CELL}>{v.type.name}</td>
                       <td className={CELL}>{v.hub.name}</td>
                       <td className={CELL}>{v.type.maxLoad} kg</td>
