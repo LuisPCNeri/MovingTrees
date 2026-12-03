@@ -5,11 +5,25 @@ import java.util.Optional;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import pt.ua.MovingTree.entities.Vehicle;
 
 public interface VehicleRepository extends JpaRepository<Vehicle, Long>, JpaSpecificationExecutor<Vehicle> {
     @EntityGraph(attributePaths = {"municipality", "hub", "vehicleType"})
     List<Vehicle> findAllByOrderByUniqueSerialAsc();
+
+    @Query("""
+            select new pt.ua.MovingTree.repositories.VehicleStatusCount(v.status, count(v))
+            from Vehicle v
+            where v.municipality.id = :municipalityId
+              and v.deleted = false
+              and (:hubId is null or v.hub.id = :hubId)
+            group by v.status
+            """)
+    List<VehicleStatusCount> countByStatus(
+            @Param("municipalityId") Long municipalityId,
+            @Param("hubId") Long hubId);
 
     boolean existsByVehicleType_Id(Long vehicleTypeId);
     boolean existsByUniqueSerial(String uniqueSerial);
