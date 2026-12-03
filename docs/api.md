@@ -56,6 +56,7 @@ Errors use this response body:
 | `POST` | `/vehicles` | Register a vehicle | `201` |
 | `GET` | `/vehicles` | List the municipality's vehicles | `200` |
 | `GET` | `/vehicles/{id}` | Get a vehicle | `200` |
+| `GET` | `/vehicles/{id}/status-history` | View a vehicle's status history | `200` |
 | `PUT` | `/vehicles/{id}` | Update a vehicle | `200` |
 | `PATCH` | `/vehicles/{id}/activation` | Activate or deactivate a vehicle | `200` |
 | `DELETE` | `/vehicles/{id}` | Soft-delete an idle vehicle | `204` |
@@ -200,11 +201,57 @@ while any blocker remains: an open maintenance ticket, insufficient battery, or
 an active fault. When no blocker exists, the vehicle is activated and becomes
 bookable if its lifecycle status is `AVAILABLE`.
 
+### View a vehicle's status history
+
+`GET /vehicles/{id}/status-history` returns the vehicle's lifecycle status
+changes in chronological order. Activation and deactivation are administrative
+flags and do not appear in this history.
+
+| Query parameter | Description |
+| --- | --- |
+| `page` | Zero-based page number; default `0` |
+| `size` | Page size from `1` to `100`; default `20` |
+
+Events are ordered by `occurredAt` ascending and then by event `id` ascending,
+so events created at the same timestamp keep a stable order across pages. The
+initial event has `fromStatus: null`.
+
+```json
+{
+  "content": [
+    {
+      "id": 1,
+      "fromStatus": null,
+      "toStatus": "AVAILABLE",
+      "reason": "Vehicle registered",
+      "occurredAt": "2026-01-01T08:00:00Z"
+    },
+    {
+      "id": 2,
+      "fromStatus": "AVAILABLE",
+      "toStatus": "RESERVED",
+      "reason": "Reserved",
+      "occurredAt": "2026-01-01T09:00:00Z"
+    }
+  ],
+  "page": 0,
+  "size": 20,
+  "totalElements": 2,
+  "totalPages": 1
+}
+```
+
+The vehicle must belong to the caller's municipality. Unknown vehicles and
+vehicles from another municipality return `404`. Unlike `GET /vehicles/{id}`,
+this endpoint also returns history for soft-deleted vehicles so their past
+status changes remain auditable.
+
 ### Delete a vehicle
 
 `DELETE /vehicles/{id}` sets `deleted = true` without removing the row or its
 foreign keys. Soft-deleted vehicles are excluded from vehicle inventory and
-detail lookups. A vehicle with status `RESERVED` or `IN_USE` cannot be deleted.
+detail lookups, but remain available through `GET /vehicles/{id}/status-history`.
+A vehicle with status `RESERVED` or `IN_USE` cannot be deleted.
 
 ## Simulator fleet
 
