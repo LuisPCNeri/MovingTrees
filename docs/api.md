@@ -43,7 +43,7 @@ Errors use this response body:
 | `401` | Missing or incorrect simulator API key |
 | `403` | Caller is not a fleet operator or has no municipality |
 | `404` | Resource not found in the caller's municipality |
-| `409` | Duplicate vehicle serial, vehicle type still in use, vehicle actively in use, or blocked vehicle activation |
+| `409` | Duplicate vehicle type name, duplicate vehicle serial, vehicle type still in use, vehicle actively in use or blocked vehicle activation |
 
 ## Endpoints
 
@@ -78,9 +78,17 @@ Vehicle type request body:
 }
 ```
 
-`name` is required and limited to 255 characters. `batteryCapacity`, `maxLoad`,
-and `autonomy` are required positive integers; zero and negative values are
-rejected.
+`name` is required, limited to 255 characters, and must be unique. `batteryCapacity`,
+`maxLoad`, and `autonomy` are required positive integers; zero and negative
+values are rejected. Values are expressed in these units:
+
+| Field | Unit |
+| --- | --- |
+| `batteryCapacity` | Wh (watt-hours) |
+| `maxLoad` | kg (kilograms) |
+| `autonomy` | km (kilometres) |
+
+A duplicate `name` returns `409` with `fieldErrors.name` set to `must be unique`.
 
 Vehicle type response:
 
@@ -95,8 +103,9 @@ Vehicle type response:
 }
 ```
 
-`DELETE /vehicle-types/{id}` returns `409` while any vehicle still references
-the type.
+`DELETE /vehicle-types/{id}` returns `409` with the message
+`Vehicle type is in use and cannot be deleted` while any vehicle still
+references the type.
 
 ## Vehicles
 

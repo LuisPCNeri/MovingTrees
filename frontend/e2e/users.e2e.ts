@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { routePaged } from './paged'
 
 const ROLES = ['FIELD_WORKER', 'FLEET_OPERATOR', 'FIELD_TECHNICIAN']
 // 25 users so the table (20 per page) has a second page
@@ -17,26 +18,15 @@ async function mockUsersApi(page: Page) {
   await page.route('**/api/teams', (route) =>
     route.fulfill({ json: [{ id: 1, name: 'Pruning · Central' }, { id: 2, name: 'Cleaning · Botânico' }] }),
   )
-  await page.route('**/api/users?*', (route) => {
-    const q = new URL(route.request().url()).searchParams
-    const matches = USERS.filter(
-      (u) =>
-        (!q.get('role') || u.role === q.get('role')) &&
-        (!q.get('status') || u.status === q.get('status')) &&
-        (!q.get('teamId') || u.teamId === Number(q.get('teamId'))),
-    )
-    const size = Number(q.get('size') ?? 20)
-    const number = Number(q.get('page') ?? 0)
-    return route.fulfill({
-      json: {
-        content: matches.slice(number * size, (number + 1) * size),
-        page: number,
-        size,
-        totalElements: matches.length,
-        totalPages: Math.ceil(matches.length / size),
-      },
-    })
-  })
+  await routePaged(
+    page,
+    '**/api/users?*',
+    USERS,
+    (u, q) =>
+      (!q.get('role') || u.role === q.get('role')) &&
+      (!q.get('status') || u.status === q.get('status')) &&
+      (!q.get('teamId') || u.teamId === Number(q.get('teamId'))),
+  )
 }
 
 const rows = (page: Page) => page.getByRole('table').locator('tbody tr')

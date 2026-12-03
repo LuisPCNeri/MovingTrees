@@ -21,6 +21,7 @@ import pt.ua.MovingTree.exceptions.UserNotFoundException;
 import pt.ua.MovingTree.exceptions.VehicleTypeNotFoundException;
 import pt.ua.MovingTree.exceptions.VehicleTypeInUseException;
 import pt.ua.MovingTree.exceptions.DuplicateVehicleSerialException;
+import pt.ua.MovingTree.exceptions.DuplicateVehicleTypeNameException;
 import pt.ua.MovingTree.exceptions.InvalidVehicleAssignmentException;
 import pt.ua.MovingTree.exceptions.InvalidVehicleStatusTransitionException;
 import pt.ua.MovingTree.exceptions.VehicleActivationBlockedException;
@@ -99,6 +100,12 @@ public class ApiExceptionHandler {
             return ApiError.of(exception.getMessage());
         }
         return ApiError.of("User conflicts with existing data");
+    }
+
+    @ExceptionHandler(DuplicateVehicleTypeNameException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ApiError handleDuplicateVehicleTypeName(DuplicateVehicleTypeNameException exception) {
+        return new ApiError(exception.getMessage(), Map.of("name", "must be unique"));
     }
 
     @ExceptionHandler(VehicleTypeInUseException.class)
