@@ -4,6 +4,7 @@ import { NewUserPage } from './pages/admin/NewUserPage'
 import { UserDetailPage } from './pages/admin/UserDetailPage'
 import { UsersPage } from './pages/admin/UsersPage'
 import { NewVehiclePage } from './pages/fleet/NewVehiclePage'
+import { VehiclePage } from './pages/fleet/VehiclePage'
 import { VehiclesPage } from './pages/fleet/VehiclesPage'
 import { ReservationPage } from './pages/reservations/ReservationPage'
 
@@ -17,6 +18,8 @@ export default function App() {
   if (detail) return <UserDetailPage id={detail[1]} />
   if (path === '/fleet/vehicles') return <VehiclesPage />
   if (path === '/fleet/vehicles/new') return <NewVehiclePage />
+  const vehicle = path.match(/^\/fleet\/vehicles\/([^/]+)$/)
+  if (vehicle) return <VehiclePage id={vehicle[1]} />
   const reservation = path.match(/^\/reservations\/([^/]+)$/)
   if (reservation) return <ReservationPage id={reservation[1]} />
   return <LoginPage />

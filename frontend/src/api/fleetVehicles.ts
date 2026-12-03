@@ -38,3 +38,7 @@ export function listVehicles(query: VehicleQuery, signal?: AbortSignal): Promise
 export function createVehicle(body: { uniqueSerial: string; vehicleTypeId: number; hubId: number }): Promise<FleetVehicle> {
   return request('/vehicles', json('POST', body))
 }
+
+export function getVehicle(id: string, signal?: AbortSignal): Promise<FleetVehicle> {
+  return request(`/vehicles/${encodeURIComponent(id)}`, { signal })
+}
