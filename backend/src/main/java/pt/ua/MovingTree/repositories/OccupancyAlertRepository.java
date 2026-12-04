@@ -13,4 +13,6 @@ public interface OccupancyAlertRepository extends JpaRepository<OccupancyAlert, 
     boolean existsByHub_IdAndLimitTypeAndClearedAtIsNull(Long hubId, OccupancyLimitType limitType);
 
     List<OccupancyAlert> findByHub_IdOrderByRaisedAtAscIdAsc(Long hubId);
+
+    List<OccupancyAlert> findByHub_Municipality_IdAndClearedAtIsNull(Long municipalityId);
 }
