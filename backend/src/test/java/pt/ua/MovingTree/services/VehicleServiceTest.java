@@ -64,6 +64,8 @@ class VehicleServiceTest {
     private VehicleLifecycleService vehicleLifecycleService;
     @Mock
     private VehicleActivationBlockerChecker activationBlockerChecker;
+    @Mock
+    private HubOccupancyMonitor hubOccupancyMonitor;
     @InjectMocks
     private VehicleService service;
 
@@ -91,6 +93,7 @@ class VehicleServiceTest {
         assertEquals(42L, response.municipality().id());
         verify(vehicleRepository).save(any(Vehicle.class));
         verify(vehicleLifecycleService).recordInitialStatus(any(Vehicle.class), eq("Vehicle registered"));
+        verify(hubOccupancyMonitor).recalculate(hub);
     }
 
     @Test
@@ -183,6 +186,8 @@ class VehicleServiceTest {
         assertEquals(6L, response.hub().id());
         assertEquals(targetHub, vehicle.getHub());
         verify(vehicleRepository).saveAndFlush(vehicle);
+        verify(hubOccupancyMonitor).recalculate(targetHub);
+        verify(hubOccupancyMonitor).recalculate(currentHub);
     }
 
     @Test
