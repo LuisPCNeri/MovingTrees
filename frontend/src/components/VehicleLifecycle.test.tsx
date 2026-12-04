@@ -1,13 +1,20 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { mockApi } from '../test/mockApi'
-import { BIKE } from '../test/fleet'
+import { BIKE, pageOf } from '../test/fleet'
 import type { FleetVehicle } from '../api/fleetVehicles'
+import { dateTime } from '../format'
 import { VehicleLifecycle } from './VehicleLifecycle'
 
 const vehicle = (change: Partial<FleetVehicle> = {}) => ({ ...BIKE, status: 'AVAILABLE', ...change }) as FleetVehicle
+
+const HISTORY = [
+  { id: 1, fromStatus: null, toStatus: 'AVAILABLE', reason: 'Vehicle registered', occurredAt: '2026-11-22T08:00:00Z' },
+  { id: 2, fromStatus: 'AVAILABLE', toStatus: 'RESERVED', reason: 'Reserved', occurredAt: '2026-11-22T09:15:00Z' },
+]
+const openHistory = () => userEvent.click(screen.getByRole('tab', { name: 'Status history' }))
 
 afterEach(() => {
   cleanup()
@@ -62,5 +69,55 @@ describe('VehicleLifecycle', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Vehicle has an open maintenance ticket')
     expect(onChange).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: 'Activate vehicle' })).toHaveProperty('disabled', false)
+  })
+
+  it('lists the status changes oldest first, with their reason', async () => {
+    const fetch = mockApi(() => [200, pageOf(HISTORY)])
+    render(<VehicleLifecycle vehicle={vehicle()} onChange={vi.fn()} />)
+
+    await openHistory()
+
+    expect(screen.getByRole('tab', { name: 'Status history' }).getAttribute('aria-selected')).toBe('true')
+    const [registered, reserved] = await screen.findAllByRole('listitem')
+    expect(registered.textContent).toBe(`AvailableVehicle registered${dateTime(HISTORY[0].occurredAt)}`)
+    expect(within(reserved).getByLabelText('to')).toBeTruthy()
+    expect(reserved.textContent).toBe(`AvailableReservedReserved${dateTime(HISTORY[1].occurredAt)}`)
+    expect(fetch.mock.calls[0][0]).toBe('/api/vehicles/1/status-history?page=0&size=20')
+  })
+
+  it('pages through a long history', async () => {
+    const fetch = mockApi((url) => [200, pageOf(HISTORY, { page: url.includes('page=1') ? 1 : 0, totalElements: 22, totalPages: 2 })])
+    render(<VehicleLifecycle vehicle={vehicle()} onChange={vi.fn()} />)
+    await openHistory()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Next page' }))
+
+    expect(await screen.findByText('Showing 21–22 of 22')).toBeTruthy()
+    expect(fetch.mock.calls[1][0]).toBe('/api/vehicles/1/status-history?page=1&size=20')
+  })
+
+  it('says when there is no history yet', async () => {
+    mockApi(() => [200, pageOf([])])
+    render(<VehicleLifecycle vehicle={vehicle()} onChange={vi.fn()} />)
+    await openHistory()
+    expect(await screen.findByText('No status changes yet.')).toBeTruthy()
+  })
+
+  it('shows the error when the history cannot load', async () => {
+    mockApi(() => [500, { message: 'Server error' }])
+    render(<VehicleLifecycle vehicle={vehicle()} onChange={vi.fn()} />)
+    await openHistory()
+    expect((await screen.findByRole('alert')).textContent).toBe('Server error')
+  })
+
+  it('goes back to the activation control', async () => {
+    mockApi(() => [200, pageOf(HISTORY)])
+    render(<VehicleLifecycle vehicle={vehicle()} onChange={vi.fn()} />)
+    await openHistory()
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Activation' }))
+
+    expect(screen.getByRole('button', { name: 'Deactivate vehicle' })).toBeTruthy()
+    expect(screen.queryByRole('list')).toBeNull()
   })
 })

@@ -74,3 +74,17 @@ export function getFleetSummary(hubId: string, signal?: AbortSignal): Promise<{ 
 export function setVehicleActive(id: number, active: boolean): Promise<FleetVehicle> {
   return request(`/vehicles/${id}/activation`, json('PATCH', { active }))
 }
+
+export interface StatusChange {
+  id: number
+  /** null for the first event, when the vehicle was registered */
+  fromStatus: VehicleStatus | null
+  toStatus: VehicleStatus
+  reason: string
+  occurredAt: string
+}
+
+/** GET /vehicles/{id}/status-history: lifecycle status changes, oldest first. */
+export function listStatusHistory(id: number, page: number, signal?: AbortSignal): Promise<Page<StatusChange>> {
+  return request(`/vehicles/${id}/status-history?page=${page}&size=20`, { signal })
+}
