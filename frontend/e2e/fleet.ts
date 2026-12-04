@@ -7,8 +7,8 @@ export const TYPES = [
   { id: 2, name: 'City Scooter Pro', batteryCapacity: 300, maxLoad: 25, autonomy: 40, municipalityId: 1 },
 ]
 export const HUBS = [
-  { id: 1, name: 'Parque Central', occupancy: 16 },
-  { id: 2, name: 'Jardim Botânico', occupancy: 9 },
+  { id: 1, name: 'Parque Central', latitude: 40.6405, longitude: -8.6538, greenSpace: true, municipality: 'Aveiro', occupancy: 16 },
+  { id: 2, name: 'Jardim Botânico', latitude: 40.6311, longitude: -8.6589, greenSpace: false, municipality: 'Aveiro', occupancy: 9 },
 ]
 // 25 vehicles so a table (20 per page) has a second page; every third one is at Jardim Botânico
 export const VEHICLES = Array.from({ length: 25 }, (_, i) => {
