@@ -16,8 +16,10 @@ The generated OpenAPI documentation is available at:
 User, team, vehicle, vehicle-type, and hub endpoints require an authenticated
 HTTP session. User and team operations require the session role
 `MUNICIPAL_ADMINISTRATOR`. Vehicle, vehicle-type, and hub operations require the
-session role `FLEET_OPERATOR`. In every case the `municipalityId` is read from
-the same session and scopes every lookup and write. Send the session cookie:
+session role `FLEET_OPERATOR`. Reservation creation requires the `FIELD_WORKER`
+role and a user identity in the session. The municipality and user are read from
+the session; the reservation's team is taken from that user's active account.
+Send the session cookie:
 
 ```http
 Cookie: JSESSIONID=<session-id>
@@ -48,7 +50,8 @@ Errors use this response body:
 | `401` | Missing or incorrect simulator API key |
 | `403` | Caller lacks the required role or has no municipality |
 | `404` | Resource not found in the caller's municipality |
-| `409` | Duplicate username, duplicate vehicle type name, duplicate hub name, duplicate vehicle serial, vehicle type still in use, vehicle actively in use, or a same-hub transfer |
+| `409` | Duplicate data, conflicting reservation interval, vehicle type still in use, vehicle actively in use, or a same-hub transfer |
+| `422` | Reservation violates a municipal rule |
 
 ## Endpoints
 
@@ -78,6 +81,7 @@ Errors use this response body:
 | `PUT` | `/users/{id}` | Update a user's role and/or team | `200` |
 | `PATCH` | `/users/{id}/status` | Activate or deactivate a user | `200` |
 | `GET` | `/teams` | List the municipality's teams | `200` |
+| `POST` | `/reservations` | Create a scheduled reservation | `201` |
 
 ## Hubs
 
@@ -492,6 +496,69 @@ already assigned to the target hub, or the transfer cannot be persisted.
 foreign keys. Soft-deleted vehicles are excluded from vehicle inventory and
 detail lookups, but remain available through `GET /vehicles/{id}/status-history`.
 A vehicle with status `RESERVED` or `IN_USE` cannot be deleted.
+
+## Reservations
+
+`POST /reservations` creates a reservation for an existing vehicle in the
+caller's municipality. It requires a `FIELD_WORKER` session with a user ID.
+`userId`, `teamId`, and `municipalityId` are not accepted in the request body:
+they are derived from the session and the active user record.
+
+Request:
+
+```http
+POST /reservations
+Content-Type: application/json
+Cookie: JSESSIONID=<session-id>
+```
+
+```json
+{
+  "vehicleId": 10,
+  "startAt": "2026-12-10T10:00:00Z",
+  "endAt": "2026-12-10T11:00:00Z"
+}
+```
+
+`vehicleId` must be positive. `startAt` and `endAt` are required ISO-8601
+instants, and the start must precede the end. Adjacent half-open intervals are
+allowed; overlapping reservations for the same vehicle return `409`.
+
+The initial municipal defaults are a maximum duration of 120 minutes, minimum
+battery of 25%, and a 15-minute pickup window. The reservation stores a snapshot
+of these values. Deactivated vehicles, vehicles in `MAINTENANCE`, low-battery
+vehicles, vehicle types restricted for the user's team, and periods exceeding
+the configured maximum return `422` with the violated rule in
+`fieldErrors.reason`.
+Battery eligibility uses the latest `battery_level` received from the simulator
+over MQTT, not the vehicle's configured battery capacity. A vehicle without a
+simulator battery reading cannot be reserved.
+
+Success (`201 Created`) returns:
+
+```json
+{
+  "id": 42,
+  "status": "CONFIRMED",
+  "vehicleId": 10,
+  "userId": 5,
+  "teamId": 2,
+  "vehicleName": "Cargo Bike",
+  "vehicleCode": "MT-CB-01",
+  "hubName": "Central Hub",
+  "startAt": "2026-12-10T10:00:00Z",
+  "endAt": "2026-12-10T11:00:00Z",
+  "pickupDeadline": "2026-12-10T10:15:00Z",
+  "maxDurationMinutesSnapshot": 120,
+  "minBatteryPercentSnapshot": 25,
+  "pickupWindowMinutesSnapshot": 15,
+  "createdAt": "2026-12-03T12:00:00Z"
+}
+```
+
+A future reservation leaves the vehicle's lifecycle status unchanged until its
+window starts. The scheduled lifecycle job changes it to `RESERVED` at the start
+and back to `AVAILABLE` at the end.
 
 ## Fleet summary
 

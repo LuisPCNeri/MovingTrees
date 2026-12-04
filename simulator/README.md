@@ -23,6 +23,9 @@ Events use `telemetry/<municipality>/<serial>` and are validated against
 `.env` and replace the placeholders; Mosquitto generates its password file at
 container startup from `MQTT_SIMULATOR_PASSWORD` and `MQTT_VIEWER_PASSWORD`.
 Do not commit `.env` or a generated password file.
+In Docker Compose, the backend subscribes to this topic and keeps each vehicle's
+latest battery reading in memory for reservation checks; telemetry events do not
+cause per-event database writes.
 
 GPS advances at 4 m/s and dwells at each hub for 60 seconds. Battery starts at a
 seedable random level from 50–100% of each vehicle’s configured capacity, drains

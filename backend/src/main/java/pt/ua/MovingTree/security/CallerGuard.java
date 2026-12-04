@@ -25,4 +25,21 @@ public class CallerGuard {
         }
         return callerContext.municipalityId();
     }
+
+    public Long requireFieldWorker() {
+        if (callerContext.role() != AppUserRole.FIELD_WORKER
+                || callerContext.municipalityId() == null
+                || callerContext.userId() == null) {
+            throw new ForbiddenOperationException("Only field workers can create reservations");
+        }
+        return callerContext.municipalityId();
+    }
+
+    public Long requireCallerUserId() {
+        Long userId = callerContext.userId();
+        if (userId == null) {
+            throw new ForbiddenOperationException("Reservation caller has no user identity");
+        }
+        return userId;
+    }
 }

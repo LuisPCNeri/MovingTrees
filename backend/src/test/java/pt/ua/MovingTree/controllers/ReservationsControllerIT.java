@@ -1,0 +1,339 @@
+package pt.ua.MovingTree.controllers;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import pt.ua.MovingTree.enums.AppUserRole;
+import pt.ua.MovingTree.security.HttpSessionCallerContext;
+import pt.ua.MovingTree.services.ReservationLifecycleScheduler;
+import pt.ua.MovingTree.services.BatteryTelemetryStore;
+import pt.ua.MovingTree.services.SimulatorTelemetryHandler;
+import pt.ua.MovingTree.support.PostgresIntegrationTest;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@TestPropertySource(properties = "reservation.scheduler.fixed-delay-ms=3600000")
+@DisplayName("Reservation controller integration tests")
+class ReservationsControllerIT extends PostgresIntegrationTest {
+    @Autowired
+    private MockMvc mockMvc;
+    @Autowired
+    private JdbcTemplate jdbc;
+    @Autowired
+    private ReservationLifecycleScheduler lifecycleScheduler;
+    @Autowired
+    private SimulatorTelemetryHandler telemetryHandler;
+    @Autowired
+    private BatteryTelemetryStore batteryTelemetryStore;
+
+    @Test
+    @DisplayName("Creates a scheduled reservation with a municipal rule snapshot")
+    void createsScheduledReservation() throws Exception {
+        Fixture fixture = fixture("created");
+        Instant start = futureStart();
+
+        mockMvc.perform(post("/reservations")
+                        .session(session(fixture, AppUserRole.FIELD_WORKER))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request(fixture.vehicleId(), start, start.plus(Duration.ofHours(1)))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("CONFIRMED"))
+                .andExpect(jsonPath("$.vehicleId").value(fixture.vehicleId()))
+                .andExpect(jsonPath("$.userId").value(fixture.userId()))
+                .andExpect(jsonPath("$.teamId").value(fixture.teamId()))
+                .andExpect(jsonPath("$.maxDurationMinutesSnapshot").value(120))
+                .andExpect(jsonPath("$.minBatteryPercentSnapshot").value(25))
+                .andExpect(jsonPath("$.pickupWindowMinutesSnapshot").value(15))
+                .andExpect(jsonPath("$.pickupDeadline").value(start.plusSeconds(900).toString()))
+                .andExpect(jsonPath("$.createdAt").isNotEmpty());
+
+        assertEquals(1, jdbc.queryForObject("""
+                select count(*) from reservation
+                where vehicle_id = ? and start_at = ? and end_at = ?
+                  and max_duration_minutes_snapshot = 120 and min_battery_percent_snapshot = 25
+                """, Integer.class, fixture.vehicleId(),
+                OffsetDateTime.ofInstant(start, ZoneOffset.UTC),
+                OffsetDateTime.ofInstant(start.plus(Duration.ofHours(1)), ZoneOffset.UTC)));
+        assertEquals("AVAILABLE", vehicleStatus(fixture.vehicleId()));
+    }
+
+    @Test
+    @DisplayName("Keeps the municipal rules applied when the reservation was created")
+    void keepsMunicipalRuleSnapshotAfterPolicyChanges() throws Exception {
+        Fixture fixture = fixture("snapshot");
+        jdbc.update("""
+                update municipality
+                set max_reservation_duration_minutes = 90, min_reservation_battery_percent = 30,
+                    reservation_pickup_window_minutes = 20
+                where id = ?
+                """, fixture.municipalityId());
+        Instant start = futureStart();
+
+        mockMvc.perform(post("/reservations")
+                        .session(session(fixture, AppUserRole.FIELD_WORKER))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request(fixture.vehicleId(), start, start.plus(Duration.ofMinutes(90)))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.maxDurationMinutesSnapshot").value(90))
+                .andExpect(jsonPath("$.minBatteryPercentSnapshot").value(30))
+                .andExpect(jsonPath("$.pickupWindowMinutesSnapshot").value(20))
+                .andExpect(jsonPath("$.pickupDeadline").value(start.plusSeconds(1_200).toString()));
+
+        jdbc.update("""
+                update municipality
+                set max_reservation_duration_minutes = 180, min_reservation_battery_percent = 10,
+                    reservation_pickup_window_minutes = 5
+                where id = ?
+                """, fixture.municipalityId());
+
+        assertEquals(90, jdbc.queryForObject("""
+                select max_duration_minutes_snapshot from reservation where vehicle_id = ?
+                """, Integer.class, fixture.vehicleId()));
+        assertEquals(30, jdbc.queryForObject("""
+                select min_battery_percent_snapshot from reservation where vehicle_id = ?
+                """, Integer.class, fixture.vehicleId()));
+        assertEquals(20, jdbc.queryForObject("""
+                select pickup_window_minutes_snapshot from reservation where vehicle_id = ?
+                """, Integer.class, fixture.vehicleId()));
+    }
+
+    @Test
+    @DisplayName("Returns conflict when the requested interval overlaps an existing reservation")
+    void returnsConflictForOverlappingReservation() throws Exception {
+        Fixture fixture = fixture("conflict");
+        Instant start = futureStart();
+        String body = request(fixture.vehicleId(), start, start.plus(Duration.ofHours(1)));
+        mockMvc.perform(post("/reservations")
+                        .session(session(fixture, AppUserRole.FIELD_WORKER))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(post("/reservations")
+                        .session(session(fixture, AppUserRole.FIELD_WORKER))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request(fixture.vehicleId(), start.plusSeconds(60), start.plus(Duration.ofHours(1)))))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value(
+                        "Vehicle already has a reservation for the requested period"));
+    }
+
+    @Test
+    @DisplayName("Returns an unprocessable entity with the minimum battery rule reason")
+    void returnsRuleViolationReason() throws Exception {
+        Fixture fixture = fixture("battery");
+        sendBatteryLevel(fixture, 24.0, Instant.now().plusSeconds(2));
+        Instant start = futureStart();
+
+        mockMvc.perform(post("/reservations")
+                        .session(session(fixture, AppUserRole.FIELD_WORKER))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request(fixture.vehicleId(), start, start.plus(Duration.ofHours(1)))))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.fieldErrors.reason")
+                        .value("Minimum battery rule violated: battery is below 25%"));
+    }
+
+    @Test
+    @DisplayName("Uses the newest simulator battery reading and ignores older readings")
+    void keepsNewestSimulatorBatteryReading() {
+        Fixture fixture = fixture("battery-order");
+        Instant newest = Instant.now().plusSeconds(2).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        sendBatteryLevel(fixture, 24.75, newest);
+        sendBatteryLevel(fixture, 92.0, newest.minusSeconds(1));
+
+        var reading = batteryTelemetryStore
+                .latest(fixture.municipalityName(), fixture.vehicleSerial())
+                .orElseThrow();
+        assertEquals(24.75, reading.level());
+        assertEquals(newest, reading.reportedAt());
+    }
+
+    @Test
+    @DisplayName("Returns a rule violation when no simulator battery reading exists")
+    void returnsViolationWithoutSimulatorBatteryReading() throws Exception {
+        Fixture fixture = fixture("missing-battery", false);
+        Instant start = futureStart();
+
+        mockMvc.perform(post("/reservations")
+                        .session(session(fixture, AppUserRole.FIELD_WORKER))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request(fixture.vehicleId(), start, start.plus(Duration.ofHours(1)))))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.fieldErrors.reason")
+                        .value("Minimum battery rule violated: no battery reading has been received from the simulator"));
+    }
+
+    @Test
+    @DisplayName("Returns forbidden for a caller without the field worker role")
+    void returnsForbiddenForWrongRole() throws Exception {
+        Fixture fixture = fixture("forbidden");
+        Instant start = futureStart();
+
+        mockMvc.perform(post("/reservations")
+                        .session(session(fixture, AppUserRole.FLEET_OPERATOR))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request(fixture.vehicleId(), start, start.plus(Duration.ofHours(1)))))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("Changes vehicle status when a scheduled reservation window starts and ends")
+    void changesVehicleStatusAtReservationWindowBoundaries() throws Exception {
+        Fixture fixture = fixture("window");
+        Instant start = Instant.parse("2030-01-01T10:00:00Z");
+        Instant end = start.plus(Duration.ofHours(1));
+        mockMvc.perform(post("/reservations")
+                        .session(session(fixture, AppUserRole.FIELD_WORKER))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request(fixture.vehicleId(), start, end)))
+                .andExpect(status().isCreated());
+
+        lifecycleScheduler.synchronize(start);
+        assertEquals("RESERVED", vehicleStatus(fixture.vehicleId()));
+        assertEquals(1, jdbc.queryForObject("""
+                select count(*) from vehicle_status_event
+                where vehicle_id = ? and to_status = 'RESERVED' and reason = 'Reservation window started'
+                """, Integer.class, fixture.vehicleId()));
+
+        lifecycleScheduler.synchronize(end);
+        assertEquals("AVAILABLE", vehicleStatus(fixture.vehicleId()));
+        assertEquals("COMPLETED", jdbc.queryForObject(
+                "select status from reservation where vehicle_id = ?", String.class, fixture.vehicleId()));
+    }
+
+    @Test
+    @DisplayName("Concurrent overlapping requests confirm one and conflict the other")
+    void parallelRequestsLeaveOneConfirmedReservation() throws Exception {
+        Fixture fixture = fixture("parallel");
+        Instant start = futureStart();
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch begin = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+
+        try {
+            Future<Integer> first = executor.submit(() -> postInParallel(fixture, start, ready, begin));
+            Future<Integer> second = executor.submit(() -> postInParallel(fixture, start, ready, begin));
+            assertTrue(ready.await(5, TimeUnit.SECONDS));
+            begin.countDown();
+            int firstStatus = first.get(10, TimeUnit.SECONDS);
+            int secondStatus = second.get(10, TimeUnit.SECONDS);
+
+            assertEquals(1, (firstStatus == 201 ? 1 : 0) + (secondStatus == 201 ? 1 : 0));
+            assertEquals(1, (firstStatus == 409 ? 1 : 0) + (secondStatus == 409 ? 1 : 0));
+        } finally {
+            executor.shutdownNow();
+        }
+
+        assertEquals(1, jdbc.queryForObject(
+                "select count(*) from reservation where vehicle_id = ?", Integer.class, fixture.vehicleId()));
+    }
+
+    private int postInParallel(Fixture fixture, Instant start, CountDownLatch ready, CountDownLatch begin)
+            throws Exception {
+        ready.countDown();
+        if (!begin.await(5, TimeUnit.SECONDS)) {
+            throw new IllegalStateException("Concurrent reservation requests did not start");
+        }
+        MvcResult result = mockMvc.perform(post("/reservations")
+                        .session(session(fixture, AppUserRole.FIELD_WORKER))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request(fixture.vehicleId(), start, start.plus(Duration.ofHours(1)))))
+                .andReturn();
+        return result.getResponse().getStatus();
+    }
+
+    private Fixture fixture(String prefix) {
+        return fixture(prefix, true);
+    }
+
+    private Fixture fixture(String prefix, boolean includeBatteryReading) {
+        String suffix = prefix + "-" + UUID.randomUUID();
+        long municipalityId = jdbc.queryForObject(
+                "insert into municipality (name) values (?) returning id", Long.class, suffix);
+        long teamId = jdbc.queryForObject(
+                "insert into team (municipality_id, name) values (?, ?) returning id", Long.class,
+                municipalityId, suffix);
+        long typeId = jdbc.queryForObject("""
+                insert into vehicle_type (name, battery_capacity, max_load, autonomy, municipality_id)
+                values (?, 500, 100, 50, ?) returning id
+                """, Long.class, suffix, municipalityId);
+        long hubId = jdbc.queryForObject("""
+                insert into hub (municipality_id, name, latitude, longitude) values (?, ?, 0, 0) returning id
+                """, Long.class, municipalityId, suffix);
+        long vehicleId = jdbc.queryForObject("""
+                insert into vehicle (unique_serial, vehicle_type_id, hub_id, status, municipality_id)
+                values (?, ?, ?, 'AVAILABLE', ?) returning id
+                """, Long.class, suffix, typeId, hubId, municipalityId);
+        long userId = jdbc.queryForObject("""
+                insert into app_user (municipality_id, team_id, name, username, password_hash, role, status)
+                values (?, ?, ?, ?, 'hash', 'FIELD_WORKER', 'ACTIVE') returning id
+                """, Long.class, municipalityId, teamId, suffix, suffix);
+        Fixture fixture = new Fixture(municipalityId, teamId, vehicleId, userId, suffix, suffix);
+        if (includeBatteryReading) {
+            sendBatteryLevel(fixture, 80.0, Instant.now());
+        }
+        return fixture;
+    }
+
+    private void sendBatteryLevel(Fixture fixture, double level, Instant timestamp) {
+        String payload = """
+                {"schema_version":1,"event_type":"battery","timestamp":"%s",
+                 "vehicle_id":"%s","municipality":"%s","data":{"battery_level":%s}}
+                """.formatted(timestamp, fixture.vehicleSerial(), fixture.municipalityName(), level);
+        assertTrue(telemetryHandler.acceptBatteryEvent(
+                "telemetry/" + fixture.municipalityName() + "/" + fixture.vehicleSerial(),
+                payload.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    }
+
+    private MockHttpSession session(Fixture fixture, AppUserRole role) {
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute(HttpSessionCallerContext.ROLE_ATTRIBUTE, role);
+        session.setAttribute(HttpSessionCallerContext.MUNICIPALITY_ID_ATTRIBUTE, fixture.municipalityId());
+        session.setAttribute(HttpSessionCallerContext.USER_ID_ATTRIBUTE, fixture.userId());
+        return session;
+    }
+
+    private Instant futureStart() {
+        return Instant.now().plus(Duration.ofHours(2)).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+    }
+
+    private String request(long vehicleId, Instant startAt, Instant endAt) {
+        return """
+                {"vehicleId":%d,"startAt":"%s","endAt":"%s"}
+                """.formatted(vehicleId, startAt, endAt);
+    }
+
+    private String vehicleStatus(long vehicleId) {
+        return jdbc.queryForObject("select status from vehicle where id = ?", String.class, vehicleId);
+    }
+
+    private record Fixture(
+            long municipalityId, long teamId, long vehicleId, long userId, String vehicleSerial,
+            String municipalityName) {
+    }
+}
