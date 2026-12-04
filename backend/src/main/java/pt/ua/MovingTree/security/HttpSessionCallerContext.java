@@ -9,6 +9,7 @@ import pt.ua.MovingTree.enums.AppUserRole;
 public class HttpSessionCallerContext implements CallerContext {
     public static final String MUNICIPALITY_ID_ATTRIBUTE = "caller.municipalityId";
     public static final String ROLE_ATTRIBUTE = "caller.role";
+    public static final String USER_ID_ATTRIBUTE = "caller.userId";
 
     private final HttpServletRequest request;
 
@@ -44,5 +45,15 @@ public class HttpSessionCallerContext implements CallerContext {
             }
         }
         return null;
+    }
+
+    @Override
+    public Long userId() {
+        HttpSession session = request.getSession(false);
+        if (session == null) {
+            return null;
+        }
+        Object value = session.getAttribute(USER_ID_ATTRIBUTE);
+        return value instanceof Number number ? number.longValue() : null;
     }
 }

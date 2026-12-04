@@ -30,6 +30,9 @@ import pt.ua.MovingTree.exceptions.VehicleActivationBlockedException;
 import pt.ua.MovingTree.exceptions.SameHubTransferException;
 import pt.ua.MovingTree.exceptions.VehicleNotFoundException;
 import pt.ua.MovingTree.exceptions.VehicleInUseException;
+import pt.ua.MovingTree.exceptions.InvalidReservationPeriodException;
+import pt.ua.MovingTree.exceptions.ReservationConflictException;
+import pt.ua.MovingTree.exceptions.ReservationRuleViolationException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
@@ -143,6 +146,24 @@ public class ApiExceptionHandler {
     @ExceptionHandler(VehicleActivationBlockedException.class)
     @ResponseStatus(HttpStatus.CONFLICT)
     public ApiError handleVehicleActivationBlocked(VehicleActivationBlockedException exception) {
+        return ApiError.of(exception.getMessage());
+    }
+
+    @ExceptionHandler(InvalidReservationPeriodException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ApiError handleInvalidReservationPeriod(InvalidReservationPeriodException exception) {
+        return ApiError.of(exception.getMessage());
+    }
+
+    @ExceptionHandler(ReservationRuleViolationException.class)
+    @ResponseStatus(HttpStatus.UNPROCESSABLE_ENTITY)
+    public ApiError handleReservationRuleViolation(ReservationRuleViolationException exception) {
+        return new ApiError(exception.getMessage(), Map.of("reason", exception.getMessage()));
+    }
+
+    @ExceptionHandler(ReservationConflictException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ApiError handleReservationConflict(ReservationConflictException exception) {
         return ApiError.of(exception.getMessage());
     }
 
