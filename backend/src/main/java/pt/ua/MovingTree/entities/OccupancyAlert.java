@@ -33,15 +33,20 @@ public class OccupancyAlert {
     @Column(name = "limit_type", nullable = false, length = 20)
     private OccupancyLimitType limitType;
 
-    @Column(name = "raised_at", nullable = false, insertable = false, updatable = false)
+    @Column(name = "raised_at", nullable = false, updatable = false)
     private Instant raisedAt;
 
     @Column(name = "cleared_at")
     private Instant clearedAt;
 
     public OccupancyAlert(Hub hub, OccupancyLimitType limitType) {
+        this(hub, limitType, Instant.now());
+    }
+
+    public OccupancyAlert(Hub hub, OccupancyLimitType limitType, Instant raisedAt) {
         this.hub = hub;
         this.limitType = limitType;
+        this.raisedAt = raisedAt;
     }
 
     public void clear(Instant clearedAt) {
