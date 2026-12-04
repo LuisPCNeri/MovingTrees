@@ -7,6 +7,7 @@ import { FleetDashboardPage } from './pages/fleet/FleetDashboardPage'
 import { NewVehiclePage } from './pages/fleet/NewVehiclePage'
 import { VehiclePage } from './pages/fleet/VehiclePage'
 import { VehiclesPage } from './pages/fleet/VehiclesPage'
+import { VehicleTypesPage } from './pages/fleet/VehicleTypesPage'
 import { HubsOverviewPage } from './pages/hubs/HubsOverviewPage'
 import { HubsPage } from './pages/hubs/HubsPage'
 import { NewHubPage } from './pages/hubs/NewHubPage'
@@ -28,6 +29,7 @@ export default function App() {
   if (path === '/fleet/dashboard') return <FleetDashboardPage />
   if (path === '/fleet/vehicles') return <VehiclesPage />
   if (path === '/fleet/vehicles/new') return <NewVehiclePage />
+  if (path === '/fleet/vehicle-types') return <VehicleTypesPage />
   const vehicle = path.match(/^\/fleet\/vehicles\/([^/]+)$/)
   if (vehicle) return <VehiclePage id={vehicle[1]} />
   const reservation = path.match(/^\/reservations\/([^/]+)$/)
