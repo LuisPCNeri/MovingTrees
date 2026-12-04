@@ -71,6 +71,7 @@ Errors use this response body:
 | `GET` | `/fleet/summary` | Count the municipality's vehicles by status | `200` |
 | `POST` | `/hubs` | Register a hub in the caller's municipality | `201` |
 | `GET` | `/hubs` | List the caller's hubs with occupancy | `200` |
+| `GET` | `/hubs/overview` | View occupancy, limits, and active alerts for the caller's hubs | `200` |
 | `GET` | `/hubs/{id}` | Get a hub and its assigned vehicles | `200` |
 | `PUT` | `/hubs/{id}` | Update a hub | `200` |
 | `POST` | `/vehicles/{id}/transfer` | Transfer an idle vehicle to another hub | `200` |
@@ -160,6 +161,45 @@ Success (`200 OK`):
 
 No hubs returns `200 OK` with `[]`. Responses: `200` success; `403` caller is
 not a fleet operator or has no municipality.
+
+### Hub occupancy overview
+
+`GET /hubs/overview` returns the caller municipality's hubs with their current
+occupancy, configured occupancy range, and active occupancy alert. Hubs are
+ordered by name. `minOccupancy` and `maxOccupancy` are `null` when the
+corresponding limit is not configured. `activeAlert` is `null` when the hub has
+no active alert.
+
+Request:
+
+```http
+GET /hubs/overview
+Cookie: JSESSIONID=<session-id>
+```
+
+Success (`200 OK`):
+
+```json
+[
+  {
+    "id": 1,
+    "name": "Central Hub",
+    "municipality": "Lisbon",
+    "occupancy": 1,
+    "minOccupancy": 2,
+    "maxOccupancy": 5,
+    "activeAlert": {
+      "id": 3,
+      "limitType": "MINIMUM",
+      "raisedAt": "2026-01-02T03:04:05Z"
+    }
+  }
+]
+```
+
+When no active alert exists, `activeAlert` is `null`. No hubs returns
+`200 OK` with `[]`. Responses: `200` success; `403` caller is not a fleet
+operator or has no municipality.
 
 ### View hub details
 
