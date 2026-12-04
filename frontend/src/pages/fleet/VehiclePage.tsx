@@ -4,6 +4,7 @@ import { ConfirmBox } from '../../components/ConfirmBox'
 import { Banner } from '../../components/form'
 import { BUTTON_DANGER } from '../../components/styles'
 import { VehicleForm } from '../../components/VehicleForm'
+import { VehicleLifecycle } from '../../components/VehicleLifecycle'
 import { VehicleStatusBadge } from '../../components/VehicleStatusBadge'
 import { deleteVehicle, getVehicle, updateVehicle, type FleetVehicle, type VehicleStatus } from '../../api/fleetVehicles'
 import type { ApiError } from '../../api/users'
@@ -50,6 +51,9 @@ export function VehiclePage({ id }: { id: string }) {
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
         {vehicle && <VehicleStatusBadge status={vehicle.status} />}
+        {vehicle?.active === false && (
+          <span className="rounded-md bg-slate-100 px-2 py-1 text-xs text-slate-700 ring-1 ring-slate-200">Deactivated</span>
+        )}
       </div>
       <nav aria-label="Breadcrumb" className="mt-3 text-sm text-slate-600">
         <a href="/fleet/vehicles" className="hover:text-brand hover:underline">
@@ -104,6 +108,8 @@ export function VehiclePage({ id }: { id: string }) {
               setNotice('Changes saved.')
             }}
           />
+
+          <VehicleLifecycle vehicle={vehicle} onChange={setVehicle} />
 
           <section aria-labelledby="remove" className={CARD}>
             <h2 id="remove" className="text-lg font-semibold">
