@@ -108,7 +108,7 @@ class HubSchemaIT extends PostgresIntegrationTest {
     }
 
     @Test
-    @DisplayName("Counts assigned vehicles from the database without storing occupancy")
+    @DisplayName("Counts assigned non-deleted vehicles from the database without storing occupancy")
     void countsAssignedVehiclesFromTheDatabase() {
         long municipalityId = municipality(jdbc, "hub-schema-occupancy");
         long hubA = hub(municipalityId, "occupancy-a");
@@ -116,7 +116,9 @@ class HubSchemaIT extends PostgresIntegrationTest {
         long vehicleTypeId = vehicleType(municipalityId);
         insertVehicle("HUB-OCCUPANCY-A1", vehicleTypeId, hubA, municipalityId);
         insertVehicle("HUB-OCCUPANCY-A2", vehicleTypeId, hubA, municipalityId);
+        insertVehicle("HUB-OCCUPANCY-A3", vehicleTypeId, hubA, municipalityId);
         insertVehicle("HUB-OCCUPANCY-B1", vehicleTypeId, hubB, municipalityId);
+        jdbc.update("update vehicle set deleted = true where unique_serial = 'HUB-OCCUPANCY-A3'");
 
         assertEquals(2, hubRepository.countVehiclesByHubId(hubA));
         assertEquals(1, hubRepository.countVehiclesByHubId(hubB));

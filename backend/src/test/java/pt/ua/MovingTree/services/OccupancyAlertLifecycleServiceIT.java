@@ -20,8 +20,10 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 import pt.ua.MovingTree.dtos.CreateVehicleRequest;
 import pt.ua.MovingTree.dtos.TransferVehicleRequest;
+import pt.ua.MovingTree.dtos.UpdateVehicleRequest;
 import pt.ua.MovingTree.entities.OccupancyAlert;
 import pt.ua.MovingTree.enums.OccupancyLimitType;
+import pt.ua.MovingTree.enums.VehicleStatus;
 import pt.ua.MovingTree.repositories.OccupancyAlertRepository;
 import pt.ua.MovingTree.security.CallerGuard;
 import pt.ua.MovingTree.support.PostgresIntegrationTest;
@@ -105,6 +107,59 @@ class OccupancyAlertLifecycleServiceIT extends PostgresIntegrationTest {
         assertNull(history.get(1).getClearedAt());
     }
 
+    @Test
+    @DisplayName("Updating a vehicle hub recalculates source and target occupancy alerts")
+    void updatingVehicleHubRecalculatesSourceAndTargetOccupancyAlerts() {
+        long municipalityId = municipality(jdbc, "sc06-occupancy-update");
+        long vehicleTypeId = vehicleType(municipalityId, "sc06-occupancy-update-type");
+        long sourceHubId = hubWithLimits(municipalityId, "SC-06 update source", 2, 5);
+        long targetHubId = hubWithLimits(municipalityId, "SC-06 update target", 1, 1);
+        when(callerGuard.requireFleetOperator()).thenReturn(municipalityId);
+
+        long sourceVehicleId = vehicleService.register(new CreateVehicleRequest(
+                "SC06-UPDATE-SOURCE-1", vehicleTypeId, sourceHubId)).id();
+        vehicleService.register(new CreateVehicleRequest(
+                "SC06-UPDATE-SOURCE-2", vehicleTypeId, sourceHubId));
+        vehicleService.register(new CreateVehicleRequest(
+                "SC06-UPDATE-TARGET-1", vehicleTypeId, targetHubId));
+        entityManager.flush();
+
+        assertNull(activeAlert(sourceHubId, OccupancyLimitType.MINIMUM));
+        assertNull(activeAlert(targetHubId, OccupancyLimitType.MAXIMUM));
+
+        vehicleService.update(sourceVehicleId, new UpdateVehicleRequest(
+                "SC06-UPDATE-SOURCE-1", vehicleTypeId, targetHubId, VehicleStatus.AVAILABLE));
+        entityManager.flush();
+
+        assertEquals(1, occupancy(sourceHubId));
+        assertEquals(2, occupancy(targetHubId));
+        assertNotNull(activeAlert(sourceHubId, OccupancyLimitType.MINIMUM));
+        assertNotNull(activeAlert(targetHubId, OccupancyLimitType.MAXIMUM));
+    }
+
+    @Test
+    @DisplayName("Soft-deleting a vehicle recalculates occupancy and raises a minimum alert")
+    void softDeletingVehicleRecalculatesOccupancyAndRaisesMinimumAlert() {
+        long municipalityId = municipality(jdbc, "sc06-occupancy-delete");
+        long vehicleTypeId = vehicleType(municipalityId, "sc06-occupancy-delete-type");
+        long hubId = hubWithLimits(municipalityId, "SC-06 delete hub", 1, 5);
+        when(callerGuard.requireFleetOperator()).thenReturn(municipalityId);
+
+        long vehicleId = vehicleService.register(new CreateVehicleRequest(
+                "SC06-DELETE-1", vehicleTypeId, hubId)).id();
+        entityManager.flush();
+
+        assertNull(activeAlert(hubId, OccupancyLimitType.MINIMUM));
+
+        vehicleService.delete(vehicleId);
+        entityManager.flush();
+
+        assertEquals(1, jdbc.queryForObject(
+                "select count(*) from vehicle where hub_id = ?", Integer.class, hubId));
+        assertEquals(0, occupancy(hubId));
+        assertNotNull(activeAlert(hubId, OccupancyLimitType.MINIMUM));
+    }
+
     private OccupancyAlert activeAlert(long hubId, OccupancyLimitType limitType) {
         return occupancyAlertRepository
                 .findFirstByHub_IdAndLimitTypeAndClearedAtIsNull(hubId, limitType)
@@ -113,7 +168,9 @@ class OccupancyAlertLifecycleServiceIT extends PostgresIntegrationTest {
 
     private int occupancy(long hubId) {
         return jdbc.queryForObject(
-                "select count(*) from vehicle where hub_id = ?", Integer.class, hubId);
+                "select count(*) from vehicle where hub_id = ? and deleted = false",
+                Integer.class,
+                hubId);
     }
 
     private long vehicleType(long municipalityId, String name) {

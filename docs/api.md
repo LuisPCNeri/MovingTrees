@@ -90,7 +90,8 @@ Errors use this response body:
 Hub operations require the `FLEET_OPERATOR` session role. The municipality is
 always taken from the session; a municipality identifier in a request body is
 not accepted as a way to select the hub's municipality. Hubs are ordered by
-name. `occupancy` is calculated from vehicle assignments and is not stored.
+name. `occupancy` is calculated from vehicle assignments and is not stored;
+soft-deleted vehicles are excluded.
 
 ### Register a hub
 
@@ -463,7 +464,9 @@ The `hub.name` field contains the hub code.
 ```
 
 The duplicate-serial check excludes the vehicle being updated. A vehicle with
-status `RESERVED` or `IN_USE` cannot be updated.
+status `RESERVED` or `IN_USE` cannot be updated. If the update changes the
+vehicle's hub, occupancy and occupancy alerts are recalculated for both the
+source and destination hubs.
 
 ### Activate or deactivate a vehicle
 
@@ -591,9 +594,11 @@ already assigned to the target hub, or the transfer cannot be persisted.
 ### Delete a vehicle
 
 `DELETE /vehicles/{id}` sets `deleted = true` without removing the row or its
-foreign keys. Soft-deleted vehicles are excluded from vehicle inventory and
-detail lookups, but remain available through `GET /vehicles/{id}/status-history`.
-A vehicle with status `RESERVED` or `IN_USE` cannot be deleted.
+foreign keys. Soft-deleted vehicles are excluded from vehicle inventory,
+hub occupancy, and detail lookups, but remain available through
+`GET /vehicles/{id}/status-history`. Deleting a vehicle recalculates occupancy
+and occupancy alerts for its hub. A vehicle with status `RESERVED` or `IN_USE`
+cannot be deleted.
 
 ## Reservations
 

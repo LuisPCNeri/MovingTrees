@@ -1,5 +1,6 @@
 package pt.ua.MovingTree.services;
 
+import java.util.Objects;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -122,11 +123,16 @@ public class VehicleService {
         Hub hub = hubRepository.findByIdAndMunicipality_Id(request.hubId(), municipalityId)
                 .orElseThrow(() -> new InvalidVehicleAssignmentException(
                         "hubId", "Hub must belong to the operator's municipality"));
+        Hub sourceHub = vehicle.getHub();
         vehicle.update(request.uniqueSerial(), vehicleType, hub);
         if (vehicle.getStatus() != request.status()) {
             vehicleLifecycleService.changeStatus(vehicle, request.status(), "Vehicle updated");
         } else {
             vehicleRepository.save(vehicle);
+        }
+        if (hubChanged(sourceHub, hub)) {
+            vehicleRepository.flush();
+            recalculateOccupancy(hub, sourceHub);
         }
         return VehicleResponse.from(vehicle);
     }
@@ -169,10 +175,7 @@ public class VehicleService {
         }
         vehicle.transferTo(targetHub);
         Vehicle savedVehicle = vehicleRepository.saveAndFlush(vehicle);
-        hubOccupancyMonitor.recalculate(targetHub);
-        if (sourceHub != null) {
-            hubOccupancyMonitor.recalculate(sourceHub);
-        }
+        recalculateOccupancy(targetHub, sourceHub);
         return VehicleResponse.from(savedVehicle);
     }
 
@@ -183,11 +186,31 @@ public class VehicleService {
         if (isActivelyUsed(vehicle)) {
             throw new VehicleInUseException(id);
         }
+        Hub hub = vehicle.getHub();
         vehicle.softDelete();
-        vehicleRepository.save(vehicle);
+        vehicleRepository.saveAndFlush(vehicle);
+        if (hub != null) {
+            hubOccupancyMonitor.recalculate(hub);
+        }
     }
 
     private boolean isActivelyUsed(Vehicle vehicle) {
         return vehicle.getStatus() == VehicleStatus.RESERVED || vehicle.getStatus() == VehicleStatus.IN_USE;
+    }
+
+    private boolean hubChanged(Hub sourceHub, Hub targetHub) {
+        return sourceHub != targetHub
+                && !Objects.equals(
+                        sourceHub == null ? null : sourceHub.getId(),
+                        targetHub == null ? null : targetHub.getId());
+    }
+
+    private void recalculateOccupancy(Hub targetHub, Hub sourceHub) {
+        if (targetHub != null) {
+            hubOccupancyMonitor.recalculate(targetHub);
+        }
+        if (sourceHub != null) {
+            hubOccupancyMonitor.recalculate(sourceHub);
+        }
     }
 }

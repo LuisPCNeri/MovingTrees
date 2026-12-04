@@ -286,6 +286,57 @@ class VehicleServiceTest {
     }
 
     @Test
+    @DisplayName("Recalculates both hubs when an update moves the vehicle")
+    void recalculatesBothHubsWhenUpdateMovesVehicle() {
+        Municipality municipality = municipality(42L, "Operator municipality");
+        VehicleType vehicleType = new VehicleType("Scooter", 500, 120, 80, municipality);
+        Hub sourceHub = new Hub(municipality, "Source", 0, 0);
+        ReflectionTestUtils.setField(sourceHub, "id", 5L);
+        Hub targetHub = new Hub(municipality, "Target", 1, 1);
+        ReflectionTestUtils.setField(targetHub, "id", 6L);
+        Vehicle vehicle = new Vehicle("VH-001", vehicleType, sourceHub, VehicleStatus.AVAILABLE, municipality);
+        ReflectionTestUtils.setField(vehicle, "id", 1L);
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(1L, 42L)).thenReturn(Optional.of(vehicle));
+        when(vehicleRepository.existsByUniqueSerialAndIdNot("VH-001", 1L)).thenReturn(false);
+        when(vehicleTypeRepository.findByIdAndMunicipality_Id(1L, 42L)).thenReturn(Optional.of(vehicleType));
+        when(hubRepository.findByIdAndMunicipality_Id(6L, 42L)).thenReturn(Optional.of(targetHub));
+        when(vehicleRepository.save(vehicle)).thenReturn(vehicle);
+
+        VehicleResponse response = service.update(
+                1L, new UpdateVehicleRequest("VH-001", 1L, 6L, VehicleStatus.AVAILABLE));
+
+        assertEquals(6L, response.hub().id());
+        assertEquals(targetHub, vehicle.getHub());
+        verify(vehicleRepository).save(vehicle);
+        verify(vehicleRepository).flush();
+        verify(hubOccupancyMonitor).recalculate(targetHub);
+        verify(hubOccupancyMonitor).recalculate(sourceHub);
+    }
+
+    @Test
+    @DisplayName("Does not recalculate occupancy when an update keeps the same hub")
+    void doesNotRecalculateOccupancyWhenUpdateKeepsTheSameHub() {
+        Municipality municipality = municipality(42L, "Operator municipality");
+        VehicleType vehicleType = new VehicleType("Scooter", 500, 120, 80, municipality);
+        Hub hub = new Hub(municipality, "Central", 0, 0);
+        ReflectionTestUtils.setField(hub, "id", 5L);
+        Vehicle vehicle = new Vehicle("VH-001", vehicleType, hub, VehicleStatus.AVAILABLE, municipality);
+        ReflectionTestUtils.setField(vehicle, "id", 1L);
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(1L, 42L)).thenReturn(Optional.of(vehicle));
+        when(vehicleRepository.existsByUniqueSerialAndIdNot("VH-001", 1L)).thenReturn(false);
+        when(vehicleTypeRepository.findByIdAndMunicipality_Id(1L, 42L)).thenReturn(Optional.of(vehicleType));
+        when(hubRepository.findByIdAndMunicipality_Id(5L, 42L)).thenReturn(Optional.of(hub));
+        when(vehicleRepository.save(vehicle)).thenReturn(vehicle);
+
+        service.update(1L, new UpdateVehicleRequest("VH-001", 1L, 5L, VehicleStatus.AVAILABLE));
+
+        verify(vehicleRepository, never()).flush();
+        verify(hubOccupancyMonitor, never()).recalculate(any());
+    }
+
+    @Test
     @DisplayName("Does not record a transition when the status is unchanged")
     void doesNotRecordTransitionWhenStatusIsUnchanged() {
         Municipality municipality = municipality(42L, "Operator municipality");
@@ -342,24 +393,26 @@ class VehicleServiceTest {
     }
 
     @Test
-    @DisplayName("Soft-deletes an idle vehicle without removing it")
+    @DisplayName("Soft-deletes an idle vehicle and recalculates its hub occupancy")
     void softDeletesIdleVehicleWithoutRemovingIt() {
         Municipality municipality = municipality(42L, "Operator municipality");
+        Hub hub = new Hub(municipality, "Central", 0, 0);
         Vehicle vehicle = new Vehicle(
                 "VH-IDLE",
                 new VehicleType("Scooter", 500, 120, 80, municipality),
-                new Hub(municipality, "Central", 0, 0),
+                hub,
                 VehicleStatus.AVAILABLE,
                 municipality);
         ReflectionTestUtils.setField(vehicle, "id", 1L);
         when(callerGuard.requireFleetOperator()).thenReturn(42L);
         when(vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(1L, 42L)).thenReturn(Optional.of(vehicle));
-        when(vehicleRepository.save(vehicle)).thenReturn(vehicle);
+        when(vehicleRepository.saveAndFlush(vehicle)).thenReturn(vehicle);
 
         service.delete(1L);
 
         assertEquals(true, vehicle.isDeleted());
-        verify(vehicleRepository).save(vehicle);
+        verify(vehicleRepository).saveAndFlush(vehicle);
+        verify(hubOccupancyMonitor).recalculate(hub);
     }
 
     @ParameterizedTest
@@ -477,6 +530,8 @@ class VehicleServiceTest {
 
         assertThrows(VehicleInUseException.class, () -> service.delete(1L));
         verify(vehicleRepository, never()).save(any(Vehicle.class));
+        verify(vehicleRepository, never()).saveAndFlush(any(Vehicle.class));
+        verify(hubOccupancyMonitor, never()).recalculate(any());
         assertEquals(false, vehicle.isDeleted());
     }
 

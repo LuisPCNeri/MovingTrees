@@ -47,6 +47,6 @@ public interface HubRepository extends JpaRepository<Hub, Long> {
     boolean existsByNameAndMunicipality_Id(String name, Long municipalityId);
     boolean existsByNameAndMunicipality_IdAndIdNot(String name, Long municipalityId, Long id);
 
-    @Query("select count(v) from Vehicle v where v.hub.id = :hubId")
+    @Query("select count(v) from Vehicle v where v.hub.id = :hubId and v.deleted = false")
     long countVehiclesByHubId(@Param("hubId") Long hubId);
 }
