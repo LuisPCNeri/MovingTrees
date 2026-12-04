@@ -34,7 +34,16 @@ class HubSchemaIT extends PostgresIntegrationTest {
                     where version = '8' and success = true
                 )
                 """, Boolean.class));
-        assertEquals(List.of("created_at", "green_space", "id", "latitude", "longitude", "municipality_id", "name"),
+        assertEquals(List.of(
+                        "created_at",
+                        "green_space",
+                        "id",
+                        "latitude",
+                        "longitude",
+                        "max_occupancy",
+                        "min_occupancy",
+                        "municipality_id",
+                        "name"),
                 jdbc.queryForList("""
                         select column_name from information_schema.columns
                         where table_schema = current_schema() and table_name = 'hub'
