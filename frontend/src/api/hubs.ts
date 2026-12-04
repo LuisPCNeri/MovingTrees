@@ -5,6 +5,11 @@ import { useNamedList } from './useNamedList'
 export interface Hub {
   id: number
   name: string
+  latitude: number
+  longitude: number
+  /** the hub sits in a park or garden */
+  greenSpace: boolean
+  /** vehicles currently assigned to the hub */
   occupancy: number
 }
 
