@@ -4,7 +4,6 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import { mockApi } from '../../test/mockApi'
 import { HubsPage } from './HubsPage'
 
-// Same shape as a GET /hubs item; `garden` covers the "No" green space and an empty hub
 const central = {
   id: 1,
   name: 'Parque Central',

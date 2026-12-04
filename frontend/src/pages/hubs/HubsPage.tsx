@@ -5,14 +5,10 @@ import { listHubs, type Hub } from '../../api/hubs'
 
 const COLUMNS = ['Hub', 'Location', 'Green space', 'Vehicles']
 
-/** Lists the hubs of the signed-in operator's municipality (GET /hubs). */
-
 export function HubsPage() {
   const [hubs, setHubs] = useState<Hub[] | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  // The abort stops a late response from updating the page after it unmounts.
-  // A 403 never gets here: `request` already sends the user to /forbidden.
   useEffect(() => {
     const ctrl = new AbortController()
     listHubs(ctrl.signal)
@@ -47,17 +43,15 @@ export function HubsPage() {
             {hubs.map((h) => (
               <tr key={h.id}>
                 <td className={CELL}>
-                  {/* the hub detail page is its own ticket; the link is ready for it */}
                   <a href={`/hubs/${h.id}`} className="font-semibold text-blue-700 hover:underline">
                     {h.name}
                   </a>
                 </td>
-                {/* the API has no address, only coordinates; 4 decimals is about 11 m, enough to find the hub */}
+                {/* the API gives coordinates, not an address */}
                 <td className={CELL}>
                   {h.latitude.toFixed(4)}, {h.longitude.toFixed(4)}
                 </td>
                 <td className={CELL}>{h.greenSpace ? 'Yes' : 'No'}</td>
-                {/* occupancy = vehicles currently assigned to the hub */}
                 <td className={CELL}>{h.occupancy}</td>
               </tr>
             ))}
