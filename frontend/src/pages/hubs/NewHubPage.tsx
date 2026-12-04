@@ -1,9 +1,9 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useRef } from 'react'
 import { AdminLayout } from '../../components/AdminLayout'
 import { Banner, Field, NotSaved } from '../../components/form'
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, FIELD } from '../../components/styles'
+import { useFormErrors } from '../../components/useFormErrors'
 import { createHub, type HubFields } from '../../api/hubs'
-import type { ApiError } from '../../api/users'
 
 // keyed by the backend request fields, so server field errors land on the same inputs
 type Errors = Partial<Record<keyof HubFields, string>>
@@ -24,44 +24,18 @@ function validate(form: FormData): Errors {
 }
 
 export function NewHubPage() {
-  const [errors, setErrors] = useState<Errors>({})
-  const [error, setError] = useState<string | null>(null)
-  const [saving, setSaving] = useState(false)
+  const { errors, error, saving, onSubmit, clearError } = useFormErrors(validate, ['name', 'A hub with this name already exists.'])
   const form = useRef<HTMLFormElement>(null)
 
-  async function save(data: FormData) {
-    setSaving(true)
-    try {
-      await createHub({
-        name: String(data.get('name')).trim(),
-        latitude: coordinate(data.get('latitude'), 90)!,
-        longitude: coordinate(data.get('longitude'), 180)!,
-        greenSpace: data.get('greenSpace') === 'on',
-      })
-      location.assign('/hubs')
-    } catch (err) {
-      const { status, message, fieldErrors = {} } = err as ApiError
-      if (status === 409 && fieldErrors.name) setErrors({ name: 'A hub with this name already exists.' })
-      else if (Object.keys(fieldErrors).length) setErrors(fieldErrors)
-      else setError(message)
-      setSaving(false)
-    }
-  }
-
-  function onSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    const data = new FormData(e.currentTarget)
-    const found = validate(data)
-    setErrors(found)
-    setError(null)
-    if (!Object.keys(found).length) void save(data)
-  }
-
-  // a field stops being highlighted as soon as it is changed
-  function clearError(e: FormEvent<HTMLFormElement>) {
-    const name = (e.target as Element).getAttribute('name')
-    setErrors(Object.fromEntries(Object.entries(errors).filter(([key]) => key !== name)))
-  }
+  const save = onSubmit(async (data) => {
+    await createHub({
+      name: String(data.get('name')).trim(),
+      latitude: coordinate(data.get('latitude'), 90)!,
+      longitude: coordinate(data.get('longitude'), 180)!,
+      greenSpace: data.get('greenSpace') === 'on',
+    })
+    location.assign('/hubs')
+  })
 
   const correct = () => form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
   const messages = Object.values(errors)
@@ -81,7 +55,7 @@ export function NewHubPage() {
       <div className="mt-6 grid max-w-5xl items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <form
           ref={form}
-          onSubmit={onSubmit}
+          onSubmit={save}
           onChange={clearError}
           noValidate
           aria-labelledby="hub-form"

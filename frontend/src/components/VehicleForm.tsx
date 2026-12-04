@@ -1,9 +1,9 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useRef, useState } from 'react'
 import { Banner, Field, NotSaved, Select } from './form'
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, FIELD } from './styles'
 import { useVehicleTypes } from '../api/useVehicleTypes'
 import { VEHICLE_STATUS_LABELS, type FleetVehicle, type VehicleStatus } from '../api/fleetVehicles'
-import type { ApiError } from '../api/users'
+import { useFormErrors } from './useFormErrors'
 
 export type Hub = NonNullable<FleetVehicle['hub']>
 export interface VehicleFields {
@@ -43,47 +43,20 @@ export function VehicleForm({ vehicle, hubs, locked, onSave }: Props) {
   const [typeId, setTypeId] = useState(vehicle ? String(vehicle.type.id) : '')
   const [hubId, setHubId] = useState(vehicle?.hub ? String(vehicle.hub.id) : '')
   const [status, setStatus] = useState<string>(vehicle?.status ?? '')
-  const [errors, setErrors] = useState<Errors>({})
-  const [error, setError] = useState<string | null>(null)
-  const [saving, setSaving] = useState(false)
+  // a 409 on the serial means it is taken; a 409 without field errors is a vehicle on a trip
+  const { errors, error, saving, onSubmit, clearError } = useFormErrors(validate, ['uniqueSerial', 'This serial number is already in use.'])
   const form = useRef<HTMLFormElement>(null)
   // until GET /hubs exists an edited vehicle can at least stay at its current hub
   const hubOptions = (hubs ?? (vehicle?.hub ? [vehicle.hub] : [])).map((h) => [String(h.id), h.name] as [string, string])
 
-  async function save(data: FormData) {
-    setSaving(true)
-    try {
-      await onSave({
-        uniqueSerial: String(data.get('uniqueSerial')).trim(),
-        vehicleTypeId: Number(typeId),
-        hubId: Number(hubId),
-        ...(vehicle && { status: status as VehicleStatus }),
-      })
-    } catch (err) {
-      const { status, message, fieldErrors = {} } = err as ApiError
-      // 409 with a serial error = the serial is taken; a 409 without one is a vehicle on a trip
-      if (status === 409 && fieldErrors.uniqueSerial) setErrors({ uniqueSerial: 'This serial number is already in use.' })
-      else if (Object.keys(fieldErrors).length) setErrors(fieldErrors)
-      else setError(message)
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  function onSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    const data = new FormData(e.currentTarget)
-    const found = validate(data)
-    setErrors(found)
-    setError(null)
-    if (!Object.keys(found).length) void save(data)
-  }
-
-  // a field stops being highlighted as soon as it is changed
-  function clearError(e: FormEvent<HTMLFormElement>) {
-    const name = (e.target as Element).getAttribute('name')
-    setErrors(Object.fromEntries(Object.entries(errors).filter(([key]) => key !== name)))
-  }
+  const save = onSubmit((data) =>
+    onSave({
+      uniqueSerial: String(data.get('uniqueSerial')).trim(),
+      vehicleTypeId: Number(typeId),
+      hubId: Number(hubId),
+      ...(vehicle && { status: status as VehicleStatus }),
+    }),
+  )
 
   // back to the first highlighted field
   const correct = () => form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
@@ -93,7 +66,7 @@ export function VehicleForm({ vehicle, hubs, locked, onSave }: Props) {
     <div className="mt-6 grid max-w-5xl items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
       <form
         ref={form}
-        onSubmit={onSubmit}
+        onSubmit={save}
         onChange={clearError}
         noValidate
         aria-labelledby="vehicle-form"
