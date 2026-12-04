@@ -1,8 +1,12 @@
 package pt.ua.MovingTree.services;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Instant;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -24,11 +28,14 @@ class HubOccupancyMonitorTest {
     private Hub municipalityAHub;
     @Mock
     private Hub municipalityBHub;
+    @Mock
+    private OccupancyAlertLifecycleService occupancyAlertLifecycleService;
     private HubOccupancyMonitor monitor;
 
     @BeforeEach
     void setUp() {
-        monitor = new HubOccupancyMonitor(new OccupancyEvaluator(), hubRepository);
+        monitor = new HubOccupancyMonitor(
+                new OccupancyEvaluator(), hubRepository, occupancyAlertLifecycleService);
     }
 
     @Test
@@ -45,6 +52,10 @@ class HubOccupancyMonitorTest {
 
         assertEquals(Optional.of(OccupancyLimitType.MINIMUM), monitor.recalculate(municipalityAHub));
         assertEquals(Optional.of(OccupancyLimitType.MAXIMUM), monitor.recalculate(municipalityBHub));
+        verify(occupancyAlertLifecycleService).synchronize(
+                eq(municipalityAHub), eq(Optional.of(OccupancyLimitType.MINIMUM)), any(Instant.class));
+        verify(occupancyAlertLifecycleService).synchronize(
+                eq(municipalityBHub), eq(Optional.of(OccupancyLimitType.MAXIMUM)), any(Instant.class));
     }
 
     @Test
@@ -56,5 +67,7 @@ class HubOccupancyMonitorTest {
         when(hubRepository.countVehiclesByHubId(1L)).thenReturn(100L);
 
         assertEquals(Optional.empty(), monitor.recalculate(municipalityAHub));
+        verify(occupancyAlertLifecycleService).synchronize(
+                eq(municipalityAHub), eq(Optional.empty()), any(Instant.class));
     }
 }
