@@ -40,6 +40,12 @@ public class Hub {
     @Column(name = "green_space", nullable = false)
     private boolean greenSpace;
 
+    @Column(name = "min_occupancy")
+    private Integer minOccupancy;
+
+    @Column(name = "max_occupancy")
+    private Integer maxOccupancy;
+
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private Instant createdAt;
 
@@ -60,5 +66,10 @@ public class Hub {
         this.latitude = latitude;
         this.longitude = longitude;
         this.greenSpace = greenSpace;
+    }
+
+    public void updateOccupancyLimits(Integer minOccupancy, Integer maxOccupancy) {
+        this.minOccupancy = minOccupancy;
+        this.maxOccupancy = maxOccupancy;
     }
 }
