@@ -26,11 +26,18 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-movingtrees}
       SIMULATOR_API_KEY: ${SIMULATOR_API_KEY:?Set SIMULATOR_API_KEY in .env}
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      TELEMETRY_MQTT_ENABLED: "true"
+      TELEMETRY_MQTT_HOST: broker
+      TELEMETRY_MQTT_PORT: 1883
+      TELEMETRY_MQTT_USERNAME: viewer
+      TELEMETRY_MQTT_PASSWORD: ${MQTT_VIEWER_PASSWORD:?Set MQTT_VIEWER_PASSWORD in .env}
     ports:
       - "${BACKEND_PORT:-8081}:8080"
     depends_on:
       database:
         condition: service_healthy
+      broker:
+        condition: service_started
     restart: unless-stopped
 
   frontend:
