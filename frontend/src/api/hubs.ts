@@ -1,4 +1,5 @@
 import { json, request } from './users'
+import type { FleetVehicle } from './fleetVehicles'
 import { useNamedList } from './useNamedList'
 
 // Mirrors the GET /hubs items in docs/api.md
@@ -17,6 +18,19 @@ export type HubFields = Pick<Hub, 'name' | 'latitude' | 'longitude' | 'greenSpac
 
 export function createHub(body: HubFields): Promise<Hub> {
   return request('/hubs', json('POST', body))
+}
+
+export interface HubDetails extends Hub {
+  municipality: string
+  vehicles: FleetVehicle[]
+}
+
+export function getHub(id: string, signal?: AbortSignal): Promise<HubDetails> {
+  return request(`/hubs/${id}`, { signal })
+}
+
+export function transferVehicle(vehicleId: number, targetHubId: number): Promise<FleetVehicle> {
+  return request(`/vehicles/${vehicleId}/transfer`, json('POST', { targetHubId }))
 }
 
 export function listHubs(signal?: AbortSignal): Promise<Hub[]> {

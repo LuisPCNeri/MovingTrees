@@ -39,6 +39,15 @@ export function VehicleFilters({ query, onChange }: { query: VehicleListQuery; o
 }
 
 /** The vehicles matching `query`, one page at a time. */
+/** The vehicle's serial, linking to its page. */
+export function VehicleLink({ vehicle }: { vehicle: FleetVehicle }) {
+  return (
+    <a href={`/fleet/vehicles/${vehicle.id}`} className="font-semibold text-blue-700 hover:underline">
+      {vehicle.uniqueSerial}
+    </a>
+  )
+}
+
 export function VehicleTable({ title, query, onPage }: { title: string; query: VehicleListQuery; onPage: (page: number) => void }) {
   const [data, setData] = useState<Page<FleetVehicle> | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -77,9 +86,7 @@ export function VehicleTable({ title, query, onPage }: { title: string; query: V
             {data.content.map((v) => (
               <tr key={v.id}>
                 <td className={CELL}>
-                  <a href={`/fleet/vehicles/${v.id}`} className="font-semibold text-blue-700 hover:underline">
-                    {v.uniqueSerial}
-                  </a>
+                  <VehicleLink vehicle={v} />
                 </td>
                 <td className={CELL}>{v.type.name}</td>
                 <td className={CELL}>{v.hub?.name ?? 'No hub'}</td>

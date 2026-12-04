@@ -8,6 +8,7 @@ import { NewVehiclePage } from './pages/fleet/NewVehiclePage'
 import { VehiclePage } from './pages/fleet/VehiclePage'
 import { VehiclesPage } from './pages/fleet/VehiclesPage'
 import { VehicleTypesPage } from './pages/fleet/VehicleTypesPage'
+import { HubPage } from './pages/hubs/HubPage'
 import { HubsPage } from './pages/hubs/HubsPage'
 import { NewHubPage } from './pages/hubs/NewHubPage'
 import { ReservationPage } from './pages/reservations/ReservationPage'
@@ -24,6 +25,9 @@ export default function App() {
   if (detail) return <UserDetailPage id={detail[1]} />
   if (path === '/hubs') return <HubsPage />
   if (path === '/hubs/new') return <NewHubPage />
+  // digits only, so /hubs/new stays free for the registration page
+  const hub = path.match(/^\/hubs\/(\d+)$/)
+  if (hub) return <HubPage id={hub[1]} />
   if (path === '/fleet/dashboard') return <FleetDashboardPage />
   if (path === '/fleet/vehicles') return <VehiclesPage />
   if (path === '/fleet/vehicles/new') return <NewVehiclePage />
