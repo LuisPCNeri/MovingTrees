@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { AdminLayout } from '../../components/AdminLayout'
+import { Breadcrumb, DetailList } from '../../components/Details'
 import { ConfirmBox } from '../../components/ConfirmBox'
 import { Banner } from '../../components/form'
 import { BUTTON_DANGER } from '../../components/styles'
@@ -55,13 +56,7 @@ export function VehiclePage({ id }: { id: string }) {
           <span className="rounded-md bg-slate-100 px-2 py-1 text-xs text-slate-700 ring-1 ring-slate-200">Deactivated</span>
         )}
       </div>
-      <nav aria-label="Breadcrumb" className="mt-3 text-sm text-slate-600">
-        <a href="/fleet/vehicles" className="hover:text-brand hover:underline">
-          Vehicles
-        </a>
-        <span aria-hidden> / </span>
-        <span aria-current="page">{title}</span>
-      </nav>
+      <Breadcrumb href="/fleet/vehicles" parent="Vehicles" current={title} />
 
       {error ? (
         <p role="alert" className="mt-6 text-sm text-red-700">
@@ -74,20 +69,15 @@ export function VehiclePage({ id }: { id: string }) {
           <h2 id="details" className="text-lg font-semibold">
             Vehicle details
           </h2>
-          <dl className="mt-5 grid gap-x-4 gap-y-4 text-sm sm:grid-cols-2">
-            {[
+          <DetailList
+            items={[
               ['Type', vehicle.type.name],
               ['Current hub', vehicle.hub?.name ?? 'No hub'],
               ['Maximum load', `${vehicle.type.maxLoad} kg`],
               ['Range', `${vehicle.type.autonomy} km`],
               ['Battery capacity', `${vehicle.type.batteryCapacity} Wh`],
-            ].map(([term, value]) => (
-              <div key={term}>
-                <dt className="text-xs text-slate-500">{term}</dt>
-                <dd className="mt-1 font-medium text-slate-900">{value}</dd>
-              </div>
-            ))}
-          </dl>
+            ]}
+          />
         </section>
       )}
 
