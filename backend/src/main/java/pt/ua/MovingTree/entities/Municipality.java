@@ -23,10 +23,29 @@ public class Municipality {
     @Column(name = "name", nullable = false, unique = true)
     private String name;
 
+    @Column(name = "max_reservation_duration_minutes", nullable = false)
+    private Integer maxReservationDurationMinutes;
+
+    @Column(name = "min_reservation_battery_percent", nullable = false)
+    private Integer minReservationBatteryPercent;
+
+    @Column(name = "reservation_pickup_window_minutes", nullable = false)
+    private Integer reservationPickupWindowMinutes;
+
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private Instant createdAt;
 
     public Municipality(String name) {
         this.name = name;
+        this.maxReservationDurationMinutes = 120;
+        this.minReservationBatteryPercent = 25;
+        this.reservationPickupWindowMinutes = 15;
+    }
+
+    public void updateReservationRules(
+            int maxDurationMinutes, int minBatteryPercent, int pickupWindowMinutes) {
+        this.maxReservationDurationMinutes = maxDurationMinutes;
+        this.minReservationBatteryPercent = minBatteryPercent;
+        this.reservationPickupWindowMinutes = pickupWindowMinutes;
     }
 }
