@@ -244,6 +244,40 @@ class HubsControllerIT extends PostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("Hub occupancy endpoints exclude soft-deleted vehicles")
+    void hubOccupancyEndpointsExcludeSoftDeletedVehicles() throws Exception {
+        long municipalityId = municipality(jdbc, "hub-occupancy-deleted");
+        long deletedOnlyHub = insertHub(municipalityId, "Deleted only hub", 0, 5);
+        long mixedHub = insertHub(municipalityId, "Mixed hub", 0, 5);
+        long vehicleTypeId = insertVehicleType(municipalityId, "hub-occupancy-deleted-type");
+        insertVehicle("HUB-OCCUPANCY-ACTIVE", vehicleTypeId, mixedHub, municipalityId);
+        insertVehicle("HUB-OCCUPANCY-DELETED", vehicleTypeId, mixedHub, municipalityId);
+        insertVehicle("HUB-OCCUPANCY-DELETED-ONLY", vehicleTypeId, deletedOnlyHub, municipalityId);
+        jdbc.update("""
+                update vehicle set deleted = true
+                where unique_serial in ('HUB-OCCUPANCY-DELETED', 'HUB-OCCUPANCY-DELETED-ONLY')
+                """);
+
+        mockMvc.perform(get("/hubs/overview")
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].name").value("Deleted only hub"))
+                .andExpect(jsonPath("$[0].occupancy").value(0))
+                .andExpect(jsonPath("$[1].name").value("Mixed hub"))
+                .andExpect(jsonPath("$[1].occupancy").value(1));
+
+        mockMvc.perform(get("/hubs")
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].name").value("Deleted only hub"))
+                .andExpect(jsonPath("$[0].occupancy").value(0))
+                .andExpect(jsonPath("$[1].name").value("Mixed hub"))
+                .andExpect(jsonPath("$[1].occupancy").value(1));
+    }
+
+    @Test
     @DisplayName("Returns a hub with its assigned vehicles and occupancy")
     void returnsHubDetailsWithVehicles() throws Exception {
         long municipalityId = municipality(jdbc, "hub-details-owner");

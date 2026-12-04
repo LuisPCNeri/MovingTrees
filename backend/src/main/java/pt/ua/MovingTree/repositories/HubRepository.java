@@ -22,7 +22,7 @@ public interface HubRepository extends JpaRepository<Hub, Long> {
                 h.id, h.name, h.latitude, h.longitude, h.greenSpace, m.name, count(v.id))
             from Hub h
             join h.municipality m
-            left join Vehicle v on v.hub = h
+            left join Vehicle v on v.hub = h and v.deleted = false
             where m.id = :municipalityId
             group by h.id, h.name, h.latitude, h.longitude, h.greenSpace, m.name
             order by h.name
@@ -34,7 +34,7 @@ public interface HubRepository extends JpaRepository<Hub, Long> {
                 h.id, h.name, m.name, count(v.id), h.minOccupancy, h.maxOccupancy)
             from Hub h
             join h.municipality m
-            left join Vehicle v on v.hub = h
+            left join Vehicle v on v.hub = h and v.deleted = false
             where m.id = :municipalityId
             group by h.id, h.name, m.name, h.minOccupancy, h.maxOccupancy
             order by h.name
