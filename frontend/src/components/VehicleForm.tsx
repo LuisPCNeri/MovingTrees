@@ -5,7 +5,7 @@ import { useVehicleTypes } from '../api/useVehicleTypes'
 import { VEHICLE_STATUS_LABELS, type FleetVehicle, type VehicleStatus } from '../api/fleetVehicles'
 import type { ApiError } from '../api/users'
 
-export type Hub = FleetVehicle['hub']
+export type Hub = NonNullable<FleetVehicle['hub']>
 export interface VehicleFields {
   uniqueSerial: string
   vehicleTypeId: number
@@ -41,14 +41,14 @@ interface Props {
 export function VehicleForm({ vehicle, hubs, locked, onSave }: Props) {
   const types = useVehicleTypes()
   const [typeId, setTypeId] = useState(vehicle ? String(vehicle.type.id) : '')
-  const [hubId, setHubId] = useState(vehicle ? String(vehicle.hub.id) : '')
+  const [hubId, setHubId] = useState(vehicle?.hub ? String(vehicle.hub.id) : '')
   const [status, setStatus] = useState<string>(vehicle?.status ?? '')
   const [errors, setErrors] = useState<Errors>({})
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const form = useRef<HTMLFormElement>(null)
   // until GET /hubs exists an edited vehicle can at least stay at its current hub
-  const hubOptions = (hubs ?? (vehicle ? [vehicle.hub] : [])).map((h) => [String(h.id), h.name] as [string, string])
+  const hubOptions = (hubs ?? (vehicle?.hub ? [vehicle.hub] : [])).map((h) => [String(h.id), h.name] as [string, string])
 
   async function save(data: FormData) {
     setSaving(true)

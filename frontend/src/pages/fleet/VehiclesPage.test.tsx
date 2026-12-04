@@ -2,27 +2,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { mockApi } from '../../test/mockApi'
+import { BIKE as bike, callsTo, mockFleet, pageOf as page } from '../../test/fleet'
 import { VehiclesPage } from './VehiclesPage'
 
-const bike = {
-  id: 1,
-  uniqueSerial: 'MT-024',
-  status: 'RESERVED',
-  hub: { id: 2, name: 'parque-central' },
-  type: { id: 3, name: 'Urban Cargo 500', batteryCapacity: 500, maxLoad: 80, autonomy: 50 },
-  municipality: { id: 1, name: 'Aveiro' },
-}
-const page = (content: unknown[], extra = {}) => ({ content, page: 0, size: 20, totalElements: content.length, totalPages: 1, ...extra })
-
-const cargo = { id: 3, name: 'Urban Cargo 500', batteryCapacity: 500, maxLoad: 80, autonomy: 50, municipalityId: 1 }
-
-type Reply = [number, unknown]
-// GET /vehicle-types answers the type filter options, every GET /vehicles call goes to `vehicles`
-const mockFleet = (vehicles: (url: string) => Reply, types: Reply = [200, [cargo]]) =>
-  mockApi((url) => (url === '/api/vehicle-types' ? types : vehicles(url)))
-const vehicleUrls = (fetch: ReturnType<typeof mockFleet>) =>
-  fetch.mock.calls.map(([url]) => url).filter((url) => url.startsWith('/api/vehicles'))
+const vehicleUrls = (fetch: ReturnType<typeof mockFleet>) => callsTo(fetch, '/api/vehicles')
 
 afterEach(() => {
   cleanup()
@@ -35,14 +18,12 @@ describe('VehiclesPage', () => {
     render(<VehiclesPage />)
 
     const table = await screen.findByRole('table')
-    expect(within(table).getAllByRole('columnheader').map((th) => th.textContent)).toEqual([
-      'Code',
-      'Type',
-      'Current hub',
-      'Capacity',
-      'Status',
-    ])
-    expect(within(table).getAllByRole('row')[1].textContent).toBe('MT-024Urban Cargo 500parque-central80 kgReserved')
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((th) => th.textContent),
+    ).toEqual(['Code', 'Type', 'Hub', 'Capacity', 'Status'])
+    expect(within(table).getAllByRole('row')[1].textContent).toBe('MT-024Urban Cargo 500Parque Central80 kgReserved')
     expect(vehicleUrls(fetch)).toEqual(['/api/vehicles?page=0&size=20'])
   })
 
@@ -53,6 +34,12 @@ describe('VehiclesPage', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Next page' }))
     expect(await screen.findByText('Showing 21–21 of 21')).toBeTruthy()
     expect(vehicleUrls(fetch)[1]).toBe('/api/vehicles?page=1&size=20')
+  })
+
+  it('marks a vehicle that has no hub', async () => {
+    mockFleet(() => [200, page([{ ...bike, hub: null }])])
+    render(<VehiclesPage />)
+    expect(await screen.findByText('No hub')).toBeTruthy()
   })
 
   it('says when there are no vehicles', async () => {
@@ -81,21 +68,40 @@ describe('VehiclesPage', () => {
 
     expect(vehicleUrls(fetch).slice(2)).toEqual([
       '/api/vehicles?status=MAINTENANCE&page=0&size=20',
-      '/api/vehicles?status=MAINTENANCE&typeId=3&page=0&size=20',
+      '/api/vehicles?typeId=3&status=MAINTENANCE&page=0&size=20',
     ])
   })
 
   it('lists every status as a filter option', async () => {
     mockFleet(() => [200, page([])])
     render(<VehiclesPage />)
-    const options = within(screen.getByLabelText('Status')).getAllByRole('option').map((o) => o.textContent)
+    const options = within(screen.getByLabelText('Status'))
+      .getAllByRole('option')
+      .map((o) => o.textContent)
     expect(options).toEqual(['All statuses', 'Available', 'Reserved', 'In use', 'Maintenance', 'Out of service'])
   })
 
   it('still lists vehicles when the types cannot load', async () => {
-    mockFleet(() => [200, page([bike])], [500, {}])
+    mockFleet(() => [200, page([bike])], { types: [500, {}] })
     render(<VehiclesPage />)
     expect(await screen.findByText('Could not load vehicle types.')).toBeTruthy()
+    expect(await screen.findByText('MT-024')).toBeTruthy()
+  })
+
+  it('filters by hub', async () => {
+    const fetch = mockFleet(() => [200, page([bike])])
+    render(<VehiclesPage />)
+    await screen.findByRole('option', { name: 'Parque Central' })
+
+    fireEvent.change(screen.getByLabelText('Hub'), { target: { value: '2' } })
+
+    await vi.waitFor(() => expect(vehicleUrls(fetch)).toContain('/api/vehicles?hubId=2&page=0&size=20'))
+  })
+
+  it('still lists vehicles when the hubs cannot load', async () => {
+    mockFleet(() => [200, page([bike])], { hubs: [500, {}] })
+    render(<VehiclesPage />)
+    expect(await screen.findByText('Could not load hubs.')).toBeTruthy()
     expect(await screen.findByText('MT-024')).toBeTruthy()
   })
 })

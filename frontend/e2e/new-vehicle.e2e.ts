@@ -1,10 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
+import { routeHubs } from './fleet'
 
 const TYPES = [{ id: 1, name: 'Urban Cargo 500', batteryCapacity: 500, maxLoad: 80, autonomy: 50, municipalityId: 1 }]
 const EMPTY_PAGE = { content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 }
 
 async function mockFleetApi(page: Page) {
   await page.route('**/api/vehicle-types', (route) => route.fulfill({ json: TYPES }))
+  await routeHubs(page)
   await page.route('**/api/vehicles?*', (route) => route.fulfill({ json: EMPTY_PAGE }))
 }
 

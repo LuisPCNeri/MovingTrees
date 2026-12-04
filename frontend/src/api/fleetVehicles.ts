@@ -15,11 +15,21 @@ export interface FleetVehicle {
   id: number
   uniqueSerial: string
   status: VehicleStatus
-  /** name holds the hub code */
-  hub: { id: number; name: string }
+  active: boolean
+  /** null while the vehicle is not assigned to a hub */
+  hub: { id: number; name: string } | null
   type: { id: number; name: string; batteryCapacity: number; maxLoad: number; autonomy: number }
   municipality: { id: number; name: string }
 }
+
+/** The filters and page a vehicle list shows. */
+export interface VehicleListQuery {
+  hubId: string
+  typeId: string
+  status: VehicleStatus | ''
+  page: number
+}
+export const ALL_VEHICLES: VehicleListQuery = { hubId: '', typeId: '', status: '', page: 0 }
 
 /** GET /vehicles query; empty filters are left out of the URL. */
 export interface VehicleQuery {
@@ -27,6 +37,7 @@ export interface VehicleQuery {
   size: number
   status?: VehicleStatus | ''
   typeId?: string
+  hubId?: string
 }
 
 export function listVehicles(query: VehicleQuery, signal?: AbortSignal): Promise<Page<FleetVehicle>> {
@@ -52,4 +63,9 @@ export function updateVehicle(
 
 export function deleteVehicle(id: number): Promise<void> {
   return request(`/vehicles/${id}`, { method: 'DELETE' })
+}
+
+/** GET /fleet/summary: vehicle counts for every status, in enum order (missing ones are 0). */
+export function getFleetSummary(hubId: string, signal?: AbortSignal): Promise<{ counts: { status: VehicleStatus; count: number }[] }> {
+  return request(`/fleet/summary${hubId ? `?hubId=${hubId}` : ''}`, { signal })
 }

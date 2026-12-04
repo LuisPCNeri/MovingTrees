@@ -1,34 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { routePaged } from './paged'
-
-const STATUSES = ['AVAILABLE', 'RESERVED', 'IN_USE', 'MAINTENANCE', 'OUT_OF_SERVICE']
-const TYPES = [
-  { id: 1, name: 'Urban Cargo 500', batteryCapacity: 500, maxLoad: 80, autonomy: 50, municipalityId: 1 },
-  { id: 2, name: 'City Scooter Pro', batteryCapacity: 300, maxLoad: 25, autonomy: 40, municipalityId: 1 },
-]
-// 25 vehicles so the table (20 per page) has a second page
-const VEHICLES = Array.from({ length: 25 }, (_, i) => {
-  const { municipalityId, ...type } = TYPES[i % 2]
-  return {
-    id: i + 1,
-    uniqueSerial: `MT-${String(i + 1).padStart(3, '0')}`,
-    status: STATUSES[i % STATUSES.length],
-    hub: { id: 1, name: 'parque-central' },
-    type,
-    municipality: { id: municipalityId, name: 'Aveiro' },
-  }
-})
-
-// Mimics GET /vehicles: filters by status and typeId, then pages the result.
-async function mockFleetApi(page: Page) {
-  await page.route('**/api/vehicle-types', (route) => route.fulfill({ json: TYPES }))
-  await routePaged(
-    page,
-    '**/api/vehicles?*',
-    VEHICLES,
-    (v, q) => (!q.get('status') || v.status === q.get('status')) && (!q.get('typeId') || v.type.id === Number(q.get('typeId'))),
-  )
-}
+import { mockFleetApi } from './fleet'
 
 const rows = (page: Page) => page.getByRole('table').locator('tbody tr')
 
