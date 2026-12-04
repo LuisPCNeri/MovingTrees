@@ -15,8 +15,9 @@ export interface FleetVehicle {
   id: number
   uniqueSerial: string
   status: VehicleStatus
-  /** name holds the hub code */
-  hub: { id: number; name: string }
+  active: boolean
+  /** null while the vehicle is not assigned to a hub */
+  hub: { id: number; name: string } | null
   type: { id: number; name: string; batteryCapacity: number; maxLoad: number; autonomy: number }
   municipality: { id: number; name: string }
 }
@@ -52,4 +53,9 @@ export function updateVehicle(
 
 export function deleteVehicle(id: number): Promise<void> {
   return request(`/vehicles/${id}`, { method: 'DELETE' })
+}
+
+/** GET /fleet/summary: vehicle counts for every status, in enum order (missing ones are 0). */
+export function getFleetSummary(signal?: AbortSignal): Promise<{ counts: { status: VehicleStatus; count: number }[] }> {
+  return request('/fleet/summary', { signal })
 }

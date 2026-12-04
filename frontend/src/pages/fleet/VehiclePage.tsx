@@ -73,7 +73,7 @@ export function VehiclePage({ id }: { id: string }) {
           <dl className="mt-5 grid gap-x-4 gap-y-4 text-sm sm:grid-cols-2">
             {[
               ['Type', vehicle.type.name],
-              ['Current hub', vehicle.hub.name],
+              ['Current hub', vehicle.hub?.name ?? 'No hub'],
               ['Maximum load', `${vehicle.type.maxLoad} kg`],
               ['Range', `${vehicle.type.autonomy} km`],
               ['Battery capacity', `${vehicle.type.batteryCapacity} Wh`],

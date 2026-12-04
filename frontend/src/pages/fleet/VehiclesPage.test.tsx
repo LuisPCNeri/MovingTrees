@@ -55,6 +55,12 @@ describe('VehiclesPage', () => {
     expect(vehicleUrls(fetch)[1]).toBe('/api/vehicles?page=1&size=20')
   })
 
+  it('marks a vehicle that has no hub', async () => {
+    mockFleet(() => [200, page([{ ...bike, hub: null }])])
+    render(<VehiclesPage />)
+    expect(await screen.findByText('No hub')).toBeTruthy()
+  })
+
   it('says when there are no vehicles', async () => {
     mockFleet(() => [200, page([])])
     render(<VehiclesPage />)

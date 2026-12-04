@@ -107,7 +107,7 @@ export function VehiclesPage() {
                         </a>
                       </td>
                       <td className={CELL}>{v.type.name}</td>
-                      <td className={CELL}>{v.hub.name}</td>
+                      <td className={CELL}>{v.hub?.name ?? 'No hub'}</td>
                       <td className={CELL}>{v.type.maxLoad} kg</td>
                       <td className={CELL}>
                         <VehicleStatusBadge status={v.status} />

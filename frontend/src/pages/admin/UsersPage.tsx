@@ -1,8 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { CalendarClock, ChevronRight, Plus, UserRoundCheck, type LucideIcon } from 'lucide-react'
+import { CalendarClock, Plus, UserRoundCheck, type LucideIcon } from 'lucide-react'
 import { AdminLayout } from '../../components/AdminLayout'
 import { Field, Select } from '../../components/form'
 import { Pager } from '../../components/Pager'
+import { StatButton } from '../../components/StatButton'
 import { BUTTON_PRIMARY, FIELD } from '../../components/styles'
 import { StatusBadge } from '../../components/StatusBadge'
 import { useTeams } from '../../api/useTeams'
@@ -76,30 +77,17 @@ export function UsersPage() {
       </div>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
-        {STATS.map(({ status, label, icon: Icon }) => {
+        {STATS.map(({ status, label, icon }) => {
           const pressed = filters.status === status
           return (
-            <button
+            <StatButton
               key={status}
-              type="button"
-              aria-pressed={pressed}
+              label={label}
+              value={counts?.[status]}
+              icon={icon}
+              pressed={pressed}
               onClick={() => updateFilters({ status: pressed ? '' : status })}
-              className={`rounded-xl border bg-white p-5 text-left shadow-sm transition-colors hover:border-brand/50 ${
-                pressed ? 'border-brand ring-2 ring-brand/15' : 'border-slate-200'
-              }`}
-            >
-              <span className="flex items-center justify-between text-xs text-slate-700">
-                {label}
-                <Icon className="size-4 text-brand" aria-hidden />
-              </span>
-              <span className="mt-4 flex items-end justify-between">
-                <span className="text-3xl font-semibold">{counts?.[status] ?? '—'}</span>
-                <span className="mb-2 flex items-center text-brand" aria-hidden>
-                  <span className="h-px w-12 bg-current" />
-                  <ChevronRight className="-ml-2 size-3" strokeWidth={1.5} />
-                </span>
-              </span>
-            </button>
+            />
           )
         })}
       </div>

@@ -45,6 +45,14 @@ describe('VehiclePage', () => {
     expect(fetch.mock.calls[0][0]).toBe('/api/vehicles/7')
   })
 
+  it('shows and keeps a vehicle without a hub', async () => {
+    mockVehicle([200, { ...bike, hub: null }])
+    render(<VehiclePage id="7" />)
+
+    expect(await screen.findByText('No hub')).toBeTruthy()
+    expect(screen.getByRole('option', { name: 'Hubs are not available yet' })).toBeTruthy()
+  })
+
   it('says when the vehicle does not exist', async () => {
     mockVehicle([404, { message: 'Vehicle not found: 99' }])
     render(<VehiclePage id="99" />)
