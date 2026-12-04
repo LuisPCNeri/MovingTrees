@@ -6,14 +6,25 @@ const BIKE = {
   id: 7,
   uniqueSerial: 'MT-CB-01',
   status: 'AVAILABLE',
+  active: true,
   hub: { id: 1, name: 'parque-central' },
   type: { id: 3, name: 'Cargo Bike', batteryCapacity: 500, maxLoad: 80, autonomy: 50 },
   municipality: { id: 1, name: 'Aveiro' },
 }
 
-// Mimics the vehicle endpoints for one vehicle: PUT updates it, DELETE removes it from the list.
-async function mockVehicleApi(page: Page, vehicle = BIKE) {
+// Mimics the vehicle endpoints for one vehicle: PUT updates it and records a status change, PATCH activation
+// toggles it (activating fails while `blocker` is set) and DELETE removes it from the list.
+async function mockVehicleApi(page: Page, vehicle = BIKE, blocker?: string) {
   let current: typeof BIKE | null = { ...vehicle }
+  const history = [
+    {
+      id: 1,
+      fromStatus: null as string | null,
+      toStatus: vehicle.status,
+      reason: 'Vehicle registered',
+      occurredAt: '2026-11-22T08:00:00Z',
+    },
+  ]
   await page.route('**/api/vehicle-types', (route) => route.fulfill({ json: TYPES }))
   await routeHubs(page)
   await page.route('**/api/vehicles?*', (route) => {
@@ -24,6 +35,14 @@ async function mockVehicleApi(page: Page, vehicle = BIKE) {
     const method = route.request().method()
     if (method === 'PUT') {
       const { uniqueSerial, status } = route.request().postDataJSON()
+      if (status !== current!.status)
+        history.push({
+          id: history.length + 1,
+          fromStatus: current!.status,
+          toStatus: status,
+          reason: 'Changed by operator',
+          occurredAt: '2026-11-22T10:30:00Z',
+        })
       current = { ...current!, uniqueSerial, status }
     }
     if (method === 'DELETE') {
@@ -32,6 +51,15 @@ async function mockVehicleApi(page: Page, vehicle = BIKE) {
     }
     return route.fulfill({ json: current })
   })
+  await page.route('**/api/vehicles/7/activation', (route) => {
+    const { active } = route.request().postDataJSON()
+    if (active && blocker) return route.fulfill({ status: 409, json: { message: blocker, fieldErrors: {} } })
+    current = { ...current!, active }
+    return route.fulfill({ json: current })
+  })
+  await page.route('**/api/vehicles/7/status-history?*', (route) =>
+    route.fulfill({ json: { content: history, page: 0, size: 20, totalElements: history.length, totalPages: 1 } }),
+  )
 }
 
 test('opens a vehicle from the list, edits it and removes it', async ({ page }) => {
@@ -62,6 +90,7 @@ test('locks a vehicle that is on a trip', async ({ page }) => {
   await expect(page.getByLabel(/^Serial number/)).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Save changes' })).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Remove vehicle' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Deactivate vehicle' })).toBeDisabled()
 })
 
 test('says when the vehicle does not exist', async ({ page }) => {
@@ -69,4 +98,42 @@ test('says when the vehicle does not exist', async ({ page }) => {
   await page.route('**/api/vehicles/99', (route) => route.fulfill({ status: 404, json: { message: 'Vehicle not found: 99' } }))
   await page.goto('/fleet/vehicles/99')
   await expect(page.getByRole('alert')).toHaveText('This vehicle does not exist or was removed.')
+})
+
+test('deactivates a vehicle and activates it again', async ({ page }) => {
+  await mockVehicleApi(page)
+  await page.goto('/fleet/vehicles/7')
+
+  await page.getByRole('button', { name: 'Deactivate vehicle' }).click()
+  await expect(page.getByText('Vehicle deactivated.')).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1 }).locator('..').getByText('Deactivated')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Activate vehicle' }).click()
+  await expect(page.getByText('Vehicle activated.')).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1 }).locator('..').getByText('Deactivated')).toBeHidden()
+})
+
+test('explains why a deactivated vehicle cannot be activated', async ({ page }) => {
+  await mockVehicleApi(page, { ...BIKE, active: false }, 'Vehicle has an open maintenance ticket')
+  await page.goto('/fleet/vehicles/7')
+
+  await page.getByRole('button', { name: 'Activate vehicle' }).click()
+
+  await expect(page.getByRole('alert')).toHaveText('Vehicle has an open maintenance ticket')
+  await expect(page.getByRole('button', { name: 'Activate vehicle' })).toBeEnabled()
+})
+
+test('shows a status change in the history', async ({ page }) => {
+  await mockVehicleApi(page)
+  await page.goto('/fleet/vehicles/7')
+  await page.getByLabel(/^Status/).selectOption({ label: 'Maintenance' })
+  await page.getByRole('button', { name: 'Save changes' }).click()
+  await expect(page.getByText('Changes saved.')).toBeVisible()
+
+  await page.getByRole('tab', { name: 'Status history' }).click()
+
+  const changes = page.getByRole('tabpanel').getByRole('listitem')
+  await expect(changes).toHaveCount(2)
+  await expect(changes.first()).toContainText('Vehicle registered')
+  await expect(changes.last()).toContainText('AvailableMaintenanceChanged by operator')
 })
