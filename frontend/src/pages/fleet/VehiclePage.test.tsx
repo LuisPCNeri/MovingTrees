@@ -9,6 +9,7 @@ const bike = {
   id: 7,
   uniqueSerial: 'MT-CB-01',
   status: 'AVAILABLE',
+  active: true,
   hub: { id: 1, name: 'parque-central' },
   type: { id: 3, name: 'Cargo Bike', batteryCapacity: 500, maxLoad: 80, autonomy: 50 },
   municipality: { id: 1, name: 'Aveiro' },
@@ -51,6 +52,13 @@ describe('VehiclePage', () => {
 
     expect(await screen.findByText('No hub')).toBeTruthy()
     expect(screen.getByRole('option', { name: 'Hubs are not available yet' })).toBeTruthy()
+  })
+
+  it('marks a deactivated vehicle next to its status', async () => {
+    mockVehicle([200, { ...bike, active: false }])
+    render(<VehiclePage id="7" />)
+    const header = (await screen.findByRole('heading', { level: 1 })).parentElement!
+    expect(within(header).getByText('Deactivated')).toBeTruthy()
   })
 
   it('says when the vehicle does not exist', async () => {

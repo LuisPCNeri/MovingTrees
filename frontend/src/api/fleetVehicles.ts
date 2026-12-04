@@ -69,3 +69,8 @@ export function deleteVehicle(id: number): Promise<void> {
 export function getFleetSummary(hubId: string, signal?: AbortSignal): Promise<{ counts: { status: VehicleStatus; count: number }[] }> {
   return request(`/fleet/summary${hubId ? `?hubId=${hubId}` : ''}`, { signal })
 }
+
+/** PATCH /vehicles/{id}/activation: the flag that hides a vehicle from bookings, apart from its status. */
+export function setVehicleActive(id: number, active: boolean): Promise<FleetVehicle> {
+  return request(`/vehicles/${id}/activation`, json('PATCH', { active }))
+}
