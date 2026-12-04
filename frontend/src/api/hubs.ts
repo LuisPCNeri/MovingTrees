@@ -1,4 +1,4 @@
-import { request } from './users'
+import { json, request } from './users'
 import { useNamedList } from './useNamedList'
 
 // Mirrors the GET /hubs items in docs/api.md
@@ -11,6 +11,12 @@ export interface Hub {
   greenSpace: boolean
   /** vehicles currently assigned to the hub */
   occupancy: number
+}
+
+export type HubFields = Pick<Hub, 'name' | 'latitude' | 'longitude' | 'greenSpace'>
+
+export function createHub(body: HubFields): Promise<Hub> {
+  return request('/hubs', json('POST', body))
 }
 
 export function listHubs(signal?: AbortSignal): Promise<Hub[]> {

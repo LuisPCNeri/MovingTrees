@@ -1,6 +1,6 @@
 import type { ComponentProps, ReactNode } from 'react'
 import { ChevronDown } from 'lucide-react'
-import { FIELD } from './styles'
+import { BUTTON_SECONDARY, FIELD } from './styles'
 
 export function Field(props: { label: string; required?: boolean; error?: string; hint?: string; wide?: boolean; children: ReactNode }) {
   return (
@@ -57,5 +57,25 @@ export function UsersBreadcrumb({ current }: { current: string }) {
       <span aria-hidden> / </span>
       <span aria-current="page">{current}</span>
     </nav>
+  )
+}
+
+/** Lists the field errors next to a form; "Correct values" calls `onCorrect` to go back to the first one. */
+export function NotSaved({ title, messages, onCorrect }: { title: string; messages: string[]; onCorrect: () => void }) {
+  return (
+    <aside role="alert" aria-labelledby="not-saved" className="rounded-xl border border-red-300 bg-red-50 p-5 shadow-sm">
+      <h2 id="not-saved" className="text-lg font-semibold">
+        {title}
+      </h2>
+      <p className="mt-3 text-sm text-slate-600">Fix the highlighted fields:</p>
+      <ul className="mt-3 list-inside list-disc space-y-1 text-sm text-red-700">
+        {messages.map((m) => (
+          <li key={m}>{m}</li>
+        ))}
+      </ul>
+      <button type="button" onClick={onCorrect} className={`mt-5 w-full ${BUTTON_SECONDARY}`}>
+        Correct values
+      </button>
+    </aside>
   )
 }

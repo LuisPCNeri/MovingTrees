@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { Banner, Field, Select } from './form'
+import { Banner, Field, NotSaved, Select } from './form'
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, FIELD } from './styles'
 import { useVehicleTypes } from '../api/useVehicleTypes'
 import { VEHICLE_STATUS_LABELS, type FleetVehicle, type VehicleStatus } from '../api/fleetVehicles'
@@ -162,22 +162,7 @@ export function VehicleForm({ vehicle, hubs, locked, onSave }: Props) {
         </div>
       </form>
 
-      {messages.length > 0 && (
-        <aside role="alert" aria-labelledby="not-saved" className="rounded-xl border border-red-300 bg-red-50 p-5 shadow-sm">
-          <h2 id="not-saved" className="text-lg font-semibold">
-            Vehicle not saved
-          </h2>
-          <p className="mt-3 text-sm text-slate-600">Fix the highlighted fields:</p>
-          <ul className="mt-3 list-inside list-disc space-y-1 text-sm text-red-700">
-            {messages.map((m) => (
-              <li key={m}>{m}</li>
-            ))}
-          </ul>
-          <button type="button" onClick={correct} className={`mt-5 w-full ${BUTTON_SECONDARY}`}>
-            Correct values
-          </button>
-        </aside>
-      )}
+      {messages.length > 0 && <NotSaved title="Vehicle not saved" messages={messages} onCorrect={correct} />}
     </div>
   )
 }
