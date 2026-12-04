@@ -1,6 +1,8 @@
 package pt.ua.MovingTree.controllers;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -8,18 +10,24 @@ import static pt.ua.MovingTree.support.IdentityTestData.municipality;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
+import pt.ua.MovingTree.entities.Hub;
 import pt.ua.MovingTree.enums.AppUserRole;
 import pt.ua.MovingTree.security.HttpSessionCallerContext;
+import pt.ua.MovingTree.services.HubOccupancyMonitor;
 import pt.ua.MovingTree.support.PostgresIntegrationTest;
 
 @SpringBootTest
@@ -33,6 +41,8 @@ class VehicleTransferControllerIT extends PostgresIntegrationTest {
     private JdbcTemplate jdbc;
     @PersistenceContext
     private EntityManager entityManager;
+    @MockitoSpyBean
+    private HubOccupancyMonitor hubOccupancyMonitor;
 
     @Test
     @DisplayName("Transfers an idle vehicle and updates derived hub occupancy")
@@ -57,6 +67,29 @@ class VehicleTransferControllerIT extends PostgresIntegrationTest {
                 "select hub_id from vehicle where id = ?", Long.class, vehicleId));
         assertEquals(0, occupancy(sourceHubId));
         assertEquals(1, occupancy(targetHubId));
+    }
+
+    @Test
+    @DisplayName("A transfer triggers occupancy recalculation for both hubs")
+    void transferTriggersOccupancyRecalculationForBothHubs() throws Exception {
+        long municipalityId = municipality(jdbc, "vehicle-transfer-recalculation");
+        long sourceHubId = hub(municipalityId, "transfer-recalculation-source");
+        long targetHubId = hub(municipalityId, "transfer-recalculation-target");
+        long vehicleId = vehicle(
+                municipalityId, sourceHubId, "AVAILABLE", "VH-TRANSFER-RECALCULATION");
+
+        mockMvc.perform(post("/vehicles/{id}/transfer", vehicleId)
+                        .session(session(municipalityId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"targetHubId":%d}
+                                """.formatted(targetHubId)))
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<Hub> hubs = ArgumentCaptor.forClass(Hub.class);
+        verify(hubOccupancyMonitor, times(2)).recalculate(hubs.capture());
+        assertEquals(Set.of(sourceHubId, targetHubId),
+                hubs.getAllValues().stream().map(Hub::getId).collect(Collectors.toSet()));
     }
 
     @Test

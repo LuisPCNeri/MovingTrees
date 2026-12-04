@@ -71,8 +71,10 @@ Errors use this response body:
 | `GET` | `/fleet/summary` | Count the municipality's vehicles by status | `200` |
 | `POST` | `/hubs` | Register a hub in the caller's municipality | `201` |
 | `GET` | `/hubs` | List the caller's hubs with occupancy | `200` |
+| `GET` | `/hubs/overview` | View occupancy, limits, and active alerts for the caller's hubs | `200` |
 | `GET` | `/hubs/{id}` | Get a hub and its assigned vehicles | `200` |
 | `PUT` | `/hubs/{id}` | Update a hub | `200` |
+| `GET` | `/alerts` | List active and historical occupancy alerts | `200` |
 | `POST` | `/vehicles/{id}/transfer` | Transfer an idle vehicle to another hub | `200` |
 | `GET` | `/internal/simulator/fleet` | Fleet snapshot for the simulator | `200` |
 | `POST` | `/users` | Create a user | `201` |
@@ -88,7 +90,8 @@ Errors use this response body:
 Hub operations require the `FLEET_OPERATOR` session role. The municipality is
 always taken from the session; a municipality identifier in a request body is
 not accepted as a way to select the hub's municipality. Hubs are ordered by
-name. `occupancy` is calculated from vehicle assignments and is not stored.
+name. `occupancy` is calculated from vehicle assignments and is not stored;
+soft-deleted vehicles are excluded.
 
 ### Register a hub
 
@@ -160,6 +163,45 @@ Success (`200 OK`):
 
 No hubs returns `200 OK` with `[]`. Responses: `200` success; `403` caller is
 not a fleet operator or has no municipality.
+
+### Hub occupancy overview
+
+`GET /hubs/overview` returns the caller municipality's hubs with their current
+occupancy, configured occupancy range, and active occupancy alert. Hubs are
+ordered by name. `minOccupancy` and `maxOccupancy` are `null` when the
+corresponding limit is not configured. `activeAlert` is `null` when the hub has
+no active alert.
+
+Request:
+
+```http
+GET /hubs/overview
+Cookie: JSESSIONID=<session-id>
+```
+
+Success (`200 OK`):
+
+```json
+[
+  {
+    "id": 1,
+    "name": "Central Hub",
+    "municipality": "Lisbon",
+    "occupancy": 1,
+    "minOccupancy": 2,
+    "maxOccupancy": 5,
+    "activeAlert": {
+      "id": 3,
+      "limitType": "MINIMUM",
+      "raisedAt": "2026-01-02T03:04:05Z"
+    }
+  }
+]
+```
+
+When no active alert exists, `activeAlert` is `null`. No hubs returns
+`200 OK` with `[]`. Responses: `200` success; `403` caller is not a fleet
+operator or has no municipality.
 
 ### View hub details
 
@@ -242,6 +284,63 @@ including the current `occupancy`.
 Responses: `200` success; `400` invalid or missing fields; `403` caller is not
 a fleet operator or has no municipality; `404` hub does not exist in the
 caller's municipality; `409` name already exists in the caller's municipality.
+
+## Occupancy alerts
+
+Occupancy alerts require the `FLEET_OPERATOR` session role. The municipality is
+taken from the session, so the response only contains alerts for hubs in the
+caller's municipality.
+
+### List occupancy alerts
+
+`GET /alerts` returns active and historical alerts. Historical alerts are
+retained after they are cleared. The response is paged and ordered by
+`raisedAt` descending, then by alert `id` descending.
+
+| Query parameter | Description |
+| --- | --- |
+| `hubId` | Filter by hub in the caller's municipality |
+| `type` | One of `MINIMUM`, `MAXIMUM` |
+| `active` | `true` for active alerts, `false` for cleared alerts; omit for both |
+| `page` | Zero-based page number; default `0` |
+| `size` | Page size from `1` to `100`; default `20` |
+
+Request:
+
+```http
+GET /alerts?hubId=1&type=MINIMUM&active=true&page=0&size=20
+Cookie: JSESSIONID=<session-id>
+```
+
+Success (`200 OK`):
+
+```json
+{
+  "content": [
+    {
+      "id": 7,
+      "hub": {
+        "id": 1,
+        "name": "Central Hub"
+      },
+      "limitType": "MINIMUM",
+      "active": true,
+      "raisedAt": "2026-01-02T03:04:05Z",
+      "clearedAt": null
+    }
+  ],
+  "page": 0,
+  "size": 20,
+  "totalElements": 1,
+  "totalPages": 1
+}
+```
+
+`active` is `true` while `clearedAt` is `null`. Cleared alerts remain in the
+response when the `active` filter is omitted or set to `false`. No matching
+alerts returns `200 OK` with an empty `content` array. Responses: `200` success;
+`400` invalid paging or a `hubId` outside the caller's municipality; `403`
+caller is not a fleet operator or has no municipality.
 
 ## Vehicle types
 
@@ -365,7 +464,9 @@ The `hub.name` field contains the hub code.
 ```
 
 The duplicate-serial check excludes the vehicle being updated. A vehicle with
-status `RESERVED` or `IN_USE` cannot be updated.
+status `RESERVED` or `IN_USE` cannot be updated. If the update changes the
+vehicle's hub, occupancy and occupancy alerts are recalculated for both the
+source and destination hubs.
 
 ### Activate or deactivate a vehicle
 
@@ -493,9 +594,11 @@ already assigned to the target hub, or the transfer cannot be persisted.
 ### Delete a vehicle
 
 `DELETE /vehicles/{id}` sets `deleted = true` without removing the row or its
-foreign keys. Soft-deleted vehicles are excluded from vehicle inventory and
-detail lookups, but remain available through `GET /vehicles/{id}/status-history`.
-A vehicle with status `RESERVED` or `IN_USE` cannot be deleted.
+foreign keys. Soft-deleted vehicles are excluded from vehicle inventory,
+hub occupancy, and detail lookups, but remain available through
+`GET /vehicles/{id}/status-history`. Deleting a vehicle recalculates occupancy
+and occupancy alerts for its hub. A vehicle with status `RESERVED` or `IN_USE`
+cannot be deleted.
 
 ## Reservations
 

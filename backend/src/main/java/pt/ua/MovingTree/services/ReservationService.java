@@ -72,7 +72,7 @@ public class ReservationService {
         }
 
         var period = toPeriod(request);
-        var vehicle = vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(request.vehicleId(), municipalityId)
+        var vehicle = vehicleRepository.findForReservation(request.vehicleId(), municipalityId)
                 .orElseThrow(() -> new VehicleNotFoundException(request.vehicleId()));
         var municipality = vehicle.getMunicipality();
         boolean restricted = restrictionRepository.isRestricted(

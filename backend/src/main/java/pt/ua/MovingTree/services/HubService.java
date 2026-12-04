@@ -1,18 +1,24 @@
 package pt.ua.MovingTree.services;
 
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pt.ua.MovingTree.dtos.CreateHubRequest;
 import pt.ua.MovingTree.dtos.HubDetailsResponse;
+import pt.ua.MovingTree.dtos.HubOccupancyOverviewResponse;
 import pt.ua.MovingTree.dtos.HubResponse;
 import pt.ua.MovingTree.dtos.VehicleResponse;
 import pt.ua.MovingTree.entities.Hub;
 import pt.ua.MovingTree.entities.Municipality;
+import pt.ua.MovingTree.entities.OccupancyAlert;
 import pt.ua.MovingTree.exceptions.DuplicateHubNameException;
 import pt.ua.MovingTree.exceptions.HubNotFoundException;
 import pt.ua.MovingTree.repositories.HubRepository;
 import pt.ua.MovingTree.repositories.MunicipalityRepository;
+import pt.ua.MovingTree.repositories.OccupancyAlertRepository;
 import pt.ua.MovingTree.repositories.VehicleRepository;
 import pt.ua.MovingTree.security.CallerGuard;
 
@@ -22,16 +28,19 @@ public class HubService {
     private final HubRepository hubRepository;
     private final MunicipalityRepository municipalityRepository;
     private final VehicleRepository vehicleRepository;
+    private final OccupancyAlertRepository occupancyAlertRepository;
     private final CallerGuard callerGuard;
 
     public HubService(
             HubRepository hubRepository,
             MunicipalityRepository municipalityRepository,
             VehicleRepository vehicleRepository,
+            OccupancyAlertRepository occupancyAlertRepository,
             CallerGuard callerGuard) {
         this.hubRepository = hubRepository;
         this.municipalityRepository = municipalityRepository;
         this.vehicleRepository = vehicleRepository;
+        this.occupancyAlertRepository = occupancyAlertRepository;
         this.callerGuard = callerGuard;
     }
 
@@ -52,6 +61,19 @@ public class HubService {
         Long municipalityId = callerGuard.requireFleetOperator();
         return hubRepository.findAllWithOccupancyByMunicipalityId(municipalityId).stream()
                 .map(HubResponse::from)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<HubOccupancyOverviewResponse> overview() {
+        Long municipalityId = callerGuard.requireFleetOperator();
+        Map<Long, OccupancyAlert> activeAlerts = occupancyAlertRepository
+                .findByHub_Municipality_IdAndClearedAtIsNull(municipalityId)
+                .stream()
+                .collect(Collectors.toMap(
+                        alert -> alert.getHub().getId(), Function.identity(), (first, ignored) -> first));
+        return hubRepository.findOccupancyOverviewByMunicipalityId(municipalityId).stream()
+                .map(row -> HubOccupancyOverviewResponse.from(row, activeAlerts.get(row.id())))
                 .toList();
     }
 
