@@ -4,8 +4,25 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import { mockApi } from '../../test/mockApi'
 import { HubsPage } from './HubsPage'
 
-const central = { id: 1, name: 'Parque Central', latitude: 40.6405, longitude: -8.6538, greenSpace: true, municipality: 'Aveiro', occupancy: 19 }
-const garden = { id: 2, name: 'Jardim Botânico', latitude: 40.6311, longitude: -8.6589, greenSpace: false, municipality: 'Aveiro', occupancy: 0 }
+// Same shape as a GET /hubs item; `garden` covers the "No" green space and an empty hub
+const central = {
+  id: 1,
+  name: 'Parque Central',
+  latitude: 40.6405,
+  longitude: -8.6538,
+  greenSpace: true,
+  municipality: 'Aveiro',
+  occupancy: 19,
+}
+const garden = {
+  id: 2,
+  name: 'Jardim Botânico',
+  latitude: 40.6311,
+  longitude: -8.6589,
+  greenSpace: false,
+  municipality: 'Aveiro',
+  occupancy: 0,
+}
 
 afterEach(() => {
   cleanup()
@@ -18,7 +35,11 @@ describe('HubsPage', () => {
     render(<HubsPage />)
 
     const table = await screen.findByRole('table')
-    expect(within(table).getAllByRole('columnheader').map((th) => th.textContent)).toEqual(['Hub', 'Location', 'Green space', 'Vehicles'])
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((th) => th.textContent),
+    ).toEqual(['Hub', 'Location', 'Green space', 'Vehicles'])
     const [, first, second] = within(table).getAllByRole('row')
     expect(first.textContent).toBe('Parque Central40.6405, -8.6538Yes19')
     expect(second.textContent).toBe('Jardim Botânico40.6311, -8.6589No0')
