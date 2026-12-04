@@ -26,3 +26,7 @@ export function createVehicleType(body: VehicleTypeFields): Promise<VehicleType>
 export function updateVehicleType(id: number, body: VehicleTypeFields): Promise<VehicleType> {
   return request(`/vehicle-types/${id}`, json('PUT', body))
 }
+
+export function deleteVehicleType(id: number): Promise<void> {
+  return request(`/vehicle-types/${id}`, { method: 'DELETE' })
+}

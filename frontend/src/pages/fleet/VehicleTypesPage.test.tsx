@@ -8,7 +8,7 @@ import { VehicleTypesPage } from './VehicleTypesPage'
 const bike = { id: 1, name: 'Electric cargo bike', batteryCapacity: 500, maxLoad: 80, autonomy: 50, municipalityId: 1 }
 
 type Reply = [number, unknown]
-// GET /vehicle-types answers `list`, a POST or PUT answers `saved`
+// GET /vehicle-types answers `list`, a POST, PUT or DELETE answers `saved`
 const mockTypes = (list: Reply, saved: Reply = [200, bike]) => mockApi((_, init) => (init?.method ? saved : list))
 const writes = (fetch: ReturnType<typeof mockApi>) => fetch.mock.calls.filter(([, init]) => init?.method)
 const dialog = () => within(screen.getByRole('dialog'))
@@ -32,7 +32,7 @@ describe('VehicleTypesPage', () => {
     render(<VehicleTypesPage />)
 
     const table = await screen.findByRole('table')
-    expect(within(table).getAllByRole('row')[1].textContent).toBe('Electric cargo bike500 Wh80 kg50 kmEdit')
+    expect(within(table).getAllByRole('row')[1].textContent).toBe('Electric cargo bike500 Wh80 kg50 kmEditDelete')
     expect(screen.getByText('1 records')).toBeTruthy()
     expect(fetch.mock.calls[0][0]).toBe('/api/vehicle-types')
   })
@@ -127,5 +127,50 @@ describe('VehicleTypesPage', () => {
     await userEvent.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(writes(fetch)).toEqual([])
+  })
+
+  it('deletes a type only after it is confirmed', async () => {
+    const fetch = mockApi((_, init) => (init?.method ? Promise.resolve(new Response(null, { status: 204 })) : [200, [bike]]))
+    render(<VehicleTypesPage />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete Electric cargo bike' }))
+
+    const confirm = screen.getByRole('alertdialog')
+    expect(confirm.textContent).toContain('Delete Electric cargo bike from the catalogue?')
+    expect(writes(fetch)).toEqual([])
+
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Yes, delete' }))
+    await vi.waitFor(() => expect(fetch.mock.calls.filter(([, i]) => !i?.method)).toHaveLength(2))
+    const [[url, init]] = writes(fetch)
+    expect([url, init!.method]).toEqual(['/api/vehicle-types/1', 'DELETE'])
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+
+  it('keeps the type when the deletion is cancelled', async () => {
+    const fetch = mockTypes([200, [bike]])
+    render(<VehicleTypesPage />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete Electric cargo bike' }))
+    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Cancel' }))
+
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(writes(fetch)).toEqual([])
+  })
+
+  it('explains that a type still used by vehicles cannot be deleted', async () => {
+    mockTypes([200, [bike]], [409, { message: 'Vehicle type is in use and cannot be deleted', fieldErrors: {} }])
+    render(<VehicleTypesPage />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete Electric cargo bike' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, delete' }))
+
+    expect((await screen.findByRole('alert')).textContent).toBe("Electric cargo bike is still used by vehicles, so it can't be deleted.")
+    expect(screen.getByText('Electric cargo bike')).toBeTruthy()
+  })
+
+  it('shows other delete failures as they come', async () => {
+    mockTypes([200, [bike]], [500, { message: 'Server error' }])
+    render(<VehicleTypesPage />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete Electric cargo bike' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, delete' }))
+
+    expect((await screen.findByRole('alert')).textContent).toBe('Server error')
   })
 })
