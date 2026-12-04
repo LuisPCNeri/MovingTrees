@@ -74,6 +74,7 @@ Errors use this response body:
 | `GET` | `/hubs/overview` | View occupancy, limits, and active alerts for the caller's hubs | `200` |
 | `GET` | `/hubs/{id}` | Get a hub and its assigned vehicles | `200` |
 | `PUT` | `/hubs/{id}` | Update a hub | `200` |
+| `GET` | `/alerts` | List active and historical occupancy alerts | `200` |
 | `POST` | `/vehicles/{id}/transfer` | Transfer an idle vehicle to another hub | `200` |
 | `GET` | `/internal/simulator/fleet` | Fleet snapshot for the simulator | `200` |
 | `POST` | `/users` | Create a user | `201` |
@@ -282,6 +283,63 @@ including the current `occupancy`.
 Responses: `200` success; `400` invalid or missing fields; `403` caller is not
 a fleet operator or has no municipality; `404` hub does not exist in the
 caller's municipality; `409` name already exists in the caller's municipality.
+
+## Occupancy alerts
+
+Occupancy alerts require the `FLEET_OPERATOR` session role. The municipality is
+taken from the session, so the response only contains alerts for hubs in the
+caller's municipality.
+
+### List occupancy alerts
+
+`GET /alerts` returns active and historical alerts. Historical alerts are
+retained after they are cleared. The response is paged and ordered by
+`raisedAt` descending, then by alert `id` descending.
+
+| Query parameter | Description |
+| --- | --- |
+| `hubId` | Filter by hub in the caller's municipality |
+| `type` | One of `MINIMUM`, `MAXIMUM` |
+| `active` | `true` for active alerts, `false` for cleared alerts; omit for both |
+| `page` | Zero-based page number; default `0` |
+| `size` | Page size from `1` to `100`; default `20` |
+
+Request:
+
+```http
+GET /alerts?hubId=1&type=MINIMUM&active=true&page=0&size=20
+Cookie: JSESSIONID=<session-id>
+```
+
+Success (`200 OK`):
+
+```json
+{
+  "content": [
+    {
+      "id": 7,
+      "hub": {
+        "id": 1,
+        "name": "Central Hub"
+      },
+      "limitType": "MINIMUM",
+      "active": true,
+      "raisedAt": "2026-01-02T03:04:05Z",
+      "clearedAt": null
+    }
+  ],
+  "page": 0,
+  "size": 20,
+  "totalElements": 1,
+  "totalPages": 1
+}
+```
+
+`active` is `true` while `clearedAt` is `null`. Cleared alerts remain in the
+response when the `active` filter is omitted or set to `false`. No matching
+alerts returns `200 OK` with an empty `content` array. Responses: `200` success;
+`400` invalid paging or a `hubId` outside the caller's municipality; `403`
+caller is not a fleet operator or has no municipality.
 
 ## Vehicle types
 
