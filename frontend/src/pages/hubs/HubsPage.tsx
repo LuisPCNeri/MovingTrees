@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
+import { Plus } from 'lucide-react'
 import { AdminLayout } from '../../components/AdminLayout'
+import { BUTTON_PRIMARY } from '../../components/styles'
 import { CELL, Table } from '../../components/Table'
 import { listHubs, type Hub } from '../../api/hubs'
 
@@ -19,8 +21,16 @@ export function HubsPage() {
 
   return (
     <AdminLayout active="Hubs" breadcrumb="Municipality / Hubs">
-      <h1 className="text-3xl font-bold tracking-tight">Connected hubs</h1>
-      <p className="mt-3 text-sm text-slate-600">Distribute vehicles to meet each team's demand.</p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">Connected hubs</h1>
+          <p className="mt-3 text-sm text-slate-600">Distribute vehicles to meet each team's demand.</p>
+        </div>
+        <a href="/hubs/new" className={BUTTON_PRIMARY}>
+          <Plus className="size-4" aria-hidden />
+          New hub
+        </a>
+      </div>
 
       <section aria-labelledby="hubs" className="mt-7 rounded-xl border border-slate-200 bg-white shadow-sm">
         <div className="flex items-center justify-between px-5 py-5">

@@ -46,10 +46,11 @@ describe('HubsPage', () => {
     expect(fetch.mock.calls[0][0]).toBe('/api/hubs')
   })
 
-  it('links each hub to its page', async () => {
+  it('links each hub to its page and to the registration form', async () => {
     mockApi(() => [200, [central]])
     render(<HubsPage />)
     expect((await screen.findByRole('link', { name: 'Parque Central' })).getAttribute('href')).toBe('/hubs/1')
+    expect(screen.getByRole('link', { name: 'New hub' }).getAttribute('href')).toBe('/hubs/new')
   })
 
   it('says when there are no hubs', async () => {
