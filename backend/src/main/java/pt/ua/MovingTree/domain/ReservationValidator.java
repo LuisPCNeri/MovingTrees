@@ -8,7 +8,7 @@ import pt.ua.MovingTree.exceptions.ReservationRuleViolationException;
 public class ReservationValidator {
     public void validate(
             boolean vehicleActive,
-            VehicleStatus vehicleStatus,
+            VehicleStatus vehicleStatus,   
             Double batteryPercent,
             boolean vehicleTypeRestricted,
             ReservationPeriod period,
