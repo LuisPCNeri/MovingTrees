@@ -8,6 +8,7 @@ import { NewVehiclePage } from './pages/fleet/NewVehiclePage'
 import { VehiclePage } from './pages/fleet/VehiclePage'
 import { VehiclesPage } from './pages/fleet/VehiclesPage'
 import { VehicleTypesPage } from './pages/fleet/VehicleTypesPage'
+import { AlertsPage } from './pages/alerts/AlertsPage'
 import { HubsOverviewPage } from './pages/hubs/HubsOverviewPage'
 import { HubPage } from './pages/hubs/HubPage'
 import { HubsPage } from './pages/hubs/HubsPage'
@@ -24,6 +25,7 @@ export default function App() {
   if (path === '/admin/users/new') return <NewUserPage />
   const detail = path.match(/^\/admin\/users\/([^/]+)$/)
   if (detail) return <UserDetailPage id={detail[1]} />
+  if (path === '/alerts') return <AlertsPage />
   if (path === '/hubs') return <HubsPage />
   if (path === '/hubs/new') return <NewHubPage />
   if (path === '/hubs/overview') return <HubsOverviewPage />
