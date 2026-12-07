@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import pt.ua.MovingTree.domain.ReservationPeriod;
 import pt.ua.MovingTree.entities.Reservation;
 import pt.ua.MovingTree.enums.ReservationStatus;
 
@@ -36,4 +37,19 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
             where r.status = 'CONFIRMED' and r.endAt <= :now
             """)
     List<Reservation> findConfirmedEndedAt(@Param("now") Instant now);
+
+    @Query("""
+            select new pt.ua.MovingTree.domain.ReservationPeriod(r.startAt, r.endAt)
+            from Reservation r
+            where r.vehicle.id = :vehicleId
+              and r.status in :statuses
+              and r.startAt < :to
+              and r.endAt > :from
+            order by r.startAt asc, r.endAt asc
+            """)
+    List<ReservationPeriod> findBookedPeriods(
+            @Param("vehicleId") Long vehicleId,
+            @Param("from") Instant from,
+            @Param("to") Instant to,
+            @Param("statuses") List<ReservationStatus> statuses);
 }

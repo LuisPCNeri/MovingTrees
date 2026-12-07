@@ -35,6 +35,13 @@ public class CallerGuard {
         return callerContext.municipalityId();
     }
 
+    public Long requireFieldWorkerAccess() {
+        if (callerContext.role() != AppUserRole.FIELD_WORKER || callerContext.municipalityId() == null) {
+            throw new ForbiddenOperationException("Only field workers can access vehicle availability");
+        }
+        return callerContext.municipalityId();
+    }
+
     public Long requireCallerUserId() {
         Long userId = callerContext.userId();
         if (userId == null) {
