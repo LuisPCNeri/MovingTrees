@@ -21,6 +21,7 @@ import pt.ua.MovingTree.enums.VehicleStatus;
 import pt.ua.MovingTree.exceptions.ForbiddenOperationException;
 import pt.ua.MovingTree.exceptions.InvalidReservationPeriodException;
 import pt.ua.MovingTree.exceptions.ReservationConflictException;
+import pt.ua.MovingTree.exceptions.ReservationNotFoundException;
 import pt.ua.MovingTree.exceptions.VehicleNotFoundException;
 import pt.ua.MovingTree.repositories.AppUserRepository;
 import pt.ua.MovingTree.repositories.ReservationRepository;
@@ -83,6 +84,18 @@ public class ReservationService {
         Instant now = clock.instant();
         ReservationPeriod period = toPeriod(now, now.plusSeconds(request.durationMinutes() * 60L));
         return createReservation(request.vehicleId(), period, true);
+    }
+
+    @Transactional(readOnly = true)
+    public ReservationResponse getById(Long id) {
+        CallerGuard.CallerIdentity caller = callerGuard.requireReservationViewer();
+        Reservation reservation = reservationRepository.findWithDetailsByIdAndMunicipality_Id(id, caller.municipalityId())
+                .orElseThrow(() -> new ReservationNotFoundException(id));
+        if (caller.role() == AppUserRole.FIELD_WORKER
+                && !reservation.getUser().getId().equals(caller.userId())) {
+            throw new ForbiddenOperationException("You do not have permission to view this reservation");
+        }
+        return ReservationResponse.from(reservation);
     }
 
     private ReservationResponse createReservation(

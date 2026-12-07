@@ -33,6 +33,7 @@ import pt.ua.MovingTree.exceptions.VehicleNotFoundException;
 import pt.ua.MovingTree.exceptions.VehicleInUseException;
 import pt.ua.MovingTree.exceptions.InvalidReservationPeriodException;
 import pt.ua.MovingTree.exceptions.ReservationConflictException;
+import pt.ua.MovingTree.exceptions.ReservationNotFoundException;
 import pt.ua.MovingTree.exceptions.ReservationRuleViolationException;
 
 @RestControllerAdvice
@@ -92,7 +93,8 @@ public class ApiExceptionHandler {
         UserNotFoundException.class,
         VehicleTypeNotFoundException.class,
         VehicleNotFoundException.class,
-        HubNotFoundException.class
+        HubNotFoundException.class,
+        ReservationNotFoundException.class
     })
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public ApiError handleNotFound(RuntimeException exception) {
