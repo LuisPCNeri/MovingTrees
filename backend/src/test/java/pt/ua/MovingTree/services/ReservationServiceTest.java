@@ -21,8 +21,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
 import pt.ua.MovingTree.domain.ReservationValidator;
+import pt.ua.MovingTree.dtos.CreateReservationRequest;
 import pt.ua.MovingTree.dtos.ReservationResponse;
 import pt.ua.MovingTree.dtos.StartImmediateReservationRequest;
 import pt.ua.MovingTree.entities.AppUser;
@@ -36,9 +38,11 @@ import pt.ua.MovingTree.enums.AppUserRole;
 import pt.ua.MovingTree.enums.AppUserStatus;
 import pt.ua.MovingTree.enums.ReservationStatus;
 import pt.ua.MovingTree.enums.VehicleStatus;
+import pt.ua.MovingTree.exceptions.ForbiddenOperationException;
 import pt.ua.MovingTree.exceptions.InvalidReservationPeriodException;
 import pt.ua.MovingTree.exceptions.ReservationConflictException;
 import pt.ua.MovingTree.exceptions.ReservationRuleViolationException;
+import pt.ua.MovingTree.exceptions.VehicleNotFoundException;
 import pt.ua.MovingTree.repositories.AppUserRepository;
 import pt.ua.MovingTree.repositories.ReservationRepository;
 import pt.ua.MovingTree.repositories.TeamVehicleTypeRestrictionRepository;
@@ -159,6 +163,124 @@ class ReservationServiceTest {
                 () -> service.startImmediate(new StartImmediateReservationRequest(10L, 0)));
 
         verify(vehicleRepository, never()).findForReservation(any(), any());
+    }
+
+    @Test
+    @DisplayName("Synchronizes stale reserved status before starting an immediate use")
+    void synchronizesStaleReservedVehicleBeforeImmediateUse() {
+        Fixture fixture = stubValidImmediateFixture(80.0);
+        fixture.vehicle().changeStatus(VehicleStatus.RESERVED);
+        doAnswer(invocation -> {
+            fixture.vehicle().changeStatus(VehicleStatus.AVAILABLE);
+            return null;
+        }).when(lifecycleScheduler).synchronize(NOW);
+        when(reservationRepository.existsOverlapping(
+                eq(10L), eq(NOW), eq(NOW.plus(Duration.ofMinutes(30))), any()))
+                .thenReturn(false);
+        when(reservationRepository.saveAndFlush(any(Reservation.class))).thenAnswer(invocation -> {
+            Reservation saved = invocation.getArgument(0);
+            ReflectionTestUtils.setField(saved, "id", 101L);
+            ReflectionTestUtils.setField(saved, "createdAt", NOW);
+            return saved;
+        });
+        doAnswer(invocation -> {
+            Vehicle updated = invocation.getArgument(0);
+            updated.changeStatus(invocation.getArgument(1));
+            return null;
+        }).when(vehicleLifecycleService).changeStatus(any(Vehicle.class), any(VehicleStatus.class), any());
+
+        ReservationResponse response = service.startImmediate(new StartImmediateReservationRequest(10L, 30));
+
+        assertEquals(101L, response.id());
+        assertEquals(VehicleStatus.RESERVED, fixture.vehicle().getStatus());
+        verify(lifecycleScheduler).synchronize(NOW);
+        verify(vehicleLifecycleService)
+                .changeStatus(fixture.vehicle(), VehicleStatus.RESERVED, "Immediate use started");
+    }
+
+    @Test
+    @DisplayName("Translates database exclusion constraint violations into reservation conflicts")
+    void translatesConstraintViolationToConflict() {
+        stubValidImmediateFixture(80.0);
+        when(reservationRepository.existsOverlapping(
+                eq(10L), eq(NOW), eq(NOW.plus(Duration.ofMinutes(30))), any()))
+                .thenReturn(false);
+        when(reservationRepository.saveAndFlush(any(Reservation.class)))
+                .thenThrow(new DataIntegrityViolationException("ex_reservation_vehicle_period"));
+
+        assertThrows(
+                ReservationConflictException.class,
+                () -> service.startImmediate(new StartImmediateReservationRequest(10L, 30)));
+
+        verify(vehicleLifecycleService, never()).changeStatus(any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("Rejects inactive field workers before loading the vehicle")
+    void rejectsInactiveFieldWorker() {
+        Municipality municipality = new Municipality("Aveiro");
+        ReflectionTestUtils.setField(municipality, "id", 1L);
+        Team team = new Team(municipality, "North");
+        ReflectionTestUtils.setField(team, "id", 2L);
+        AppUser inactive = new AppUser(municipality, team, "Paulo", "paulo", "hash", AppUserRole.FIELD_WORKER);
+        ReflectionTestUtils.setField(inactive, "id", 5L);
+
+        when(callerGuard.requireFieldWorker()).thenReturn(1L);
+        when(callerGuard.requireCallerUserId()).thenReturn(5L);
+        when(userRepository.findByMunicipality_IdAndId(1L, 5L)).thenReturn(Optional.of(inactive));
+
+        assertThrows(
+                ForbiddenOperationException.class,
+                () -> service.startImmediate(new StartImmediateReservationRequest(10L, 30)));
+
+        verify(vehicleRepository, never()).findForReservation(any(), any());
+    }
+
+    @Test
+    @DisplayName("Rejects missing or foreign-municipality vehicle")
+    void rejectsMissingVehicle() {
+        Municipality municipality = new Municipality("Aveiro");
+        ReflectionTestUtils.setField(municipality, "id", 1L);
+        Team team = new Team(municipality, "North");
+        ReflectionTestUtils.setField(team, "id", 2L);
+        AppUser user = new AppUser(municipality, team, "Paulo", "paulo", "hash", AppUserRole.FIELD_WORKER);
+        user.changeStatus(AppUserStatus.ACTIVE);
+        ReflectionTestUtils.setField(user, "id", 5L);
+
+        when(callerGuard.requireFieldWorker()).thenReturn(1L);
+        when(callerGuard.requireCallerUserId()).thenReturn(5L);
+        when(userRepository.findByMunicipality_IdAndId(1L, 5L)).thenReturn(Optional.of(user));
+        when(vehicleRepository.findForReservation(10L, 1L)).thenReturn(Optional.empty());
+
+        assertThrows(
+                VehicleNotFoundException.class,
+                () -> service.startImmediate(new StartImmediateReservationRequest(10L, 30)));
+    }
+
+    @Test
+    @DisplayName("Creates a scheduled reservation and synchronizes the scheduler using injected Clock")
+    void createsScheduledReservationUsingInjectedClock() {
+        Fixture fixture = stubValidImmediateFixture(80.0);
+        Instant start = NOW.plus(Duration.ofMinutes(30));
+        Instant end = NOW.plus(Duration.ofMinutes(90));
+        when(reservationRepository.existsOverlapping(eq(10L), eq(start), eq(end), any()))
+                .thenReturn(false);
+        when(reservationRepository.saveAndFlush(any(Reservation.class))).thenAnswer(invocation -> {
+            Reservation saved = invocation.getArgument(0);
+            ReflectionTestUtils.setField(saved, "id", 77L);
+            ReflectionTestUtils.setField(saved, "createdAt", NOW);
+            return saved;
+        });
+
+        ReservationResponse response = service.create(new CreateReservationRequest(10L, start, end));
+
+        assertEquals(77L, response.id());
+        assertEquals(ReservationStatus.CONFIRMED, response.status());
+        assertEquals(start, response.startAt());
+        assertEquals(end, response.endAt());
+        assertEquals(VehicleStatus.AVAILABLE, fixture.vehicle().getStatus());
+        verify(lifecycleScheduler).synchronize(NOW);
+        verify(vehicleLifecycleService, never()).changeStatus(any(), any(), any());
     }
 
     private Fixture stubValidImmediateFixture(double batteryLevel) {
