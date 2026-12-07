@@ -86,6 +86,7 @@ Errors use this response body:
 | `GET` | `/teams` | List the municipality's teams | `200` |
 | `POST` | `/reservations` | Create a scheduled reservation | `201` |
 | `POST` | `/reservations/immediate` | Start an immediate use reservation | `201` |
+| `GET` | `/reservations` | List the caller's reservations | `200` |
 | `GET` | `/reservations/{id}` | View reservation details | `200` |
 
 ## Hubs
@@ -720,6 +721,14 @@ Cookie: JSESSIONID=<session-id>
 
 `vehicleId` and `durationMinutes` must both be positive. Returns `201 Created`
 with the same `ReservationResponse` body.
+
+### List my reservations
+
+`GET /reservations` returns a paginated list (`PagedResponse<ReservationResponse>`)
+of the authenticated `FIELD_WORKER`'s reservations in their municipality,
+ordered by `startAt` descending. Supports optional `status` (`CONFIRMED`,
+`IN_PROGRESS`, `COMPLETED`, `CANCELLED`, `EXPIRED`), `page` (default `0`), and
+`size` (default `20`, max `100`) query parameters.
 
 ### View reservation details
 
