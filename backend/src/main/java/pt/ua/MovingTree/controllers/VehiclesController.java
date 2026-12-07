@@ -1,6 +1,7 @@
 package pt.ua.MovingTree.controllers;
 
 import jakarta.validation.Valid;
+import java.time.Instant;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -18,9 +19,11 @@ import pt.ua.MovingTree.dtos.VehicleResponse;
 import pt.ua.MovingTree.dtos.PagedResponse;
 import pt.ua.MovingTree.dtos.UpdateVehicleActivationRequest;
 import pt.ua.MovingTree.dtos.UpdateVehicleRequest;
+import pt.ua.MovingTree.dtos.VehicleAvailabilityResponse;
 import pt.ua.MovingTree.dtos.VehicleStatusHistoryResponse;
 import pt.ua.MovingTree.dtos.TransferVehicleRequest;
 import pt.ua.MovingTree.enums.VehicleStatus;
+import pt.ua.MovingTree.services.VehicleAvailabilityService;
 import pt.ua.MovingTree.services.VehicleService;
 import pt.ua.MovingTree.services.VehicleStatusHistoryService;
 
@@ -29,11 +32,15 @@ import pt.ua.MovingTree.services.VehicleStatusHistoryService;
 public class VehiclesController {
     private final VehicleService vehicleService;
     private final VehicleStatusHistoryService statusHistoryService;
+    private final VehicleAvailabilityService availabilityService;
 
     public VehiclesController(
-            VehicleService vehicleService, VehicleStatusHistoryService statusHistoryService) {
+            VehicleService vehicleService,
+            VehicleStatusHistoryService statusHistoryService,
+            VehicleAvailabilityService availabilityService) {
         this.vehicleService = vehicleService;
         this.statusHistoryService = statusHistoryService;
+        this.availabilityService = availabilityService;
     }
 
     @PostMapping
@@ -63,6 +70,14 @@ public class VehiclesController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         return statusHistoryService.list(id, page, size);
+    }
+
+    @GetMapping("/{id}/availability")
+    public VehicleAvailabilityResponse availability(
+            @PathVariable Long id,
+            @RequestParam Instant from,
+            @RequestParam Instant to) {
+        return availabilityService.getAvailability(id, from, to);
     }
 
     @PutMapping("/{id}")

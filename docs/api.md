@@ -65,6 +65,7 @@ Errors use this response body:
 | `GET` | `/vehicles` | List the municipality's vehicles | `200` |
 | `GET` | `/vehicles/{id}` | Get a vehicle | `200` |
 | `GET` | `/vehicles/{id}/status-history` | View a vehicle's status history | `200` |
+| `GET` | `/vehicles/{id}/availability` | List booked intervals for a vehicle | `200` |
 | `PUT` | `/vehicles/{id}` | Update a vehicle | `200` |
 | `PATCH` | `/vehicles/{id}/activation` | Activate or deactivate a vehicle | `200` |
 | `DELETE` | `/vehicles/{id}` | Soft-delete an idle vehicle | `204` |
@@ -84,6 +85,9 @@ Errors use this response body:
 | `PATCH` | `/users/{id}/status` | Activate or deactivate a user | `200` |
 | `GET` | `/teams` | List the municipality's teams | `200` |
 | `POST` | `/reservations` | Create a scheduled reservation | `201` |
+| `POST` | `/reservations/immediate` | Start an immediate use reservation | `201` |
+| `GET` | `/reservations` | List the caller's reservations | `200` |
+| `GET` | `/reservations/{id}` | View reservation details | `200` |
 
 ## Hubs
 
@@ -591,6 +595,37 @@ is not a fleet operator or has no municipality; `404` vehicle or target hub is
 not found in the caller's municipality; `409` vehicle is reserved/in use,
 already assigned to the target hub, or the transfer cannot be persisted.
 
+### Check a vehicle's availability
+
+`GET /vehicles/{id}/availability` returns the vehicle's booked intervals for a
+requested `[from, to)` UTC range, used by the reservation period picker. It
+requires a `FIELD_WORKER` session in the vehicle's municipality.
+
+| Query parameter | Description |
+| --- | --- |
+| `from` | Required ISO-8601 instant marking the inclusive range start |
+| `to` | Required ISO-8601 instant marking the exclusive range end (`from < to`) |
+
+Only active reservations (`CONFIRMED` and `IN_PROGRESS`) are included;
+`CANCELLED`, `EXPIRED`, and `COMPLETED` reservations are excluded. Intervals are
+clipped to `[from, to)`, sorted chronologically, and adjacent or overlapping
+booked periods are merged. Soft-deleted or foreign-municipality vehicles return
+`404`.
+
+```json
+{
+  "vehicleId": 10,
+  "from": "2030-01-01T09:00:00Z",
+  "to": "2030-01-01T17:00:00Z",
+  "bookedIntervals": [
+    {
+      "startAt": "2030-01-01T10:00:00Z",
+      "endAt": "2030-01-01T12:00:00Z"
+    }
+  ]
+}
+```
+
 ### Delete a vehicle
 
 `DELETE /vehicles/{id}` sets `deleted = true` without removing the row or its
@@ -662,6 +697,46 @@ Success (`201 Created`) returns:
 A future reservation leaves the vehicle's lifecycle status unchanged until its
 window starts. The scheduled lifecycle job changes it to `RESERVED` at the start
 and back to `AVAILABLE` at the end.
+
+### Start an immediate use
+
+`POST /reservations/immediate` creates a reservation starting at the server's
+current UTC time for the requested `durationMinutes` and immediately transitions
+the vehicle status to `RESERVED`. It enforces the same `FIELD_WORKER` role,
+municipality scope, validation rules (`422`), and overlap checks (`409`, including
+conflicts with existing future reservations) as `POST /reservations`.
+
+```http
+POST /reservations/immediate
+Content-Type: application/json
+Cookie: JSESSIONID=<session-id>
+```
+
+```json
+{
+  "vehicleId": 10,
+  "durationMinutes": 45
+}
+```
+
+`vehicleId` and `durationMinutes` must both be positive. Returns `201 Created`
+with the same `ReservationResponse` body.
+
+### List my reservations
+
+`GET /reservations` returns a paginated list (`PagedResponse<ReservationResponse>`)
+of the authenticated `FIELD_WORKER`'s reservations in their municipality,
+ordered by `startAt` descending. Supports optional `status` (`CONFIRMED`,
+`IN_PROGRESS`, `COMPLETED`, `CANCELLED`, `EXPIRED`), `page` (default `0`), and
+`size` (default `20`, max `100`) query parameters.
+
+### View reservation details
+
+`GET /reservations/{id}` returns the `ReservationResponse` for a reservation in
+the caller's municipality. It is visible to the `FIELD_WORKER` who owns the
+reservation and to `FLEET_OPERATOR` callers in the same municipality. Requests
+from another field worker, unauthorized roles, or unauthenticated callers return
+`403`; missing or foreign-municipality reservations return `404`.
 
 ## Fleet summary
 
