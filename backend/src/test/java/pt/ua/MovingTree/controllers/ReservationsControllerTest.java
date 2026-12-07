@@ -19,8 +19,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import pt.ua.MovingTree.dtos.ReservationResponse;
 import pt.ua.MovingTree.dtos.StartImmediateReservationRequest;
 import pt.ua.MovingTree.enums.ReservationStatus;
+import pt.ua.MovingTree.exceptions.ForbiddenOperationException;
 import pt.ua.MovingTree.exceptions.ReservationConflictException;
 import pt.ua.MovingTree.exceptions.ReservationRuleViolationException;
+import pt.ua.MovingTree.exceptions.VehicleNotFoundException;
 import pt.ua.MovingTree.services.ReservationService;
 
 @WebMvcTest(controllers = ReservationsController.class)
@@ -116,5 +118,33 @@ class ReservationsControllerTest {
                 .andExpect(jsonPath("$.fieldErrors.durationMinutes").exists());
 
         verifyNoInteractions(reservationService);
+    }
+
+    @Test
+    @DisplayName("POST /reservations/immediate returns 403 Forbidden for unauthorized callers")
+    void immediateReturns403ForForbiddenCaller() throws Exception {
+        when(reservationService.startImmediate(any(StartImmediateReservationRequest.class)))
+                .thenThrow(new ForbiddenOperationException("Only field workers can reserve vehicles"));
+
+        mockMvc.perform(post("/reservations/immediate")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"vehicleId":10,"durationMinutes":45}
+                                """))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("POST /reservations/immediate returns 404 Not Found when vehicle does not exist")
+    void immediateReturns404ForMissingVehicle() throws Exception {
+        when(reservationService.startImmediate(any(StartImmediateReservationRequest.class)))
+                .thenThrow(new VehicleNotFoundException(10L));
+
+        mockMvc.perform(post("/reservations/immediate")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"vehicleId":10,"durationMinutes":45}
+                                """))
+                .andExpect(status().isNotFound());
     }
 }
