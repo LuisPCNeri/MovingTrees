@@ -3,6 +3,8 @@ package pt.ua.MovingTree.repositories;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -41,6 +43,14 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
 
     @EntityGraph(attributePaths = {"vehicle", "vehicle.vehicleType", "vehicle.hub", "user", "team"})
     Optional<Reservation> findWithDetailsByIdAndMunicipality_Id(Long id, Long municipalityId);
+
+    @EntityGraph(attributePaths = {"vehicle", "vehicle.vehicleType", "vehicle.hub", "user", "team"})
+    Page<Reservation> findAllByMunicipality_IdAndUser_IdOrderByStartAtDescIdDesc(
+            Long municipalityId, Long userId, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"vehicle", "vehicle.vehicleType", "vehicle.hub", "user", "team"})
+    Page<Reservation> findAllByMunicipality_IdAndUser_IdAndStatusOrderByStartAtDescIdDesc(
+            Long municipalityId, Long userId, ReservationStatus status, Pageable pageable);
 
     @Query("""
             select new pt.ua.MovingTree.domain.ReservationPeriod(r.startAt, r.endAt)

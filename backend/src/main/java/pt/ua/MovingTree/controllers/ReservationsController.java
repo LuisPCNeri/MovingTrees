@@ -7,11 +7,14 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import pt.ua.MovingTree.dtos.CreateReservationRequest;
+import pt.ua.MovingTree.dtos.PagedResponse;
 import pt.ua.MovingTree.dtos.ReservationResponse;
 import pt.ua.MovingTree.dtos.StartImmediateReservationRequest;
+import pt.ua.MovingTree.enums.ReservationStatus;
 import pt.ua.MovingTree.services.ReservationService;
 
 @RestController
@@ -33,6 +36,14 @@ public class ReservationsController {
     @ResponseStatus(HttpStatus.CREATED)
     public ReservationResponse startImmediate(@Valid @RequestBody StartImmediateReservationRequest request) {
         return reservationService.startImmediate(request);
+    }
+
+    @GetMapping
+    public PagedResponse<ReservationResponse> listMine(
+            @RequestParam(required = false) ReservationStatus status,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return reservationService.listMine(status, page, size);
     }
 
     @GetMapping("/{id}")

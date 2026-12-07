@@ -5,11 +5,14 @@ import java.time.Instant;
 import java.util.List;
 import jakarta.persistence.EntityManager;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pt.ua.MovingTree.domain.ReservationPeriod;
 import pt.ua.MovingTree.domain.ReservationValidator;
 import pt.ua.MovingTree.dtos.CreateReservationRequest;
+import pt.ua.MovingTree.dtos.PagedResponse;
 import pt.ua.MovingTree.dtos.ReservationResponse;
 import pt.ua.MovingTree.dtos.StartImmediateReservationRequest;
 import pt.ua.MovingTree.entities.AppUser;
@@ -19,6 +22,7 @@ import pt.ua.MovingTree.enums.AppUserStatus;
 import pt.ua.MovingTree.enums.ReservationStatus;
 import pt.ua.MovingTree.enums.VehicleStatus;
 import pt.ua.MovingTree.exceptions.ForbiddenOperationException;
+import pt.ua.MovingTree.exceptions.InvalidPagingException;
 import pt.ua.MovingTree.exceptions.InvalidReservationPeriodException;
 import pt.ua.MovingTree.exceptions.ReservationConflictException;
 import pt.ua.MovingTree.exceptions.ReservationNotFoundException;
@@ -32,6 +36,7 @@ import pt.ua.MovingTree.security.CallerGuard;
 @Service
 @Transactional
 public class ReservationService {
+    public static final int MAX_PAGE_SIZE = 100;
     private static final List<ReservationStatus> ACTIVE_STATUSES =
             List.of(ReservationStatus.CONFIRMED, ReservationStatus.IN_PROGRESS);
 
@@ -74,6 +79,9 @@ public class ReservationService {
 
     public ReservationResponse create(CreateReservationRequest request) {
         ReservationPeriod period = toPeriod(request.startAt(), request.endAt());
+        if (period.startAt().isBefore(clock.instant())) {
+            throw new InvalidReservationPeriodException("Reservation startAt cannot be in the past");
+        }
         return createReservation(request.vehicleId(), period, false);
     }
 
@@ -84,6 +92,25 @@ public class ReservationService {
         Instant now = clock.instant();
         ReservationPeriod period = toPeriod(now, now.plusSeconds(request.durationMinutes() * 60L));
         return createReservation(request.vehicleId(), period, true);
+    }
+
+    @Transactional(readOnly = true)
+    public PagedResponse<ReservationResponse> listMine(ReservationStatus status, int page, int size) {
+        if (page < 0) {
+            throw new InvalidPagingException("page must be greater than or equal to 0");
+        }
+        if (size < 1 || size > MAX_PAGE_SIZE) {
+            throw new InvalidPagingException("size must be between 1 and " + MAX_PAGE_SIZE);
+        }
+        Long municipalityId = callerGuard.requireFieldWorker();
+        Long userId = callerGuard.requireCallerUserId();
+        PageRequest pageRequest = PageRequest.of(page, size);
+        Page<Reservation> reservations = status == null
+                ? reservationRepository.findAllByMunicipality_IdAndUser_IdOrderByStartAtDescIdDesc(
+                        municipalityId, userId, pageRequest)
+                : reservationRepository.findAllByMunicipality_IdAndUser_IdAndStatusOrderByStartAtDescIdDesc(
+                        municipalityId, userId, status, pageRequest);
+        return PagedResponse.from(reservations.map(ReservationResponse::from));
     }
 
     @Transactional(readOnly = true)
