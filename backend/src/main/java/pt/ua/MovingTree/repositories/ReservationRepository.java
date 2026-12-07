@@ -2,6 +2,7 @@ package pt.ua.MovingTree.repositories;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -37,6 +38,9 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
             where r.status = 'CONFIRMED' and r.endAt <= :now
             """)
     List<Reservation> findConfirmedEndedAt(@Param("now") Instant now);
+
+    @EntityGraph(attributePaths = {"vehicle", "vehicle.vehicleType", "vehicle.hub", "user", "team"})
+    Optional<Reservation> findWithDetailsByIdAndMunicipality_Id(Long id, Long municipalityId);
 
     @Query("""
             select new pt.ua.MovingTree.domain.ReservationPeriod(r.startAt, r.endAt)
