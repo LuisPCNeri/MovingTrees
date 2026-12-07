@@ -41,6 +41,8 @@ pnpm-debug.log*
 # Testing
 coverage/
 .pytest_cache/
+/reports/
+/frontend/reports/
 
 # Python
 .agent_tools/

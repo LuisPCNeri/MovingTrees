@@ -64,7 +64,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --ignore-scripts
       - run: npm run lint
-      - run: npm test -- --reporter=default --reporter=junit --outputFile.junit=reports/vitest.xml
+      - run: npm test -- --reporter=default --reporter=./src/test/xray-reporter.ts
       - run: npm run test:e2e:install -- --with-deps
       - run: npm run test:e2e
       - run: npm run build
@@ -119,6 +119,7 @@ jobs:
           path: |
             backend/target/surefire-reports
             backend/target/failsafe-reports
+            backend/target/xray-reports
           if-no-files-found: ignore
   simulator:
     name: Simulator

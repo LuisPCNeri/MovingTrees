@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test'
 import { routeHubs } from './fleet'
+import { cover } from './xray'
 
-test('lists the hubs with their vehicle counts and links', async ({ page }) => {
+test('lists the hubs with their vehicle counts and links', async ({ page }, testInfo) => {
+  cover(testInfo, 'MT-33')
   await routeHubs(page)
   await page.goto('/hubs')
 

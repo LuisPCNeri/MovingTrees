@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
+import { cover } from './xray'
 
-test('creates a user with the right payload and goes back to the list', async ({ page }) => {
+test('creates a user with the right payload and goes back to the list', async ({ page }, testInfo) => {
+  cover(testInfo, 'MT-29')
   let payload: unknown
   await page.route('**/api/users', (route) => {
     payload = route.request().postDataJSON()
