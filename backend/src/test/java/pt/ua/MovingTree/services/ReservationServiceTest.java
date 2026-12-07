@@ -1,12 +1,14 @@
 package pt.ua.MovingTree.services;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import jakarta.persistence.EntityManager;
@@ -41,6 +43,7 @@ import pt.ua.MovingTree.enums.VehicleStatus;
 import pt.ua.MovingTree.exceptions.ForbiddenOperationException;
 import pt.ua.MovingTree.exceptions.InvalidReservationPeriodException;
 import pt.ua.MovingTree.exceptions.ReservationConflictException;
+import pt.ua.MovingTree.exceptions.ReservationNotFoundException;
 import pt.ua.MovingTree.exceptions.ReservationRuleViolationException;
 import pt.ua.MovingTree.exceptions.VehicleNotFoundException;
 import pt.ua.MovingTree.repositories.AppUserRepository;
@@ -281,6 +284,115 @@ class ReservationServiceTest {
         assertEquals(VehicleStatus.AVAILABLE, fixture.vehicle().getStatus());
         verify(lifecycleScheduler).synchronize(NOW);
         verify(vehicleLifecycleService, never()).changeStatus(any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("Maps reservation details for the reservation owner")
+    void mapsReservationDetailsForOwner() {
+        Reservation reservation = reservationEntity(42L, 5L, true);
+        when(callerGuard.requireReservationViewer())
+                .thenReturn(new CallerGuard.CallerIdentity(1L, AppUserRole.FIELD_WORKER, 5L));
+        when(reservationRepository.findWithDetailsByIdAndMunicipality_Id(42L, 1L))
+                .thenReturn(Optional.of(reservation));
+
+        ReservationResponse response = service.getById(42L);
+
+        assertEquals(42L, response.id());
+        assertEquals(ReservationStatus.CONFIRMED, response.status());
+        assertEquals(10L, response.vehicleId());
+        assertEquals(5L, response.userId());
+        assertEquals(2L, response.teamId());
+        assertEquals("Cargo Bike", response.vehicleName());
+        assertEquals("MT-CB-01", response.vehicleCode());
+        assertEquals("Central Hub", response.hubName());
+        assertEquals(NOW.plus(Duration.ofMinutes(30)), response.startAt());
+        assertEquals(NOW.plus(Duration.ofMinutes(90)), response.endAt());
+        assertEquals(NOW.plus(Duration.ofMinutes(45)), response.pickupDeadline());
+        assertEquals(120, response.maxDurationMinutesSnapshot());
+        assertEquals(25, response.minBatteryPercentSnapshot());
+        assertEquals(15, response.pickupWindowMinutesSnapshot());
+        assertEquals(NOW, response.createdAt());
+    }
+
+    @Test
+    @DisplayName("Allows fleet operators to view any municipality reservation even without a hub")
+    void mapsReservationDetailsForFleetOperatorWithNullHub() {
+        Reservation reservation = reservationEntity(42L, 5L, false);
+        when(callerGuard.requireReservationViewer())
+                .thenReturn(new CallerGuard.CallerIdentity(1L, AppUserRole.FLEET_OPERATOR, 99L));
+        when(reservationRepository.findWithDetailsByIdAndMunicipality_Id(42L, 1L))
+                .thenReturn(Optional.of(reservation));
+
+        ReservationResponse response = service.getById(42L);
+
+        assertEquals(42L, response.id());
+        assertNull(response.hubName());
+    }
+
+    @Test
+    @DisplayName("Refuses another field worker viewing someone else's reservation")
+    void rejectsAnotherFieldWorkersReservation() {
+        Reservation reservation = reservationEntity(42L, 5L, true);
+        when(callerGuard.requireReservationViewer())
+                .thenReturn(new CallerGuard.CallerIdentity(1L, AppUserRole.FIELD_WORKER, 99L));
+        when(reservationRepository.findWithDetailsByIdAndMunicipality_Id(42L, 1L))
+                .thenReturn(Optional.of(reservation));
+
+        assertThrows(ForbiddenOperationException.class, () -> service.getById(42L));
+    }
+
+    @Test
+    @DisplayName("Propagates forbidden access when caller is not an authorized reservation viewer")
+    void rejectsUnauthorizedReservationViewer() {
+        when(callerGuard.requireReservationViewer())
+                .thenThrow(new ForbiddenOperationException("Only reservation owners or fleet operators can view reservations"));
+
+        assertThrows(ForbiddenOperationException.class, () -> service.getById(42L));
+
+        verifyNoInteractions(reservationRepository);
+    }
+
+    @Test
+    @DisplayName("Throws ReservationNotFoundException when reservation is missing or in another municipality")
+    void rejectsMissingOrForeignReservation() {
+        when(callerGuard.requireReservationViewer())
+                .thenReturn(new CallerGuard.CallerIdentity(1L, AppUserRole.FLEET_OPERATOR, 99L));
+        when(reservationRepository.findWithDetailsByIdAndMunicipality_Id(42L, 1L))
+                .thenReturn(Optional.empty());
+
+        assertThrows(ReservationNotFoundException.class, () -> service.getById(42L));
+    }
+
+    private Reservation reservationEntity(long reservationId, long ownerId, boolean withHub) {
+        Municipality municipality = new Municipality("Aveiro");
+        ReflectionTestUtils.setField(municipality, "id", 1L);
+        Team team = new Team(municipality, "North");
+        ReflectionTestUtils.setField(team, "id", 2L);
+        VehicleType vehicleType = new VehicleType("Cargo Bike", 500, 100, 50, municipality);
+        ReflectionTestUtils.setField(vehicleType, "id", 3L);
+        Hub hub = null;
+        if (withHub) {
+            hub = new Hub(municipality, "Central Hub", 40.6, -8.6);
+            ReflectionTestUtils.setField(hub, "id", 4L);
+        }
+        Vehicle vehicle = new Vehicle("MT-CB-01", vehicleType, hub, VehicleStatus.AVAILABLE, municipality);
+        ReflectionTestUtils.setField(vehicle, "id", 10L);
+        AppUser owner = new AppUser(municipality, team, "Paulo", "paulo", "hash", AppUserRole.FIELD_WORKER);
+        owner.changeStatus(AppUserStatus.ACTIVE);
+        ReflectionTestUtils.setField(owner, "id", ownerId);
+        Reservation reservation = new Reservation(
+                municipality,
+                vehicle,
+                owner,
+                team,
+                NOW.plus(Duration.ofMinutes(30)),
+                NOW.plus(Duration.ofMinutes(90)),
+                120,
+                25,
+                15);
+        ReflectionTestUtils.setField(reservation, "id", reservationId);
+        ReflectionTestUtils.setField(reservation, "createdAt", NOW);
+        return reservation;
     }
 
     private Fixture stubValidImmediateFixture(double batteryLevel) {

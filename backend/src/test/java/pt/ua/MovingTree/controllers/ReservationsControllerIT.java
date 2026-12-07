@@ -2,6 +2,7 @@ package pt.ua.MovingTree.controllers;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -414,6 +415,117 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
                 .andExpect(status().isNotFound());
     }
 
+    @Test
+    @DisplayName("Returns reservation details to its owner and same-municipality fleet operators")
+    void returnsReservationDetailsForOwnerAndFleetOperator() throws Exception {
+        Fixture fixture = fixture("details-owner");
+        Instant start = futureStart();
+        mockMvc.perform(post("/reservations")
+                        .session(session(fixture, AppUserRole.FIELD_WORKER))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request(fixture.vehicleId(), start, start.plus(Duration.ofHours(1)))))
+                .andExpect(status().isCreated());
+        long reservationId = jdbc.queryForObject(
+                "select id from reservation where vehicle_id = ?", Long.class, fixture.vehicleId());
+
+        mockMvc.perform(get("/reservations/{id}", reservationId)
+                        .session(session(fixture, AppUserRole.FIELD_WORKER)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(reservationId))
+                .andExpect(jsonPath("$.status").value("CONFIRMED"))
+                .andExpect(jsonPath("$.vehicleId").value(fixture.vehicleId()))
+                .andExpect(jsonPath("$.userId").value(fixture.userId()))
+                .andExpect(jsonPath("$.teamId").value(fixture.teamId()))
+                .andExpect(jsonPath("$.vehicleCode").value(fixture.vehicleSerial()))
+                .andExpect(jsonPath("$.startAt").value(start.toString()))
+                .andExpect(jsonPath("$.endAt").value(start.plus(Duration.ofHours(1)).toString()))
+                .andExpect(jsonPath("$.pickupDeadline").value(start.plusSeconds(900).toString()))
+                .andExpect(jsonPath("$.maxDurationMinutesSnapshot").value(120))
+                .andExpect(jsonPath("$.minBatteryPercentSnapshot").value(25))
+                .andExpect(jsonPath("$.pickupWindowMinutesSnapshot").value(15))
+                .andExpect(jsonPath("$.createdAt").isNotEmpty());
+
+        mockMvc.perform(get("/reservations/{id}", reservationId)
+                        .session(session(fixture.municipalityId(), 999_999L, AppUserRole.FLEET_OPERATOR)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(reservationId))
+                .andExpect(jsonPath("$.userId").value(fixture.userId()));
+    }
+
+    @Test
+    @DisplayName("Refuses another field worker in the same municipality viewing a reservation")
+    void refusesAnotherWorkersReservation() throws Exception {
+        Fixture fixture = fixture("details-other-worker");
+        Instant start = futureStart();
+        mockMvc.perform(post("/reservations")
+                        .session(session(fixture, AppUserRole.FIELD_WORKER))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request(fixture.vehicleId(), start, start.plus(Duration.ofHours(1)))))
+                .andExpect(status().isCreated());
+        long reservationId = jdbc.queryForObject(
+                "select id from reservation where vehicle_id = ?", Long.class, fixture.vehicleId());
+        long otherWorkerId = jdbc.queryForObject("""
+                insert into app_user (municipality_id, team_id, name, username, password_hash, role, status)
+                values (?, ?, 'Other Worker', ?, 'hash', 'FIELD_WORKER', 'ACTIVE') returning id
+                """, Long.class, fixture.municipalityId(), fixture.teamId(), "other-" + UUID.randomUUID());
+
+        mockMvc.perform(get("/reservations/{id}", reservationId)
+                        .session(session(fixture.municipalityId(), otherWorkerId, AppUserRole.FIELD_WORKER)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("Rejects unauthorized roles and unauthenticated callers viewing reservation details")
+    void rejectsUnauthorizedRolesOnGetById() throws Exception {
+        Fixture fixture = fixture("details-auth");
+        Instant start = futureStart();
+        mockMvc.perform(post("/reservations")
+                        .session(session(fixture, AppUserRole.FIELD_WORKER))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request(fixture.vehicleId(), start, start.plus(Duration.ofHours(1)))))
+                .andExpect(status().isCreated());
+        long reservationId = jdbc.queryForObject(
+                "select id from reservation where vehicle_id = ?", Long.class, fixture.vehicleId());
+
+        mockMvc.perform(get("/reservations/{id}", reservationId)
+                        .session(session(fixture.municipalityId(), fixture.userId(), AppUserRole.MUNICIPAL_ADMINISTRATOR)))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/reservations/{id}", reservationId)
+                        .session(session(fixture.municipalityId(), fixture.userId(), AppUserRole.FIELD_TECHNICIAN)))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/reservations/{id}", reservationId))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("Returns 404 for missing or foreign-municipality reservations")
+    void returnsNotFoundForMissingOrForeignReservation() throws Exception {
+        Fixture fixtureA = fixture("details-muni-a");
+        Fixture fixtureB = fixture("details-muni-b");
+        Instant start = futureStart();
+        mockMvc.perform(post("/reservations")
+                        .session(session(fixtureB, AppUserRole.FIELD_WORKER))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request(fixtureB.vehicleId(), start, start.plus(Duration.ofHours(1)))))
+                .andExpect(status().isCreated());
+        long foreignReservationId = jdbc.queryForObject(
+                "select id from reservation where vehicle_id = ?", Long.class, fixtureB.vehicleId());
+
+        mockMvc.perform(get("/reservations/{id}", 999_999L)
+                        .session(session(fixtureA, AppUserRole.FIELD_WORKER)))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(get("/reservations/{id}", foreignReservationId)
+                        .session(session(fixtureA, AppUserRole.FIELD_WORKER)))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(get("/reservations/{id}", foreignReservationId)
+                        .session(session(fixtureA, AppUserRole.FLEET_OPERATOR)))
+                .andExpect(status().isNotFound());
+    }
+
     private void assertOneCreatedAndOneConflict(Fixture fixture, String path, String body) throws Exception {
         CountDownLatch ready = new CountDownLatch(2);
         CountDownLatch begin = new CountDownLatch(1);
@@ -496,10 +608,14 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
     }
 
     private MockHttpSession session(Fixture fixture, AppUserRole role) {
+        return session(fixture.municipalityId(), fixture.userId(), role);
+    }
+
+    private MockHttpSession session(long municipalityId, long userId, AppUserRole role) {
         MockHttpSession session = new MockHttpSession();
         session.setAttribute(HttpSessionCallerContext.ROLE_ATTRIBUTE, role);
-        session.setAttribute(HttpSessionCallerContext.MUNICIPALITY_ID_ATTRIBUTE, fixture.municipalityId());
-        session.setAttribute(HttpSessionCallerContext.USER_ID_ATTRIBUTE, fixture.userId());
+        session.setAttribute(HttpSessionCallerContext.MUNICIPALITY_ID_ATTRIBUTE, municipalityId);
+        session.setAttribute(HttpSessionCallerContext.USER_ID_ATTRIBUTE, userId);
         return session;
     }
 

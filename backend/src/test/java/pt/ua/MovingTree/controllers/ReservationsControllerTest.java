@@ -3,6 +3,7 @@ package pt.ua.MovingTree.controllers;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -21,6 +22,7 @@ import pt.ua.MovingTree.dtos.StartImmediateReservationRequest;
 import pt.ua.MovingTree.enums.ReservationStatus;
 import pt.ua.MovingTree.exceptions.ForbiddenOperationException;
 import pt.ua.MovingTree.exceptions.ReservationConflictException;
+import pt.ua.MovingTree.exceptions.ReservationNotFoundException;
 import pt.ua.MovingTree.exceptions.ReservationRuleViolationException;
 import pt.ua.MovingTree.exceptions.VehicleNotFoundException;
 import pt.ua.MovingTree.services.ReservationService;
@@ -146,5 +148,74 @@ class ReservationsControllerTest {
                                 {"vehicleId":10,"durationMinutes":45}
                                 """))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("GET /reservations/{id} returns 200 with reservation details")
+    void getByIdReturns200() throws Exception {
+        Instant startAt = Instant.parse("2030-01-01T10:00:00Z");
+        Instant endAt = Instant.parse("2030-01-01T11:00:00Z");
+        ReservationResponse response = new ReservationResponse(
+                42L,
+                ReservationStatus.CONFIRMED,
+                10L,
+                5L,
+                2L,
+                "Cargo Bike",
+                "MT-CB-01",
+                "Central Hub",
+                startAt,
+                endAt,
+                startAt.plusSeconds(900),
+                120,
+                25,
+                15,
+                startAt);
+        when(reservationService.getById(42L)).thenReturn(response);
+
+        mockMvc.perform(get("/reservations/{id}", 42L))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(42))
+                .andExpect(jsonPath("$.status").value("CONFIRMED"))
+                .andExpect(jsonPath("$.vehicleId").value(10))
+                .andExpect(jsonPath("$.userId").value(5))
+                .andExpect(jsonPath("$.teamId").value(2))
+                .andExpect(jsonPath("$.vehicleName").value("Cargo Bike"))
+                .andExpect(jsonPath("$.vehicleCode").value("MT-CB-01"))
+                .andExpect(jsonPath("$.hubName").value("Central Hub"))
+                .andExpect(jsonPath("$.startAt").value(startAt.toString()))
+                .andExpect(jsonPath("$.endAt").value(endAt.toString()))
+                .andExpect(jsonPath("$.pickupDeadline").value(startAt.plusSeconds(900).toString()))
+                .andExpect(jsonPath("$.createdAt").value(startAt.toString()));
+    }
+
+    @Test
+    @DisplayName("GET /reservations/{id} returns 403 when caller is forbidden")
+    void getByIdReturns403() throws Exception {
+        when(reservationService.getById(42L))
+                .thenThrow(new ForbiddenOperationException("You do not have permission to view this reservation"));
+
+        mockMvc.perform(get("/reservations/{id}", 42L))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("GET /reservations/{id} returns 404 when reservation is not found")
+    void getByIdReturns404() throws Exception {
+        when(reservationService.getById(42L)).thenThrow(new ReservationNotFoundException(42L));
+
+        mockMvc.perform(get("/reservations/{id}", 42L))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Reservation not found: 42"));
+    }
+
+    @Test
+    @DisplayName("GET /reservations/{id} returns 400 when id is malformed")
+    void getByIdReturns400OnMalformedId() throws Exception {
+        mockMvc.perform(get("/reservations/{id}", "abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Invalid request parameter"));
+
+        verifyNoInteractions(reservationService);
     }
 }
