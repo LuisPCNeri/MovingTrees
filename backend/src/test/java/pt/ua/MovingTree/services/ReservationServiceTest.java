@@ -16,6 +16,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -24,9 +25,12 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.test.util.ReflectionTestUtils;
 import pt.ua.MovingTree.domain.ReservationValidator;
 import pt.ua.MovingTree.dtos.CreateReservationRequest;
+import pt.ua.MovingTree.dtos.PagedResponse;
 import pt.ua.MovingTree.dtos.ReservationResponse;
 import pt.ua.MovingTree.dtos.StartImmediateReservationRequest;
 import pt.ua.MovingTree.entities.AppUser;
@@ -41,6 +45,7 @@ import pt.ua.MovingTree.enums.AppUserStatus;
 import pt.ua.MovingTree.enums.ReservationStatus;
 import pt.ua.MovingTree.enums.VehicleStatus;
 import pt.ua.MovingTree.exceptions.ForbiddenOperationException;
+import pt.ua.MovingTree.exceptions.InvalidPagingException;
 import pt.ua.MovingTree.exceptions.InvalidReservationPeriodException;
 import pt.ua.MovingTree.exceptions.ReservationConflictException;
 import pt.ua.MovingTree.exceptions.ReservationNotFoundException;
@@ -361,6 +366,51 @@ class ReservationServiceTest {
                 .thenReturn(Optional.empty());
 
         assertThrows(ReservationNotFoundException.class, () -> service.getById(42L));
+    }
+
+    @Test
+    @DisplayName("Rejects scheduled reservation when startAt is in the past")
+    void rejectsScheduledReservationInThePast() {
+        Instant pastStart = NOW.minus(Duration.ofMinutes(1));
+
+        assertThrows(
+                InvalidReservationPeriodException.class,
+                () -> service.create(new CreateReservationRequest(10L, pastStart, NOW.plus(Duration.ofMinutes(30)))));
+
+        verifyNoInteractions(vehicleRepository, reservationRepository);
+    }
+
+    @Test
+    @DisplayName("Lists caller reservations with optional status filter")
+    void listsCallerReservationsWithAndWithoutStatusFilter() {
+        Reservation reservation = reservationEntity(42L, 5L, true);
+        when(callerGuard.requireFieldWorker()).thenReturn(1L);
+        when(callerGuard.requireCallerUserId()).thenReturn(5L);
+        when(reservationRepository.findAllByMunicipality_IdAndUser_IdOrderByStartAtDescIdDesc(
+                1L, 5L, PageRequest.of(0, 20)))
+                .thenReturn(new PageImpl<>(List.of(reservation), PageRequest.of(0, 20), 1));
+        when(reservationRepository.findAllByMunicipality_IdAndUser_IdAndStatusOrderByStartAtDescIdDesc(
+                1L, 5L, ReservationStatus.CONFIRMED, PageRequest.of(1, 10)))
+                .thenReturn(new PageImpl<>(List.of(reservation), PageRequest.of(1, 10), 11));
+
+        PagedResponse<ReservationResponse> all = service.listMine(null, 0, 20);
+        PagedResponse<ReservationResponse> confirmed = service.listMine(ReservationStatus.CONFIRMED, 1, 10);
+
+        assertEquals(1, all.content().size());
+        assertEquals(42L, all.content().getFirst().id());
+        assertEquals(1, confirmed.content().size());
+        assertEquals(1, confirmed.page());
+        assertEquals(11, confirmed.totalElements());
+    }
+
+    @Test
+    @DisplayName("Rejects invalid paging parameters when listing caller reservations")
+    void rejectsInvalidPagingOnListMine() {
+        assertThrows(InvalidPagingException.class, () -> service.listMine(null, -1, 20));
+        assertThrows(InvalidPagingException.class, () -> service.listMine(null, 0, 0));
+        assertThrows(InvalidPagingException.class, () -> service.listMine(null, 0, 101));
+
+        verifyNoInteractions(callerGuard, reservationRepository);
     }
 
     private Reservation reservationEntity(long reservationId, long ownerId, boolean withHub) {

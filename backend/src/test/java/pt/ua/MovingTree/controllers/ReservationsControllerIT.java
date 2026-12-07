@@ -526,6 +526,109 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
                 .andExpect(status().isNotFound());
     }
 
+    @Test
+    @DisplayName("Rejects scheduled reservation when startAt is in the past")
+    void rejectsScheduledReservationInThePast() throws Exception {
+        Fixture fixture = fixture("past-start");
+        Instant pastStart = Instant.now().minus(Duration.ofMinutes(10))
+                .truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+
+        mockMvc.perform(post("/reservations")
+                        .session(session(fixture, AppUserRole.FIELD_WORKER))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request(fixture.vehicleId(), pastStart, pastStart.plus(Duration.ofHours(1)))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Reservation startAt cannot be in the past"));
+    }
+
+    @Test
+    @DisplayName("Rejects out-of-service vehicles on scheduled and immediate reservations")
+    void rejectsOutOfServiceVehicles() throws Exception {
+        Fixture fixture = fixture("out-of-service");
+        jdbc.update("update vehicle set status = 'OUT_OF_SERVICE' where id = ?", fixture.vehicleId());
+        Instant start = futureStart();
+
+        mockMvc.perform(post("/reservations")
+                        .session(session(fixture, AppUserRole.FIELD_WORKER))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request(fixture.vehicleId(), start, start.plus(Duration.ofHours(1)))))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.fieldErrors.reason")
+                        .value("Vehicle status rule violated: vehicle is out of service"));
+
+        mockMvc.perform(post("/reservations/immediate")
+                        .session(session(fixture, AppUserRole.FIELD_WORKER))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(immediateRequest(fixture.vehicleId(), 30)))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.fieldErrors.reason")
+                        .value("Vehicle status rule violated: vehicle is out of service"));
+    }
+
+    @Test
+    @DisplayName("Lists only the caller's reservations with status filtering and pagination")
+    void listsOnlyCallersOwnReservations() throws Exception {
+        Fixture fixture = fixture("list-mine");
+        Instant earlierStart = futureStart();
+        Instant laterStart = earlierStart.plus(Duration.ofHours(3));
+        mockMvc.perform(post("/reservations")
+                        .session(session(fixture, AppUserRole.FIELD_WORKER))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request(fixture.vehicleId(), earlierStart, earlierStart.plus(Duration.ofHours(1)))))
+                .andExpect(status().isCreated());
+        mockMvc.perform(post("/reservations")
+                        .session(session(fixture, AppUserRole.FIELD_WORKER))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request(fixture.vehicleId(), laterStart, laterStart.plus(Duration.ofHours(1)))))
+                .andExpect(status().isCreated());
+        jdbc.update("""
+                update reservation set status = 'CANCELLED'
+                where vehicle_id = ? and start_at = ?
+                """, fixture.vehicleId(), OffsetDateTime.ofInstant(earlierStart, ZoneOffset.UTC));
+
+        long otherWorkerId = jdbc.queryForObject("""
+                insert into app_user (municipality_id, team_id, name, username, password_hash, role, status)
+                values (?, ?, 'Other Worker', ?, 'hash', 'FIELD_WORKER', 'ACTIVE') returning id
+                """, Long.class, fixture.municipalityId(), fixture.teamId(), "list-other-" + UUID.randomUUID());
+        Instant otherStart = laterStart.plus(Duration.ofHours(2));
+        jdbc.update("""
+                insert into reservation (
+                    municipality_id, vehicle_id, user_id, team_id, start_at, end_at,
+                    status, max_duration_minutes_snapshot, min_battery_percent_snapshot,
+                    pickup_window_minutes_snapshot)
+                values (?, ?, ?, ?, ?, ?, 'CONFIRMED', 120, 25, 15)
+                """, fixture.municipalityId(), fixture.vehicleId(), otherWorkerId, fixture.teamId(),
+                OffsetDateTime.ofInstant(otherStart, ZoneOffset.UTC),
+                OffsetDateTime.ofInstant(otherStart.plus(Duration.ofHours(1)), ZoneOffset.UTC));
+
+        mockMvc.perform(get("/reservations")
+                        .session(session(fixture, AppUserRole.FIELD_WORKER)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.content[0].startAt").value(laterStart.toString()))
+                .andExpect(jsonPath("$.content[1].startAt").value(earlierStart.toString()));
+
+        mockMvc.perform(get("/reservations")
+                        .session(session(fixture, AppUserRole.FIELD_WORKER))
+                        .param("status", "CONFIRMED")
+                        .param("page", "0")
+                        .param("size", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].status").value("CONFIRMED"));
+
+        mockMvc.perform(get("/reservations")
+                        .session(session(fixture, AppUserRole.FIELD_WORKER))
+                        .param("page", "-1"))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/reservations")
+                        .session(session(fixture, AppUserRole.FLEET_OPERATOR)))
+                .andExpect(status().isForbidden());
+    }
+
     private void assertOneCreatedAndOneConflict(Fixture fixture, String path, String body) throws Exception {
         CountDownLatch ready = new CountDownLatch(2);
         CountDownLatch begin = new CountDownLatch(1);

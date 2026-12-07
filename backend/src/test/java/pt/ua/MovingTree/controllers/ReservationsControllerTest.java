@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Instant;
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,10 +18,13 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import pt.ua.MovingTree.dtos.PagedResponse;
 import pt.ua.MovingTree.dtos.ReservationResponse;
 import pt.ua.MovingTree.dtos.StartImmediateReservationRequest;
 import pt.ua.MovingTree.enums.ReservationStatus;
 import pt.ua.MovingTree.exceptions.ForbiddenOperationException;
+import pt.ua.MovingTree.exceptions.InvalidPagingException;
+import pt.ua.MovingTree.exceptions.InvalidReservationPeriodException;
 import pt.ua.MovingTree.exceptions.ReservationConflictException;
 import pt.ua.MovingTree.exceptions.ReservationNotFoundException;
 import pt.ua.MovingTree.exceptions.ReservationRuleViolationException;
@@ -217,5 +221,77 @@ class ReservationsControllerTest {
                 .andExpect(jsonPath("$.message").value("Invalid request parameter"));
 
         verifyNoInteractions(reservationService);
+    }
+
+    @Test
+    @DisplayName("GET /reservations returns 200 with paged caller reservations")
+    void listMineReturns200() throws Exception {
+        Instant startAt = Instant.parse("2030-01-01T10:00:00Z");
+        Instant endAt = Instant.parse("2030-01-01T11:00:00Z");
+        ReservationResponse item = new ReservationResponse(
+                42L,
+                ReservationStatus.CONFIRMED,
+                10L,
+                5L,
+                2L,
+                "Cargo Bike",
+                "MT-CB-01",
+                "Central Hub",
+                startAt,
+                endAt,
+                startAt.plusSeconds(900),
+                120,
+                25,
+                15,
+                startAt);
+        when(reservationService.listMine(ReservationStatus.CONFIRMED, 0, 10))
+                .thenReturn(new PagedResponse<>(List.of(item), 0, 10, 1, 1));
+
+        mockMvc.perform(get("/reservations")
+                        .param("status", "CONFIRMED")
+                        .param("page", "0")
+                        .param("size", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(42))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(10))
+                .andExpect(jsonPath("$.totalElements").value(1));
+    }
+
+    @Test
+    @DisplayName("GET /reservations returns 400 on invalid paging")
+    void listMineReturns400OnInvalidPaging() throws Exception {
+        when(reservationService.listMine(null, -1, 20))
+                .thenThrow(new InvalidPagingException("page must be greater than or equal to 0"));
+
+        mockMvc.perform(get("/reservations").param("page", "-1"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("page must be greater than or equal to 0"));
+    }
+
+    @Test
+    @DisplayName("GET /reservations returns 403 for unauthorized caller")
+    void listMineReturns403() throws Exception {
+        when(reservationService.listMine(null, 0, 20))
+                .thenThrow(new ForbiddenOperationException("Only field workers can create reservations"));
+
+        mockMvc.perform(get("/reservations"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("POST /reservations returns 400 when startAt is in the past")
+    void createReturns400WhenStartInPast() throws Exception {
+        when(reservationService.create(any()))
+                .thenThrow(new InvalidReservationPeriodException("Reservation startAt cannot be in the past"));
+
+        mockMvc.perform(post("/reservations")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"vehicleId":10,"startAt":"2020-01-01T10:00:00Z","endAt":"2020-01-01T11:00:00Z"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Reservation startAt cannot be in the past"));
     }
 }

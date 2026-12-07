@@ -40,6 +40,17 @@ class ReservationValidatorTest {
     }
 
     @Test
+    @DisplayName("Rejects an out-of-service vehicle")
+    void rejectsOutOfServiceVehicle() {
+        ReservationRuleViolationException exception = assertThrows(
+                ReservationRuleViolationException.class,
+                () -> validate(true, VehicleStatus.OUT_OF_SERVICE, 100.0, false, WITHIN_LIMIT));
+
+        assertEquals("Vehicle status", exception.getRule());
+        assertEquals("Vehicle status rule violated: vehicle is out of service", exception.getMessage());
+    }
+
+    @Test
     @DisplayName("Rejects a vehicle below the municipal minimum battery level")
     void rejectsInsufficientBattery() {
         ReservationRuleViolationException exception = assertThrows(
