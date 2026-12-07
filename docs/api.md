@@ -65,6 +65,7 @@ Errors use this response body:
 | `GET` | `/vehicles` | List the municipality's vehicles | `200` |
 | `GET` | `/vehicles/{id}` | Get a vehicle | `200` |
 | `GET` | `/vehicles/{id}/status-history` | View a vehicle's status history | `200` |
+| `GET` | `/vehicles/{id}/availability` | List booked intervals for a vehicle | `200` |
 | `PUT` | `/vehicles/{id}` | Update a vehicle | `200` |
 | `PATCH` | `/vehicles/{id}/activation` | Activate or deactivate a vehicle | `200` |
 | `DELETE` | `/vehicles/{id}` | Soft-delete an idle vehicle | `204` |
@@ -591,6 +592,37 @@ Responses: `200` success; `400` missing or invalid `targetHubId`; `403` caller
 is not a fleet operator or has no municipality; `404` vehicle or target hub is
 not found in the caller's municipality; `409` vehicle is reserved/in use,
 already assigned to the target hub, or the transfer cannot be persisted.
+
+### Check a vehicle's availability
+
+`GET /vehicles/{id}/availability` returns the vehicle's booked intervals for a
+requested `[from, to)` UTC range, used by the reservation period picker. It
+requires a `FIELD_WORKER` session in the vehicle's municipality.
+
+| Query parameter | Description |
+| --- | --- |
+| `from` | Required ISO-8601 instant marking the inclusive range start |
+| `to` | Required ISO-8601 instant marking the exclusive range end (`from < to`) |
+
+Only active reservations (`CONFIRMED` and `IN_PROGRESS`) are included;
+`CANCELLED`, `EXPIRED`, and `COMPLETED` reservations are excluded. Intervals are
+clipped to `[from, to)`, sorted chronologically, and adjacent or overlapping
+booked periods are merged. Soft-deleted or foreign-municipality vehicles return
+`404`.
+
+```json
+{
+  "vehicleId": 10,
+  "from": "2030-01-01T09:00:00Z",
+  "to": "2030-01-01T17:00:00Z",
+  "bookedIntervals": [
+    {
+      "startAt": "2030-01-01T10:00:00Z",
+      "endAt": "2030-01-01T12:00:00Z"
+    }
+  ]
+}
+```
 
 ### Delete a vehicle
 
