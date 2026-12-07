@@ -84,6 +84,7 @@ Errors use this response body:
 | `PATCH` | `/users/{id}/status` | Activate or deactivate a user | `200` |
 | `GET` | `/teams` | List the municipality's teams | `200` |
 | `POST` | `/reservations` | Create a scheduled reservation | `201` |
+| `POST` | `/reservations/immediate` | Start an immediate use reservation | `201` |
 
 ## Hubs
 
@@ -662,6 +663,30 @@ Success (`201 Created`) returns:
 A future reservation leaves the vehicle's lifecycle status unchanged until its
 window starts. The scheduled lifecycle job changes it to `RESERVED` at the start
 and back to `AVAILABLE` at the end.
+
+### Start an immediate use
+
+`POST /reservations/immediate` creates a reservation starting at the server's
+current UTC time for the requested `durationMinutes` and immediately transitions
+the vehicle status to `RESERVED`. It enforces the same `FIELD_WORKER` role,
+municipality scope, validation rules (`422`), and overlap checks (`409`, including
+conflicts with existing future reservations) as `POST /reservations`.
+
+```http
+POST /reservations/immediate
+Content-Type: application/json
+Cookie: JSESSIONID=<session-id>
+```
+
+```json
+{
+  "vehicleId": 10,
+  "durationMinutes": 45
+}
+```
+
+`vehicleId` and `durationMinutes` must both be positive. Returns `201 Created`
+with the same `ReservationResponse` body.
 
 ## Fleet summary
 
