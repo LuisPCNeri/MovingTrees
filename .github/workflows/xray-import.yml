@@ -1,0 +1,74 @@
+name: Xray import
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  import:
+    name: Import results into Xray
+    if: >-
+      contains(fromJSON('["success", "failure"]'), github.event.workflow_run.conclusion) &&
+      (
+        (github.event.workflow_run.event == 'push' &&
+         github.event.workflow_run.head_branch == 'main') ||
+        github.event.workflow_run.event == 'workflow_dispatch' ||
+        (github.event.workflow_run.event == 'pull_request' &&
+         github.event.workflow_run.pull_requests[0].base.ref == 'dev' &&
+         github.event.workflow_run.pull_requests[0].head.repo.full_name == github.repository)
+      )
+    runs-on: ubuntu-latest
+    env:
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      XRAY_CLIENT_ID: ${{ secrets.XRAY_CLIENT_ID }}
+      XRAY_CLIENT_SECRET: ${{ secrets.XRAY_CLIENT_SECRET }}
+    steps:
+      - name: Check Xray configuration
+        run: |
+          if [ -z "$XRAY_CLIENT_ID" ] || [ -z "$XRAY_CLIENT_SECRET" ]; then
+            echo "::error::Missing XRAY_CLIENT_ID or XRAY_CLIENT_SECRET secret."
+            exit 1
+          fi
+
+      - name: Download test reports
+        uses: actions/download-artifact@v4
+        with:
+          pattern: "*-test-reports"
+          path: reports
+          run-id: ${{ env.RUN_ID }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Import backend results
+        if: ${{ !cancelled() && hashFiles('reports/backend-test-reports/**/TEST-*.xml') != '' }}
+        env:
+          XRAY_CLIENT_ID: ${{ secrets.XRAY_CLIENT_ID }}
+          XRAY_CLIENT_SECRET: ${{ secrets.XRAY_CLIENT_SECRET }}
+        run: |
+          npx --yes -p junit-report-merger@7.0.0 jrm backend-xray.xml "reports/backend-test-reports/**/TEST-*.xml"
+          token=$(jq -n '{client_id: env.XRAY_CLIENT_ID, client_secret: env.XRAY_CLIENT_SECRET}' | curl -sSf -H "Content-Type: application/json" -d @- https://xray.cloud.getxray.app/api/v2/authenticate | jq -r .)
+          curl -sSf -H "Content-Type: text/xml" -H "Authorization: Bearer $token" --data-binary @backend-xray.xml "https://xray.cloud.getxray.app/api/v2/import/execution/junit?projectKey=MT"
+
+      - name: Import frontend results
+        if: ${{ !cancelled() && hashFiles('reports/frontend-test-reports/*.xml') != '' }}
+        env:
+          XRAY_CLIENT_ID: ${{ secrets.XRAY_CLIENT_ID }}
+          XRAY_CLIENT_SECRET: ${{ secrets.XRAY_CLIENT_SECRET }}
+        run: |
+          npx --yes -p junit-report-merger@7.0.0 jrm frontend-xray.xml "reports/frontend-test-reports/*.xml"
+          token=$(jq -n '{client_id: env.XRAY_CLIENT_ID, client_secret: env.XRAY_CLIENT_SECRET}' | curl -sSf -H "Content-Type: application/json" -d @- https://xray.cloud.getxray.app/api/v2/authenticate | jq -r .)
+          curl -sSf -H "Content-Type: text/xml" -H "Authorization: Bearer $token" --data-binary @frontend-xray.xml "https://xray.cloud.getxray.app/api/v2/import/execution/junit?projectKey=MT"
+
+      - name: Import simulator results
+        if: ${{ !cancelled() && hashFiles('reports/simulator-test-reports/*.xml') != '' }}
+        env:
+          XRAY_CLIENT_ID: ${{ secrets.XRAY_CLIENT_ID }}
+          XRAY_CLIENT_SECRET: ${{ secrets.XRAY_CLIENT_SECRET }}
+        run: |
+          npx --yes -p junit-report-merger@7.0.0 jrm simulator-xray.xml "reports/simulator-test-reports/*.xml"
+          token=$(jq -n '{client_id: env.XRAY_CLIENT_ID, client_secret: env.XRAY_CLIENT_SECRET}' | curl -sSf -H "Content-Type: application/json" -d @- https://xray.cloud.getxray.app/api/v2/authenticate | jq -r .)
+          curl -sSf -H "Content-Type: text/xml" -H "Authorization: Bearer $token" --data-binary @simulator-xray.xml "https://xray.cloud.getxray.app/api/v2/import/execution/junit?projectKey=MT"
