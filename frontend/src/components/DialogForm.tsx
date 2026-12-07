@@ -1,4 +1,4 @@
-import { useId, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type FormEvent, type ReactNode } from 'react'
 import { Banner } from './form'
 import { BUTTON_PRIMARY, BUTTON_SECONDARY } from './styles'
 
@@ -19,20 +19,25 @@ interface Props {
 /** A form in a modal over the page, with the submit and Cancel buttons shared by our dialogs. */
 export function DialogForm({ title, error, saving, submitLabel, onSubmit, onChange, onClose, children }: Props) {
   const heading = useId()
+  const dialog = useRef<HTMLDialogElement>(null)
+
+  // a native modal: the browser moves focus into it, keeps it there and turns Escape into a cancel event
+  useEffect(() => {
+    // StrictMode runs this twice on the same element in development
+    if (!dialog.current?.open) dialog.current?.showModal()
+  }, [])
+
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
-      onKeyDown={(e) => e.key === 'Escape' && onClose()}
+    <dialog
+      ref={dialog}
+      aria-labelledby={heading}
+      onCancel={(e) => {
+        e.preventDefault()
+        onClose()
+      }}
+      className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-xl border border-slate-200 bg-white p-6 shadow-lg backdrop:bg-slate-900/40"
     >
-      <form
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={heading}
-        onSubmit={onSubmit}
-        onChange={onChange}
-        noValidate
-        className="w-full max-w-lg rounded-xl border border-slate-200 bg-white p-6 shadow-lg"
-      >
+      <form onSubmit={onSubmit} onChange={onChange} noValidate>
         <h2 id={heading} className="text-lg font-semibold">
           {title}
         </h2>
@@ -47,6 +52,6 @@ export function DialogForm({ title, error, saving, submitLabel, onSubmit, onChan
           </button>
         </div>
       </form>
-    </div>
+    </dialog>
   )
 }

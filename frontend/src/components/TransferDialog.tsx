@@ -52,7 +52,6 @@ export function TransferDialog({ vehicle, fromHubId, onDone, onClose }: Props) {
             name="targetHubId"
             value={target}
             onChange={(e) => setTarget(e.target.value)}
-            autoFocus
             className={target ? '' : 'text-slate-500'}
           >
             <option value="" disabled>

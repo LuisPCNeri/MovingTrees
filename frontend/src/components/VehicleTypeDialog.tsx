@@ -62,7 +62,6 @@ export function VehicleTypeDialog({ type, onSaved, onClose }: Props) {
             defaultValue={type?.name}
             maxLength={255}
             autoComplete="off"
-            autoFocus
             aria-invalid={!!errors.name}
             className={`px-3 ${FIELD}`}
           />
