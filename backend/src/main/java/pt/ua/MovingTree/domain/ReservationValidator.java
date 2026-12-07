@@ -22,6 +22,10 @@ public class ReservationValidator {
             throw new ReservationRuleViolationException(
                     "Maintenance", "vehicle has pending maintenance");
         }
+        if (vehicleStatus == VehicleStatus.OUT_OF_SERVICE) {
+            throw new ReservationRuleViolationException(
+                    "Vehicle status", "vehicle is out of service");
+        }
         if (batteryPercent == null) {
             throw new ReservationRuleViolationException(
                     "Minimum battery", "no battery reading has been received from the simulator");
