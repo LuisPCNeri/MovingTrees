@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import pt.ua.MovingTree.dtos.CreateReservationRequest;
 import pt.ua.MovingTree.dtos.ReservationResponse;
+import pt.ua.MovingTree.dtos.StartImmediateReservationRequest;
 import pt.ua.MovingTree.services.ReservationService;
 
 @RestController
@@ -24,5 +25,11 @@ public class ReservationsController {
     @ResponseStatus(HttpStatus.CREATED)
     public ReservationResponse create(@Valid @RequestBody CreateReservationRequest request) {
         return reservationService.create(request);
+    }
+
+    @PostMapping("/immediate")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ReservationResponse startImmediate(@Valid @RequestBody StartImmediateReservationRequest request) {
+        return reservationService.startImmediate(request);
     }
 }
