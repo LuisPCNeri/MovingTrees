@@ -25,6 +25,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.enums.AppUserRole;
 import pt.ua.MovingTree.security.HttpSessionCallerContext;
 import pt.ua.MovingTree.support.PostgresIntegrationTest;
@@ -42,6 +43,7 @@ class VehicleTypesControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Creates a vehicle type in the caller's municipality")
+    @Requirement("MT-31")
     void createsVehicleTypeOnceInCallersMunicipality() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-type-create");
 
@@ -64,6 +66,7 @@ class VehicleTypesControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Rejects a duplicate vehicle type name with a field error")
+    @Requirement("MT-31")
     void rejectsDuplicateVehicleTypeName() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-type-duplicate-name");
         jdbc.update("""
@@ -85,6 +88,7 @@ class VehicleTypesControllerIT extends PostgresIntegrationTest {
     @ParameterizedTest
     @MethodSource("invalidPayloads")
     @DisplayName("Rejects invalid vehicle type payload fields")
+    @Requirement("MT-31")
     void rejectsInvalidFields(String body, String field) throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-type-invalid-" + field + "-" + Math.abs(body.hashCode()));
         mockMvc.perform(post("/vehicle-types")
@@ -110,6 +114,7 @@ class VehicleTypesControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Lists vehicle types and returns an empty list when none exist")
+    @Requirement("MT-31")
     void listsVehicleTypesAndReturnsEmptyListWhenNoneExist() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-type-list-empty");
         mockMvc.perform(get("/vehicle-types")
@@ -120,6 +125,7 @@ class VehicleTypesControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Lists only vehicle types from the caller's municipality")
+    @Requirement("MT-31")
     void listsOnlyVehicleTypesFromCallersMunicipality() throws Exception {
         long municipalityA = municipality(jdbc, "vehicle-type-list-a");
         long municipalityB = municipality(jdbc, "vehicle-type-list-b");
@@ -138,6 +144,7 @@ class VehicleTypesControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Updates a vehicle type and exposes its new characteristics through linked vehicles")
+    @Requirement("MT-31")
     void updatesVehicleTypeAndExistingVehiclesSeeUpdatedCharacteristics() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-type-update");
         long hubId = jdbc.queryForObject("""
@@ -174,6 +181,7 @@ class VehicleTypesControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Rejects invalid updates and returns 404 for an unknown vehicle type")
+    @Requirement("MT-31")
     void rejectsInvalidUpdateAndReturnsNotFoundForUnknownType() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-type-update-invalid");
         mockMvc.perform(put("/vehicle-types/999999")
@@ -195,6 +203,7 @@ class VehicleTypesControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Rejects renaming a vehicle type to an existing name")
+    @Requirement("MT-31")
     void rejectsDuplicateNameOnUpdate() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-type-update-duplicate");
         long typeId = jdbc.queryForObject("""
@@ -237,6 +246,7 @@ class VehicleTypesControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Deletes an unused vehicle type")
+    @Requirement("MT-31")
     void deletesUnusedVehicleType() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-type-delete-unused");
         long typeId = jdbc.queryForObject("""
@@ -253,6 +263,7 @@ class VehicleTypesControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Preserves the vehicle type and foreign keys when deletion is blocked")
+    @Requirement("MT-31")
     void preservesVehicleTypeAndForeignKeysWhenDeletionIsBlocked() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-type-delete-blocked");
         long hubId = jdbc.queryForObject("""

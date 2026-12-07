@@ -24,6 +24,7 @@ import pt.ua.MovingTree.enums.AppUserStatus;
 import pt.ua.MovingTree.exceptions.InvalidCredentialsException;
 import pt.ua.MovingTree.security.CallerGuard;
 import pt.ua.MovingTree.support.PostgresIntegrationTest;
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 
 @SpringBootTest
 @Transactional
@@ -43,6 +44,7 @@ class UserStatusServiceIT extends PostgresIntegrationTest {
 
     //passa, ativação permite sign-in, desativação volta a recusar e trips antigas continuam consultáveis
     @Test
+    @Requirement({"MT-29", "MT-30"})
     void activationControlsSignInAndKeepsTripHistory() {
         long municipalityId = municipality(jdbc, "status-integration-a");
         long teamId = team(jdbc, municipalityId, "parks-status-integration");

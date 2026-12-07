@@ -17,6 +17,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.enums.AppUserRole;
 import pt.ua.MovingTree.security.HttpSessionCallerContext;
 import pt.ua.MovingTree.support.PostgresIntegrationTest;
@@ -36,6 +37,7 @@ class VehicleAvailabilityControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Returns sorted, clipped, and merged booked intervals for active reservations in range")
+    @Requirement("MT-37")
     void returnsSortedAndMergedBookedIntervalsForRange() throws Exception {
         Fixture fixture = fixture("availability-merged");
         insertReservation(fixture, at("14:00"), at("15:00"), "CONFIRMED");
@@ -67,6 +69,7 @@ class VehicleAvailabilityControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Excludes cancelled, expired, and completed reservations from booked intervals")
+    @Requirement("MT-37")
     void excludesCancelledExpiredAndCompletedReservations() throws Exception {
         Fixture fixture = fixture("availability-excluded");
         insertReservation(fixture, at("09:30"), at("10:30"), "CANCELLED");
