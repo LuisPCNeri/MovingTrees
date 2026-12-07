@@ -1,60 +1,9 @@
-import { expect, test, type Page, type Route } from '@playwright/test'
-import { TYPES } from './fleet'
+import { expect, test } from '@playwright/test'
+import { CENTRAL, JARDIM, mockHubsApi, transfer, vehicle } from './hubsApi'
 
-// SC-05 with the API mocked: the hubs and vehicles live in memory, so a transfer shows up on both hub pages.
-const { municipalityId, ...cargo } = TYPES[0]
-const CENTRAL = { id: 1, name: 'Parque Central', latitude: 40.6405, longitude: -8.6538, greenSpace: true }
-const vehicle = (id: number, uniqueSerial: string, status: string) => ({
-  id,
-  uniqueSerial,
-  status,
-  active: true,
-  hub: { id: CENTRAL.id, name: CENTRAL.name },
-  type: cargo,
-  municipality: { id: municipalityId, name: 'Aveiro' },
-})
-
-async function mockFleet(page: Page) {
-  const hubs = [CENTRAL]
-  const vehicles = [vehicle(7, 'MT-CB-01', 'AVAILABLE'), vehicle(8, 'MT-CB-02', 'IN_USE')]
-  const withCounts = (h: (typeof hubs)[number]) => ({
-    ...h,
-    municipality: 'Aveiro',
-    occupancy: vehicles.filter((v) => v.hub.id === h.id).length,
-  })
-
-  await page.route('**/api/hubs', (route) => {
-    if (route.request().method() === 'GET') return route.fulfill({ json: hubs.map(withCounts) })
-    const hub = { id: hubs.length + 1, ...route.request().postDataJSON() }
-    hubs.push(hub)
-    return route.fulfill({ status: 201, json: withCounts(hub) })
-  })
-  await page.route(/\/api\/hubs\/\d+$/, (route) => {
-    const hub = hubs.find((h) => h.id === idIn(route))!
-    return route.fulfill({ json: { ...withCounts(hub), vehicles: vehicles.filter((v) => v.hub.id === hub.id) } })
-  })
-  await page.route(/\/api\/vehicles\/\d+\/transfer$/, (route) => {
-    const moving = vehicles.find((v) => v.id === idIn(route, -2))!
-    if (moving.status === 'IN_USE') return route.fulfill({ status: 409, json: { message: 'Vehicle is in use', fieldErrors: {} } })
-    const target = hubs.find((h) => h.id === route.request().postDataJSON().targetHubId)!
-    moving.hub = { id: target.id, name: target.name }
-    return route.fulfill({ json: moving })
-  })
-}
-
-/** The number in the request path, counting segments from the end. */
-const idIn = (route: Route, fromEnd = -1) => Number(new URL(route.request().url()).pathname.split('/').at(fromEnd))
-
-async function transfer(page: Page, serial: string, to: string) {
-  await page.getByRole('button', { name: `Transfer ${serial}` }).click()
-  const dialog = page.getByRole('dialog', { name: `Transfer ${serial}` })
-  await dialog.getByLabel(/^Destination hub/).selectOption({ label: to })
-  await dialog.getByRole('button', { name: 'Transfer' }).click()
-  return dialog
-}
-
+// SC-05 with the API mocked in memory, so a transfer shows up on both hub pages.
 test('registers Jardim Botânico, transfers MT-CB-01 there and finds it at the new hub', async ({ page }) => {
-  await mockFleet(page)
+  await mockHubsApi(page, [CENTRAL], [vehicle(7, 'MT-CB-01', 'AVAILABLE')])
   await page.goto('/hubs/new')
   await page.getByLabel(/^Name/).fill('Jardim Botânico')
   await page.getByLabel(/^Latitude/).fill('40.6311')
@@ -77,10 +26,7 @@ test('registers Jardim Botânico, transfers MT-CB-01 there and finds it at the n
 })
 
 test('refuses to transfer a vehicle that is in use', async ({ page }) => {
-  await mockFleet(page)
-  await page.route('**/api/hubs', (route) =>
-    route.fulfill({ json: [CENTRAL, { id: 2, name: 'Jardim Botânico', latitude: 40.6311, longitude: -8.6589, greenSpace: false }] }),
-  )
+  await mockHubsApi(page, [CENTRAL, JARDIM], [vehicle(8, 'MT-CB-02', 'IN_USE')])
   await page.goto('/hubs/1')
   const dialog = await transfer(page, 'MT-CB-02', 'Jardim Botânico')
 
