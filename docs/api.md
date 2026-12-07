@@ -86,6 +86,7 @@ Errors use this response body:
 | `GET` | `/teams` | List the municipality's teams | `200` |
 | `POST` | `/reservations` | Create a scheduled reservation | `201` |
 | `POST` | `/reservations/immediate` | Start an immediate use reservation | `201` |
+| `GET` | `/reservations/{id}` | View reservation details | `200` |
 
 ## Hubs
 
@@ -719,6 +720,14 @@ Cookie: JSESSIONID=<session-id>
 
 `vehicleId` and `durationMinutes` must both be positive. Returns `201 Created`
 with the same `ReservationResponse` body.
+
+### View reservation details
+
+`GET /reservations/{id}` returns the `ReservationResponse` for a reservation in
+the caller's municipality. It is visible to the `FIELD_WORKER` who owns the
+reservation and to `FLEET_OPERATOR` callers in the same municipality. Requests
+from another field worker, unauthorized roles, or unauthenticated callers return
+`403`; missing or foreign-municipality reservations return `404`.
 
 ## Fleet summary
 
