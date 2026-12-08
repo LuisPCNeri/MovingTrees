@@ -13,7 +13,7 @@ afterEach(() => {
 })
 
 describe('VehiclesPage', () => {
-  it('shows each vehicle with its type, hub, capacity and status', { meta: { requirements: ['MT-35'] } }, async () => {
+  it('shows each vehicle with its type, hub, capacity and status', async () => {
     const fetch = mockFleet(() => [200, page([bike])])
     render(<VehiclesPage />)
 
@@ -54,7 +54,7 @@ describe('VehiclesPage', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Server error')
   })
 
-  it('filters by status and by type, back on the first page', { meta: { requirements: ['MT-35'] } }, async () => {
+  it('filters by status and by type, back on the first page', async () => {
     const fetch = mockFleet((url) => [200, page([bike], { page: url.includes('page=1') ? 1 : 0, totalElements: 21, totalPages: 2 })])
     render(<VehiclesPage />)
     await userEvent.click(await screen.findByRole('button', { name: 'Next page' }))
@@ -88,7 +88,7 @@ describe('VehiclesPage', () => {
     expect(await screen.findByText('MT-024')).toBeTruthy()
   })
 
-  it('filters by hub', { meta: { requirements: ['MT-35'] } }, async () => {
+  it('filters by hub', async () => {
     const fetch = mockFleet(() => [200, page([bike])])
     render(<VehiclesPage />)
     await screen.findByRole('option', { name: 'Parque Central' })

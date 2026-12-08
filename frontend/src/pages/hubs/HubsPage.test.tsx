@@ -29,7 +29,7 @@ afterEach(() => {
 })
 
 describe('HubsPage', () => {
-  it('lists each hub with its location, green space and vehicle count', { meta: { requirements: ['MT-33'] } }, async () => {
+  it('lists each hub with its location, green space and vehicle count', async () => {
     const fetch = mockApi(() => [200, [central, garden]])
     render(<HubsPage />)
 

@@ -18,7 +18,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.dtos.CreateUserRequest;
 import pt.ua.MovingTree.dtos.UserResponse;
 import pt.ua.MovingTree.entities.AppUser;
@@ -49,7 +48,6 @@ class UserRegistrationServiceTest {
 
     //passa, utilizador criado INACTIVE, com município da sessão e password hashed; municipalityId do payload é ignorado
     @Test
-    @Requirement("MT-29")
     void createsInactiveUserWithHashedPasswordAndIgnoresPayloadMunicipality() {
         long municipalityId = 10L;
         Team team = team(municipalityId, 20L);
@@ -78,7 +76,6 @@ class UserRegistrationServiceTest {
 
     //falha, team de outro município não pode ser associado ao utilizador
     @Test
-    @Requirement("MT-29")
     void rejectsTeamFromAnotherMunicipality() {
         long municipalityId = 10L;
         when(callerGuard.requireMunicipalAdministrator()).thenReturn(municipalityId);
@@ -94,7 +91,6 @@ class UserRegistrationServiceTest {
 
     //falha, apenas administradores municipais podem registar utilizadores
     @Test
-    @Requirement("MT-29")
     void rejectsNonAdministrator() {
         when(callerGuard.requireMunicipalAdministrator())
                 .thenThrow(new ForbiddenOperationException("Only municipal administrators can register users"));
@@ -107,7 +103,6 @@ class UserRegistrationServiceTest {
 
     //falha, username duplicado deve ser rejeitado antes de gravar ou fazer hash.
     @Test
-    @Requirement("MT-29")
     void rejectsDuplicateUsername() {
         when(callerGuard.requireMunicipalAdministrator()).thenReturn(10L);
         when(userRepository.existsByUsername("ana.unit")).thenReturn(true);

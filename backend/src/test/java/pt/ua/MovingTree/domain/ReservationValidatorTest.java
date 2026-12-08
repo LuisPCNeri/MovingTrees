@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import java.time.Instant;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.enums.VehicleStatus;
 import pt.ua.MovingTree.exceptions.ReservationRuleViolationException;
 
@@ -20,7 +19,6 @@ class ReservationValidatorTest {
 
     @Test
     @DisplayName("Rejects a deactivated vehicle by the vehicle activation rule")
-    @Requirement("MT-37")
     void rejectsDeactivatedVehicle() {
         ReservationRuleViolationException exception = assertThrows(
                 ReservationRuleViolationException.class,
@@ -32,7 +30,6 @@ class ReservationValidatorTest {
 
     @Test
     @DisplayName("Rejects a vehicle with pending maintenance")
-    @Requirement("MT-37")
     void rejectsPendingMaintenance() {
         ReservationRuleViolationException exception = assertThrows(
                 ReservationRuleViolationException.class,
@@ -44,7 +41,6 @@ class ReservationValidatorTest {
 
     @Test
     @DisplayName("Rejects an out-of-service vehicle")
-    @Requirement("MT-37")
     void rejectsOutOfServiceVehicle() {
         ReservationRuleViolationException exception = assertThrows(
                 ReservationRuleViolationException.class,
@@ -56,7 +52,6 @@ class ReservationValidatorTest {
 
     @Test
     @DisplayName("Rejects a vehicle below the municipal minimum battery level")
-    @Requirement({"MT-37", "MT-45", "MT-50"})
     void rejectsInsufficientBattery() {
         ReservationRuleViolationException exception = assertThrows(
                 ReservationRuleViolationException.class,
@@ -68,7 +63,6 @@ class ReservationValidatorTest {
 
     @Test
     @DisplayName("Rejects a vehicle type restricted for the team")
-    @Requirement({"MT-37", "MT-50"})
     void rejectsVehicleTypeNotAllowedForTeam() {
         ReservationRuleViolationException exception = assertThrows(
                 ReservationRuleViolationException.class,
@@ -81,7 +75,6 @@ class ReservationValidatorTest {
 
     @Test
     @DisplayName("Accepts the exact maximum reservation duration")
-    @Requirement({"MT-37", "MT-50"})
     void acceptsExactMaximumDuration() {
         assertDoesNotThrow(() ->
                 validate(true, VehicleStatus.AVAILABLE, 100.0, false, WITHIN_LIMIT));
@@ -89,7 +82,6 @@ class ReservationValidatorTest {
 
     @Test
     @DisplayName("Rejects a reservation one minute above the maximum duration")
-    @Requirement({"MT-37", "MT-50"})
     void rejectsDurationOneMinuteAboveMaximum() {
         ReservationPeriod tooLong = new ReservationPeriod(START, START.plusSeconds(7_260));
 
@@ -112,7 +104,6 @@ class ReservationValidatorTest {
 
     @Test
     @DisplayName("Rejects reservations until the simulator reports a battery level")
-    @Requirement({"MT-37", "MT-45"})
     void rejectsMissingSimulatorBatteryReading() {
         ReservationRuleViolationException exception = assertThrows(
                 ReservationRuleViolationException.class,

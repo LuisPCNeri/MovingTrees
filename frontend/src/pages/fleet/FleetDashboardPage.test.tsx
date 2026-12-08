@@ -26,7 +26,7 @@ afterEach(() => {
 })
 
 describe('FleetDashboardPage', () => {
-  it('counts the fleet in total and per status', { meta: { requirements: ['MT-32'] } }, async () => {
+  it('counts the fleet in total and per status', async () => {
     mockDashboard()
     render(<FleetDashboardPage />)
 
@@ -40,7 +40,7 @@ describe('FleetDashboardPage', () => {
     ])
   })
 
-  it('lists the vehicles of the status picked on a counter, and the total shows them all again', { meta: { requirements: ['MT-32'] } }, async () => {
+  it('lists the vehicles of the status picked on a counter, and the total shows them all again', async () => {
     const fetch = mockDashboard()
     render(<FleetDashboardPage />)
     await screen.findByText('MT-024')
@@ -55,7 +55,7 @@ describe('FleetDashboardPage', () => {
     await vi.waitFor(() => expect(callsTo(fetch, '/api/vehicles').at(-1)).toBe('/api/vehicles?page=0&size=20'))
   })
 
-  it('counts and lists only the chosen hub', { meta: { requirements: ['MT-32'] } }, async () => {
+  it('counts and lists only the chosen hub', async () => {
     const fetch = mockDashboard()
     render(<FleetDashboardPage />)
     await screen.findByRole('option', { name: 'Parque Central' })

@@ -24,7 +24,6 @@ def publisher(mqtt_client):
     )
 
 
-@pytest.mark.requirements("MT-43")
 def test_publishes_schema_validated_payload_to_municipality_vehicle_topic(
     publisher, mqtt_client
 ):
@@ -61,7 +60,6 @@ def test_publishes_schema_validated_payload_to_municipality_vehicle_topic(
         ("fault", {"fault_type": "motor_overheat", "severity": "critical"}),
     ],
 )
-@pytest.mark.requirements("MT-43")
 def test_validates_all_supported_event_payloads(publisher, mqtt_client, event_type, data):
     publisher.publish(
         Vehicle("MT-EB-01", "demo-municipality", "central-hub"),
@@ -74,7 +72,6 @@ def test_validates_all_supported_event_payloads(publisher, mqtt_client, event_ty
     publisher.validator.validate(payload)
 
 
-@pytest.mark.requirements("MT-43")
 def test_rejects_invalid_payload_before_publishing(publisher, mqtt_client):
     with pytest.raises(ValidationError):
         publisher.publish(

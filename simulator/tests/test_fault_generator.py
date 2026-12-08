@@ -22,7 +22,6 @@ def run_faults(seed, probability, count=1000):
     return [event for event in events if event is not None], publisher
 
 
-@pytest.mark.requirements("MT-43")
 def test_fault_types_and_severities_are_from_the_shared_allowed_values():
     events, _ = run_faults(seed=42, probability=1, count=100)
 
@@ -36,7 +35,6 @@ def test_fault_types_and_severities_are_from_the_shared_allowed_values():
     )
 
 
-@pytest.mark.requirements("MT-43")
 def test_fault_type_list_matches_shared_schema():
     schema = json.loads(Path(SCHEMA_PATH).read_text(encoding="utf-8"))
     fault_schema = next(
@@ -51,7 +49,6 @@ def test_fault_type_list_matches_shared_schema():
     assert list(FaultGenerator.ALLOWED_FAULT_TYPES) == schema_types
 
 
-@pytest.mark.requirements("MT-43")
 def test_fault_severity_map_matches_shared_schema():
     schema = json.loads(Path(SCHEMA_PATH).read_text(encoding="utf-8"))
     fault_schema = next(
@@ -70,7 +67,6 @@ def test_fault_severity_map_matches_shared_schema():
     assert schema_map == FaultGenerator.FAULT_SEVERITIES
 
 
-@pytest.mark.requirements("MT-43")
 def test_brake_failures_are_always_critical():
     generator = FaultGenerator(Mock(), probability=1, seed=42)
     with (
@@ -86,7 +82,6 @@ def test_brake_failures_are_always_critical():
     assert event == {"fault_type": "brake_failure", "severity": "critical"}
 
 
-@pytest.mark.requirements("MT-43")
 def test_fault_frequency_is_seeded_and_respects_probability():
     first_events, _ = run_faults(seed=17, probability=0.1)
     second_events, _ = run_faults(seed=17, probability=0.1)
@@ -95,7 +90,6 @@ def test_fault_frequency_is_seeded_and_respects_probability():
     assert 70 <= len(first_events) <= 130
 
 
-@pytest.mark.requirements("MT-43")
 def test_zero_probability_emits_no_faults():
     events, publisher = run_faults(seed=42, probability=0)
 

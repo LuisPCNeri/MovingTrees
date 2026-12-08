@@ -14,7 +14,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.enums.VehicleStatus;
 import pt.ua.MovingTree.exceptions.InvalidVehicleStatusTransitionException;
 
@@ -31,7 +30,6 @@ class VehicleStatusTransitionsTest {
     @ParameterizedTest(name = "{0} -> {1} is {2}")
     @MethodSource("allTransitions")
     @DisplayName("Validates every lifecycle transition")
-    @Requirement("MT-32")
     void validatesEveryLifecycleTransition(VehicleStatus from, VehicleStatus to, boolean allowed) {
         assertEquals(allowed, VehicleStatusTransitions.isAllowed(from, to));
 

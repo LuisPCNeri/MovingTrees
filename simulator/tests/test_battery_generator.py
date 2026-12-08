@@ -11,7 +11,6 @@ MOVING = {"moving": True, "hub_id": None}
 AT_HUB = {"moving": False, "hub_id": "central-hub"}
 
 
-@pytest.mark.requirements("MT-43")
 def test_initial_battery_is_repeatable_with_fixed_seed():
     first = BatteryGenerator(Mock(), seed=42).tick(
         VEHICLE,
@@ -25,7 +24,6 @@ def test_initial_battery_is_repeatable_with_fixed_seed():
     assert first == second
 
 
-@pytest.mark.requirements("MT-43")
 def test_battery_remains_within_zero_and_one_hundred_percent():
     publisher = Mock()
     generator = BatteryGenerator(publisher, seed=42)
@@ -47,7 +45,6 @@ def test_battery_remains_within_zero_and_one_hundred_percent():
     assert 0 <= charged["battery_level"] <= 100
 
 
-@pytest.mark.requirements("MT-43")
 def test_battery_decreases_monotonically_while_moving():
     generator = BatteryGenerator(Mock(), seed=42)
     levels = [
@@ -62,7 +59,6 @@ def test_battery_decreases_monotonically_while_moving():
     assert all(before > after for before, after in zip(levels, levels[1:]))
 
 
-@pytest.mark.requirements("MT-43")
 def test_recharge_rate_at_a_hub():
     generator = BatteryGenerator(Mock(), seed=42)
     generator.tick(VEHICLE, context={"gps": AT_HUB})
@@ -77,7 +73,6 @@ def test_recharge_rate_at_a_hub():
     assert charged["battery_level"] - starting_level == pytest.approx(0.2)
 
 
-@pytest.mark.requirements("MT-43")
 def test_capacity_is_used_for_energy_and_state_of_charge():
     small = Vehicle("MT-EB-01", "demo-municipality", "central-hub", 500)
     large = Vehicle("MT-CB-01", "demo-municipality", "botanical-hub", 900)
@@ -95,7 +90,6 @@ def test_capacity_is_used_for_energy_and_state_of_charge():
     )
 
 
-@pytest.mark.requirements("MT-43")
 def test_larger_capacity_charges_more_slowly_in_percentage_terms():
     small = Vehicle("MT-EB-01", "demo-municipality", "central-hub", 500)
     large = Vehicle("MT-CB-01", "demo-municipality", "botanical-hub", 900)

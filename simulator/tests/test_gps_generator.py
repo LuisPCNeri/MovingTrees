@@ -23,7 +23,6 @@ def publisher():
     return Mock()
 
 
-@pytest.mark.requirements("MT-43")
 def test_loads_hub_coordinates():
     assert load_hub_locations(
         [
@@ -46,7 +45,6 @@ def test_loads_hub_coordinates():
     }
 
 
-@pytest.mark.requirements("MT-43")
 def test_coordinates_stay_on_the_route(publisher, vehicle):
     generator = GPSGenerator(publisher, ROUTE, speed_meters_per_second=10)
     origin = ROUTE[("demo-municipality", "central-hub")]
@@ -65,7 +63,6 @@ def test_coordinates_stay_on_the_route(publisher, vehicle):
         assert event["longitude"] == pytest.approx(expected_longitude, abs=1e-9)
 
 
-@pytest.mark.requirements("MT-43")
 def test_arrival_emits_destination_hub_id(publisher, vehicle):
     generator = GPSGenerator(publisher, ROUTE, speed_meters_per_second=10_000)
 
@@ -76,7 +73,6 @@ def test_arrival_emits_destination_hub_id(publisher, vehicle):
     publisher.publish.assert_called_once_with(vehicle, "gps", event)
 
 
-@pytest.mark.requirements("MT-43")
 def test_no_teleporting_between_ticks(publisher, vehicle):
     generator = GPSGenerator(publisher, ROUTE, speed_meters_per_second=4)
     positions = [
@@ -92,7 +88,6 @@ def test_no_teleporting_between_ticks(publisher, vehicle):
         assert distance <= 4 + 1e-3
 
 
-@pytest.mark.requirements("MT-43")
 def test_arrival_and_return_route_are_continuous(publisher, vehicle):
     generator = GPSGenerator(
         publisher,
@@ -119,7 +114,6 @@ def test_arrival_and_return_route_are_continuous(publisher, vehicle):
     assert 0 < distance <= 100 + 1e-6
 
 
-@pytest.mark.requirements("MT-43")
 def test_hub_dwell_keeps_reporting_arrival_hub(publisher, vehicle):
     generator = GPSGenerator(
         publisher,
