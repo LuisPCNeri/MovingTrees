@@ -43,7 +43,9 @@ jobs:
           run-id: ${{ env.RUN_ID }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Merge JUnit reports
+      # Xray creates Generic Test issues from JUnit testcases, so import only
+      # cases explicitly mapped to a Jira story to keep technical tests out.
+      - name: Merge story-linked JUnit reports
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -54,18 +56,63 @@ jobs:
               if not paths:
                   return
 
+              def prune_suite(suite):
+                  for child in list(suite):
+                      if child.tag == "testcase":
+                          if child.find('./properties/property[@name="requirements"]') is None:
+                              suite.remove(child)
+                      elif child.tag == "testsuite":
+                          if not prune_suite(child):
+                              suite.remove(child)
+
+                  cases = list(suite.iter("testcase"))
+                  suite.set("tests", str(len(cases)))
+                  suite.set(
+                      "failures",
+                      str(sum(case.find("failure") is not None for case in cases)),
+                  )
+                  suite.set(
+                      "errors",
+                      str(sum(case.find("error") is not None for case in cases)),
+                  )
+                  suite.set(
+                      "skipped",
+                      str(sum(case.find("skipped") is not None for case in cases)),
+                  )
+                  return bool(cases)
+
               suites = []
               for path in paths:
                   source = ET.parse(path).getroot()
                   if source.tag == "testsuite":
-                      suites.append(source)
+                      if prune_suite(source):
+                          suites.append(source)
                   elif source.tag == "testsuites":
-                      suites.extend(source.findall("testsuite"))
+                      suites.extend(
+                          suite for suite in source.findall("testsuite") if prune_suite(suite)
+                      )
                   else:
                       raise ValueError(f"Unexpected JUnit root in {path}: {source.tag}")
 
+              if not suites:
+                  return
+
               root = ET.Element("testsuites")
               root.extend(suites)
+              cases = list(root.iter("testcase"))
+              root.set("tests", str(len(cases)))
+              root.set(
+                  "failures",
+                  str(sum(case.find("failure") is not None for case in cases)),
+              )
+              root.set(
+                  "errors",
+                  str(sum(case.find("error") is not None for case in cases)),
+              )
+              root.set(
+                  "skipped",
+                  str(sum(case.find("skipped") is not None for case in cases)),
+              )
               ET.indent(root, space="  ")
               ET.ElementTree(root).write(output, encoding="utf-8", xml_declaration=True)
 
@@ -84,7 +131,7 @@ jobs:
           PY
 
       - name: Import backend results
-        if: ${{ !cancelled() && hashFiles('reports/backend-test-reports/xray-reports/TEST-junit-jupiter-*.xml') != '' }}
+        if: ${{ !cancelled() && hashFiles('backend-xray.xml') != '' }}
         env:
           XRAY_CLIENT_ID: ${{ secrets.XRAY_CLIENT_ID }}
           XRAY_CLIENT_SECRET: ${{ secrets.XRAY_CLIENT_SECRET }}
@@ -93,7 +140,7 @@ jobs:
           curl -sSf -H "Content-Type: text/xml" -H "Authorization: Bearer $token" --data-binary @backend-xray.xml "https://xray.cloud.getxray.app/api/v2/import/execution/junit?projectKey=MT"
 
       - name: Import frontend results
-        if: ${{ !cancelled() && hashFiles('reports/frontend-test-reports/*.xml') != '' }}
+        if: ${{ !cancelled() && hashFiles('frontend-xray.xml') != '' }}
         env:
           XRAY_CLIENT_ID: ${{ secrets.XRAY_CLIENT_ID }}
           XRAY_CLIENT_SECRET: ${{ secrets.XRAY_CLIENT_SECRET }}
@@ -102,7 +149,7 @@ jobs:
           curl -sSf -H "Content-Type: text/xml" -H "Authorization: Bearer $token" --data-binary @frontend-xray.xml "https://xray.cloud.getxray.app/api/v2/import/execution/junit?projectKey=MT"
 
       - name: Import simulator results
-        if: ${{ !cancelled() && hashFiles('reports/simulator-test-reports/*.xml') != '' }}
+        if: ${{ !cancelled() && hashFiles('simulator-xray.xml') != '' }}
         env:
           XRAY_CLIENT_ID: ${{ secrets.XRAY_CLIENT_ID }}
           XRAY_CLIENT_SECRET: ${{ secrets.XRAY_CLIENT_SECRET }}
