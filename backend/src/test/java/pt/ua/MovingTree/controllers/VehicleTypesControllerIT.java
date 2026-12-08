@@ -114,7 +114,6 @@ class VehicleTypesControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Allows active field worker to list vehicle types and keeps write methods forbidden")
-    @Requirement("MT-35")
     void fieldWorkerCanListButCannotWriteVehicleTypes() throws Exception {
         long municipalityId = municipality(jdbc, "vt-field-worker-access");
         long teamId = pt.ua.MovingTree.support.IdentityTestData.team(jdbc, municipalityId, "vt-team");

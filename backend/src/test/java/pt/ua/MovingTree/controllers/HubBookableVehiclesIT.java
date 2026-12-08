@@ -7,6 +7,7 @@ import static pt.ua.MovingTree.support.IdentityTestData.municipality;
 import static pt.ua.MovingTree.support.IdentityTestData.team;
 import static pt.ua.MovingTree.support.IdentityTestData.user;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,6 +33,7 @@ class HubBookableVehiclesIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Browses available vehicles at Parque Central on SC-07 dataset with optional type filter and team restrictions")
+    @Requirement("MT-35")
     void browsesAvailableVehiclesOnSc07Dataset() throws Exception {
         long municipalityId = municipality(jdbc, "sc07-browse-muni");
         long teamId = team(jdbc, municipalityId, "sc07-team");
@@ -97,6 +99,7 @@ class HubBookableVehiclesIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Filters by minLoad and minAutonomy together (AND) including boundary and below-limit cases")
+    @Requirement("MT-35")
     void filtersByLoadAndAutonomyWithBoundaryValues() throws Exception {
         long municipalityId = municipality(jdbc, "sc07-load-autonomy-muni");
         long teamId = team(jdbc, municipalityId, "sc07-load-autonomy-team");
