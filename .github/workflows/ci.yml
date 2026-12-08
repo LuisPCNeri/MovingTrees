@@ -111,6 +111,19 @@ jobs:
           java-version: 21
           cache: maven
           cache-dependency-path: backend/pom.xml
+      - name: Download Maven wrapper distribution
+        run: |
+          for attempt in 1 2 3; do
+            if ./mvnw --version; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "::warning::Maven download attempt $attempt failed; retrying."
+              sleep "$((attempt * 5))"
+            fi
+          done
+          echo "::error::Could not download the Maven distribution after 3 attempts."
+          exit 1
       - run: ./mvnw --batch-mode --no-transfer-progress verify
       - name: Upload test reports
         if: always()
@@ -133,7 +146,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - run: pip install --only-binary ":all:" -r requirements.txt -r requirements-dev.txt
       - run: mkdir -p reports
       - run: pytest --junitxml=reports/pytest.xml
       - name: Upload test reports
