@@ -63,6 +63,19 @@ public class CallerGuard {
         return new CallerIdentity(municipalityId, role, userId);
     }
 
+    public CallerIdentity requireFleetOperatorOrFieldWorker() {
+        Long municipalityId = callerContext.municipalityId();
+        AppUserRole role = callerContext.role();
+        if (municipalityId == null || (role != AppUserRole.FLEET_OPERATOR && role != AppUserRole.FIELD_WORKER)) {
+            throw new ForbiddenOperationException("Only fleet operators or field workers can access this operation");
+        }
+        Long userId = callerContext.userId();
+        if (role == AppUserRole.FIELD_WORKER && userId == null) {
+            throw new ForbiddenOperationException("Field worker caller has no user identity");
+        }
+        return new CallerIdentity(municipalityId, role, userId);
+    }
+
     public record CallerIdentity(Long municipalityId, AppUserRole role, Long userId) {
     }
 }

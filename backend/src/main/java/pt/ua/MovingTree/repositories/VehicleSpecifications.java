@@ -31,10 +31,40 @@ public final class VehicleSpecifications {
     }
 
     public static Specification<Vehicle> bookableInMunicipality(Long municipalityId) {
-        return (root, query, criteriaBuilder) -> criteriaBuilder.and(
-                criteriaBuilder.equal(root.get("municipality").get("id"), municipalityId),
-                criteriaBuilder.isFalse(root.get("deleted")),
-                criteriaBuilder.isTrue(root.get("active")),
-                criteriaBuilder.equal(root.get("status"), VehicleStatus.AVAILABLE));
+        return bookableInMunicipality(BookableVehicleFilter.forMunicipality(municipalityId));
+    }
+
+    public static Specification<Vehicle> bookableInMunicipality(BookableVehicleFilter filter) {
+        if (filter == null) {
+            throw new IllegalArgumentException("filter must not be null");
+        }
+        return (root, query, criteriaBuilder) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            predicates.add(criteriaBuilder.equal(root.get("municipality").get("id"), filter.municipalityId()));
+            predicates.add(criteriaBuilder.isFalse(root.get("deleted")));
+            predicates.add(criteriaBuilder.isTrue(root.get("active")));
+            predicates.add(criteriaBuilder.equal(root.get("status"), VehicleStatus.AVAILABLE));
+            predicates.add(criteriaBuilder.isFalse(root.get("pendingMaintenance")));
+            if (filter.hubId() != null) {
+                predicates.add(criteriaBuilder.equal(root.get("hub").get("id"), filter.hubId()));
+            }
+            if (filter.typeId() != null) {
+                predicates.add(criteriaBuilder.equal(root.get("vehicleType").get("id"), filter.typeId()));
+            }
+            if (filter.minLoad() != null) {
+                predicates.add(criteriaBuilder.greaterThanOrEqualTo(
+                        root.get("vehicleType").get("maxLoad"), filter.minLoad()));
+            }
+            if (filter.minAutonomy() != null) {
+                predicates.add(criteriaBuilder.greaterThanOrEqualTo(
+                        root.get("vehicleType").get("autonomy"), filter.minAutonomy()));
+            }
+            if (filter.minBatteryPercent() != null) {
+                predicates.add(criteriaBuilder.isNotNull(root.get("batteryPercent")));
+                predicates.add(criteriaBuilder.greaterThanOrEqualTo(
+                        root.get("batteryPercent"), filter.minBatteryPercent()));
+            }
+            return criteriaBuilder.and(predicates.toArray(Predicate[]::new));
+        };
     }
 }

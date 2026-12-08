@@ -23,7 +23,9 @@ import pt.ua.MovingTree.exceptions.DuplicateVehicleTypeNameException;
 import pt.ua.MovingTree.exceptions.ForbiddenOperationException;
 import pt.ua.MovingTree.exceptions.VehicleTypeInUseException;
 import pt.ua.MovingTree.exceptions.VehicleTypeNotFoundException;
+import pt.ua.MovingTree.repositories.AppUserRepository;
 import pt.ua.MovingTree.repositories.MunicipalityRepository;
+import pt.ua.MovingTree.repositories.TeamVehicleTypeRestrictionRepository;
 import pt.ua.MovingTree.repositories.VehicleRepository;
 import pt.ua.MovingTree.repositories.VehicleTypeRepository;
 import pt.ua.MovingTree.security.CallerGuard;
@@ -36,6 +38,10 @@ class VehicleTypeServiceTest {
     private MunicipalityRepository municipalityRepository;
     @Mock
     private VehicleRepository vehicleRepository;
+    @Mock
+    private AppUserRepository userRepository;
+    @Mock
+    private TeamVehicleTypeRestrictionRepository restrictionRepository;
     @Mock
     private CallerGuard callerGuard;
     @InjectMocks
@@ -115,6 +121,85 @@ class VehicleTypeServiceTest {
         assertThrows(VehicleTypeNotFoundException.class,
                 () -> service.update(7L, new CreateVehicleTypeRequest("New", 650, 150, 100)));
         verify(vehicleTypeRepository, org.mockito.Mockito.never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Lists vehicle types for fleet operator in municipality")
+    void listsTypesForFleetOperator() {
+        when(callerGuard.requireFleetOperatorOrFieldWorker())
+                .thenReturn(new CallerGuard.CallerIdentity(42L, pt.ua.MovingTree.enums.AppUserRole.FLEET_OPERATOR, null));
+        Municipality municipality = new Municipality("M");
+        ReflectionTestUtils.setField(municipality, "id", 42L);
+        VehicleType eBike = new VehicleType("E-Bike", 500, 15, 40, municipality);
+        ReflectionTestUtils.setField(eBike, "id", 1L);
+        when(vehicleTypeRepository.findAllByMunicipality_IdOrderByNameAsc(42L)).thenReturn(java.util.List.of(eBike));
+
+        var result = service.list();
+
+        assertEquals(1, result.size());
+        assertEquals("E-Bike", result.get(0).name());
+        verifyNoInteractions(userRepository, restrictionRepository);
+    }
+
+    @Test
+    @DisplayName("Lists vehicle types for active field worker and removes team-restricted types")
+    void listsTypesForFieldWorkerFilteringRestrictedTypes() {
+        when(callerGuard.requireFleetOperatorOrFieldWorker())
+                .thenReturn(new CallerGuard.CallerIdentity(42L, pt.ua.MovingTree.enums.AppUserRole.FIELD_WORKER, 10L));
+        Municipality municipality = new Municipality("M");
+        ReflectionTestUtils.setField(municipality, "id", 42L);
+        pt.ua.MovingTree.entities.Team team = new pt.ua.MovingTree.entities.Team(municipality, "Team");
+        ReflectionTestUtils.setField(team, "id", 20L);
+        pt.ua.MovingTree.entities.AppUser user = new pt.ua.MovingTree.entities.AppUser(
+                municipality, team, "Paulo", "paulo", "hash", pt.ua.MovingTree.enums.AppUserRole.FIELD_WORKER);
+        user.changeStatus(pt.ua.MovingTree.enums.AppUserStatus.ACTIVE);
+        ReflectionTestUtils.setField(user, "id", 10L);
+        VehicleType eBike = new VehicleType("E-Bike", 500, 15, 40, municipality);
+        ReflectionTestUtils.setField(eBike, "id", 1L);
+        VehicleType cargo = new VehicleType("Cargo", 700, 60, 50, municipality);
+        ReflectionTestUtils.setField(cargo, "id", 2L);
+        when(userRepository.findByMunicipality_IdAndId(42L, 10L)).thenReturn(java.util.Optional.of(user));
+        when(vehicleTypeRepository.findAllByMunicipality_IdOrderByNameAsc(42L)).thenReturn(java.util.List.of(cargo, eBike));
+        when(restrictionRepository.findRestrictedVehicleTypeIds(42L, 20L)).thenReturn(java.util.Set.of(2L));
+
+        var result = service.list();
+
+        assertEquals(1, result.size());
+        assertEquals("E-Bike", result.get(0).name());
+    }
+
+    @Test
+    @DisplayName("Rejects field worker listing when caller user is missing, inactive or wrong role")
+    void rejectsInvalidFieldWorkerOnList() {
+        when(callerGuard.requireFleetOperatorOrFieldWorker())
+                .thenReturn(new CallerGuard.CallerIdentity(42L, pt.ua.MovingTree.enums.AppUserRole.FIELD_WORKER, 10L));
+        Municipality municipality = new Municipality("M");
+        ReflectionTestUtils.setField(municipality, "id", 42L);
+        pt.ua.MovingTree.entities.Team team = new pt.ua.MovingTree.entities.Team(municipality, "Team");
+        ReflectionTestUtils.setField(team, "id", 20L);
+        when(vehicleTypeRepository.findAllByMunicipality_IdOrderByNameAsc(42L)).thenReturn(java.util.List.of());
+        when(userRepository.findByMunicipality_IdAndId(42L, 10L)).thenReturn(java.util.Optional.empty());
+        assertThrows(ForbiddenOperationException.class, () -> service.list());
+
+        pt.ua.MovingTree.entities.AppUser inactive = new pt.ua.MovingTree.entities.AppUser(
+                municipality, team, "Paulo", "paulo2", "hash", pt.ua.MovingTree.enums.AppUserRole.FIELD_WORKER);
+        when(userRepository.findByMunicipality_IdAndId(42L, 10L)).thenReturn(java.util.Optional.of(inactive));
+        assertThrows(ForbiddenOperationException.class, () -> service.list());
+
+        pt.ua.MovingTree.entities.AppUser wrongRole = new pt.ua.MovingTree.entities.AppUser(
+                municipality, team, "Op", "op", "hash", pt.ua.MovingTree.enums.AppUserRole.FLEET_OPERATOR);
+        wrongRole.changeStatus(pt.ua.MovingTree.enums.AppUserStatus.ACTIVE);
+        when(userRepository.findByMunicipality_IdAndId(42L, 10L)).thenReturn(java.util.Optional.of(wrongRole));
+        assertThrows(ForbiddenOperationException.class, () -> service.list());
+    }
+
+    @Test
+    @DisplayName("Rejects unauthorized caller on vehicle type list")
+    void rejectsUnauthorizedCallerOnList() {
+        when(callerGuard.requireFleetOperatorOrFieldWorker())
+                .thenThrow(new ForbiddenOperationException("Forbidden"));
+        assertThrows(ForbiddenOperationException.class, () -> service.list());
+        verifyNoInteractions(vehicleTypeRepository);
     }
 
     @Test

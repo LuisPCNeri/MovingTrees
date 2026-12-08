@@ -16,7 +16,10 @@ The generated OpenAPI documentation is available at:
 User, team, vehicle, vehicle-type, and hub endpoints require an authenticated
 HTTP session. User and team operations require the session role
 `MUNICIPAL_ADMINISTRATOR`. Vehicle, vehicle-type, and hub operations require the
-session role `FLEET_OPERATOR`. Reservation creation requires the `FIELD_WORKER`
+session role `FLEET_OPERATOR`, except `GET /vehicle-types` and `GET /hubs`
+which also allow active `FIELD_WORKER` callers (session must include user
+identity) scoped to their municipality, and `GET /hubs/{hubId}/vehicles` which
+requires an active `FIELD_WORKER`. Reservation creation requires the `FIELD_WORKER`
 role and a user identity in the session. The municipality and user are read from
 the session; the reservation's team is taken from that user's active account.
 Send the session cookie:
@@ -58,7 +61,7 @@ Errors use this response body:
 | Method | Path | Description | Success |
 | --- | --- | --- | --- |
 | `POST` | `/vehicle-types` | Create a vehicle type | `201` |
-| `GET` | `/vehicle-types` | List the municipality's vehicle types | `200` |
+| `GET` | `/vehicle-types` | List vehicle types in the caller's municipality (fleet operator or active field worker; team-restricted types are hidden for field workers) | `200` |
 | `PUT` | `/vehicle-types/{id}` | Update a vehicle type | `200` |
 | `DELETE` | `/vehicle-types/{id}` | Delete an unused vehicle type | `204` |
 | `POST` | `/vehicles` | Register a vehicle | `201` |
@@ -71,9 +74,10 @@ Errors use this response body:
 | `DELETE` | `/vehicles/{id}` | Soft-delete an idle vehicle | `204` |
 | `GET` | `/fleet/summary` | Count the municipality's vehicles by status | `200` |
 | `POST` | `/hubs` | Register a hub in the caller's municipality | `201` |
-| `GET` | `/hubs` | List the caller's hubs with occupancy | `200` |
+| `GET` | `/hubs` | List the caller's hubs with occupancy (fleet operator or active field worker) | `200` |
 | `GET` | `/hubs/overview` | View occupancy, limits, and active alerts for the caller's hubs | `200` |
 | `GET` | `/hubs/{id}` | Get a hub and its assigned vehicles | `200` |
+| `GET` | `/hubs/{hubId}/vehicles` | Browse available vehicles at a hub, optionally filtered by type, minimum load, and minimum autonomy | `200` |
 | `PUT` | `/hubs/{id}` | Update a hub | `200` |
 | `GET` | `/alerts` | List active and historical occupancy alerts | `200` |
 | `POST` | `/vehicles/{id}/transfer` | Transfer an idle vehicle to another hub | `200` |
@@ -140,7 +144,9 @@ caller's municipality.
 ### List hubs
 
 `GET /hubs` returns all hubs in the caller's municipality with current
-occupancy. It requires the session cookie and has no request body.
+occupancy. It requires the session cookie and a `FLEET_OPERATOR` or active
+`FIELD_WORKER` role (field worker requests must include user identity). The
+municipality is taken from the session.
 
 Request:
 
@@ -166,7 +172,7 @@ Success (`200 OK`):
 ```
 
 No hubs returns `200 OK` with `[]`. Responses: `200` success; `403` caller is
-not a fleet operator or has no municipality.
+not a fleet operator/active field worker, or has no municipality/user identity.
 
 ### Hub occupancy overview
 
@@ -259,6 +265,67 @@ The response vehicle objects use the existing vehicle response schema.
 Responses: `200` success; `403` caller is not a fleet operator or has no
 municipality; `404` hub does not exist in the caller's municipality.
 
+### Browse available vehicles at a hub
+
+`GET /hubs/{hubId}/vehicles` returns the bookable vehicles currently assigned
+to a hub in the caller's municipality. It requires an active `FIELD_WORKER`
+session that includes the caller's user identity, so team restrictions can be
+applied. The municipality and user are read from the session.
+
+Only vehicles that are active, not soft-deleted, have status `AVAILABLE`, are
+not pending maintenance, and whose battery is at or above the municipality's
+minimum reservation battery are returned. Vehicle types restricted for the
+caller's team are excluded. Results are ordered by `uniqueSerial`.
+
+Optional query parameters:
+- `typeId` narrows the result to one vehicle type in the caller's municipality.
+- `minLoad` keeps only vehicles whose type maximum load is greater than or equal to the value.
+- `minAutonomy` keeps only vehicles whose type autonomy is greater than or equal to the value.
+
+When provided, `minLoad` and `minAutonomy` are applied together with `typeId`
+and the normal availability rules. `minLoad` and `minAutonomy` must be
+non-negative integers; negative values return `400`. An unknown or foreign
+`typeId` returns `400`. When the requested type is restricted for the caller's
+team, the response is an empty list. When no vehicle matches, the response is
+also an empty list.
+
+Request:
+
+```http
+GET /hubs/1/vehicles?typeId=2&minLoad=50&minAutonomy=30
+Cookie: JSESSIONID=<session-id>
+```
+
+Success (`200 OK`):
+
+```json
+[
+  {
+    "id": 10,
+    "uniqueSerial": "MT-CB-01",
+    "status": "AVAILABLE",
+    "available": true,
+    "batteryPercent": 60.0,
+    "hub": {
+      "id": 1,
+      "name": "Parque Central"
+    },
+    "type": {
+      "id": 2,
+      "name": "Cargo Bike",
+      "batteryCapacity": 750,
+      "maxLoad": 60,
+      "autonomy": 48
+    }
+  }
+]
+```
+
+Responses: `200` success or empty list; `400` invalid, malformed, or foreign
+`typeId`, or negative/non-numeric `minLoad`/`minAutonomy`; `403` caller is not an
+active field worker or has no municipality or user identity; `404` hub does not
+exist in the caller's municipality.
+
 ### Edit a hub
 
 `PUT /hubs/{id}` replaces the hub's editable fields. It uses the same body and
@@ -347,6 +414,11 @@ alerts returns `200 OK` with an empty `content` array. Responses: `200` success;
 caller is not a fleet operator or has no municipality.
 
 ## Vehicle types
+
+`GET /vehicle-types` is available to `FLEET_OPERATOR` and active `FIELD_WORKER`
+callers from the same municipality. For field workers, vehicle types restricted
+for the caller's team are omitted. Write operations (`POST/PUT/DELETE`) remain
+restricted to `FLEET_OPERATOR`.
 
 Vehicle type request body:
 

@@ -113,6 +113,52 @@ class VehicleTypesControllerIT extends PostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("Allows active field worker to list vehicle types and keeps write methods forbidden")
+    void fieldWorkerCanListButCannotWriteVehicleTypes() throws Exception {
+        long municipalityId = municipality(jdbc, "vt-field-worker-access");
+        long teamId = pt.ua.MovingTree.support.IdentityTestData.team(jdbc, municipalityId, "vt-team");
+        long workerId = pt.ua.MovingTree.support.IdentityTestData.user(
+                jdbc, municipalityId, teamId, "Paulo", "paulo-vt", "FIELD_WORKER", "ACTIVE");
+        long typeId = jdbc.queryForObject("""
+                insert into vehicle_type (name, battery_capacity, max_load, autonomy, municipality_id)
+                values ('E-Bike', 500, 15, 40, ?) returning id
+                """, Long.class, municipalityId);
+        jdbc.queryForObject("""
+                insert into vehicle_type (name, battery_capacity, max_load, autonomy, municipality_id)
+                values ('Cargo', 700, 60, 50, ?) returning id
+                """, Long.class, municipalityId);
+        jdbc.update("""
+                insert into team_vehicle_type_restriction (municipality_id, team_id, vehicle_type_id)
+                values (?, ?, ?)
+                """, municipalityId, teamId, typeId);
+
+        MockHttpSession workerSession = session(AppUserRole.FIELD_WORKER, municipalityId);
+        workerSession.setAttribute(HttpSessionCallerContext.USER_ID_ATTRIBUTE, workerId);
+
+        mockMvc.perform(get("/vehicle-types").session(workerSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].name").value("Cargo"));
+
+        mockMvc.perform(post("/vehicle-types")
+                        .session(workerSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"New","batteryCapacity":1,"maxLoad":1,"autonomy":1}
+                                """))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(put("/vehicle-types/{id}", typeId)
+                        .session(workerSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"New","batteryCapacity":1,"maxLoad":1,"autonomy":1}
+                                """))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(delete("/vehicle-types/{id}", typeId).session(workerSession))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     @DisplayName("Lists vehicle types and returns an empty list when none exist")
     @Requirement("MT-31")
     void listsVehicleTypesAndReturnsEmptyListWhenNoneExist() throws Exception {
@@ -121,6 +167,15 @@ class VehicleTypesControllerIT extends PostgresIntegrationTest {
                         .session(session(AppUserRole.FLEET_OPERATOR, municipalityId)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(0));
+    }
+
+
+    @Test
+    @DisplayName("Rejects field worker vehicle type list without user identity")
+    void rejectsFieldWorkerVehicleTypeListWithoutUserIdentity() throws Exception {
+        long municipalityId = municipality(jdbc, "vt-fw-no-user");
+        mockMvc.perform(get("/vehicle-types").session(session(AppUserRole.FIELD_WORKER, municipalityId)))
+                .andExpect(status().isForbidden());
     }
 
     @Test

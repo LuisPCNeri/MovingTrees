@@ -128,6 +128,49 @@ class HubsControllerIT extends PostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("Allows active field worker to list hubs but keeps write methods forbidden")
+    @Requirement("MT-35")
+    void fieldWorkerCanListHubsButCannotWrite() throws Exception {
+        long municipalityA = municipality(jdbc, "hub-list-fw-a");
+        long municipalityB = municipality(jdbc, "hub-list-fw-b");
+        long teamId = pt.ua.MovingTree.support.IdentityTestData.team(jdbc, municipalityA, "hub-fw-team");
+        long workerId = pt.ua.MovingTree.support.IdentityTestData.user(
+                jdbc, municipalityA, teamId, "Paulo", "paulo-hub", "FIELD_WORKER", "ACTIVE");
+        long hubA = insertHub(municipalityA, "A hub");
+        insertHub(municipalityB, "B hub");
+        long vehicleTypeId = insertVehicleType(municipalityA, "hub-fw-type");
+        insertVehicle("HUB-FW-VEH", vehicleTypeId, hubA, municipalityA);
+
+        MockHttpSession workerSession = session(AppUserRole.FIELD_WORKER, municipalityA);
+        workerSession.setAttribute(HttpSessionCallerContext.USER_ID_ATTRIBUTE, workerId);
+
+        mockMvc.perform(get("/hubs").session(workerSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].name").value("A hub"))
+                .andExpect(jsonPath("$[0].occupancy").value(1));
+
+        mockMvc.perform(post("/hubs")
+                        .session(workerSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validRequest()))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(put("/hubs/{id}", hubA)
+                        .session(workerSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validRequest()))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("Rejects field worker hub list without user identity")
+    void rejectsFieldWorkerHubListWithoutUserIdentity() throws Exception {
+        long municipalityId = municipality(jdbc, "hub-list-fw-no-user");
+        mockMvc.perform(get("/hubs").session(session(AppUserRole.FIELD_WORKER, municipalityId)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     @DisplayName("Returns conflict when a hub name already exists in the caller's municipality")
     @Requirement("MT-33")
     void rejectsDuplicateNameInMunicipality() throws Exception {
