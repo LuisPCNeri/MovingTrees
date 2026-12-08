@@ -74,6 +74,7 @@ Errors use this response body:
 | `GET` | `/hubs` | List the caller's hubs with occupancy | `200` |
 | `GET` | `/hubs/overview` | View occupancy, limits, and active alerts for the caller's hubs | `200` |
 | `GET` | `/hubs/{id}` | Get a hub and its assigned vehicles | `200` |
+| `GET` | `/hubs/{hubId}/vehicles` | Browse available vehicles at a hub, optionally filtered by type | `200` |
 | `PUT` | `/hubs/{id}` | Update a hub | `200` |
 | `GET` | `/alerts` | List active and historical occupancy alerts | `200` |
 | `POST` | `/vehicles/{id}/transfer` | Transfer an idle vehicle to another hub | `200` |
@@ -258,6 +259,60 @@ Success (`200 OK`):
 The response vehicle objects use the existing vehicle response schema.
 Responses: `200` success; `403` caller is not a fleet operator or has no
 municipality; `404` hub does not exist in the caller's municipality.
+
+### Browse available vehicles at a hub
+
+`GET /hubs/{hubId}/vehicles` returns the bookable vehicles currently assigned
+to a hub in the caller's municipality. It requires an active `FIELD_WORKER`
+session that includes the caller's user identity, so team restrictions can be
+applied. The municipality and user are read from the session.
+
+Only vehicles that are active, not soft-deleted, have status `AVAILABLE`, are
+not pending maintenance, and whose battery is at or above the municipality's
+minimum reservation battery are returned. Vehicle types restricted for the
+caller's team are excluded. Results are ordered by `uniqueSerial`.
+
+The optional `typeId` query parameter narrows the result to one vehicle type.
+The type must belong to the caller's municipality; an unknown or foreign
+`typeId` returns `400`. When the requested type is restricted for the caller's
+team, the response is an empty list. When no vehicle matches, the response is
+also an empty list.
+
+Request:
+
+```http
+GET /hubs/1/vehicles?typeId=2
+Cookie: JSESSIONID=<session-id>
+```
+
+Success (`200 OK`):
+
+```json
+[
+  {
+    "id": 10,
+    "uniqueSerial": "MT-CB-01",
+    "status": "AVAILABLE",
+    "available": true,
+    "batteryPercent": 60.0,
+    "hub": {
+      "id": 1,
+      "name": "Parque Central"
+    },
+    "type": {
+      "id": 2,
+      "name": "Cargo Bike",
+      "batteryCapacity": 750,
+      "maxLoad": 60,
+      "autonomy": 48
+    }
+  }
+]
+```
+
+Responses: `200` success or empty list; `400` invalid, malformed, or foreign
+`typeId`; `403` caller is not an active field worker or has no municipality or
+user identity; `404` hub does not exist in the caller's municipality.
 
 ### Edit a hub
 
