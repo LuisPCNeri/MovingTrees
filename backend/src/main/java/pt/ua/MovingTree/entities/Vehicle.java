@@ -47,6 +47,12 @@ public class Vehicle {
     @Column(name = "active", nullable = false)
     private boolean active;
 
+    @Column(name = "battery_percent")
+    private Double batteryPercent;
+
+    @Column(name = "pending_maintenance", nullable = false)
+    private boolean pendingMaintenance;
+
     @ManyToOne(optional = false)
     @JoinColumn(name = "municipality_id", nullable = false, updatable = false)
     private Municipality municipality;
@@ -59,6 +65,16 @@ public class Vehicle {
         this.municipality = municipality;
         this.deleted = false;
         this.active = true;
+        this.batteryPercent = null;
+        this.pendingMaintenance = false;
+    }
+
+    public void updateBatteryPercent(Double batteryPercent) {
+        this.batteryPercent = batteryPercent;
+    }
+
+    public void markPendingMaintenance(boolean pendingMaintenance) {
+        this.pendingMaintenance = pendingMaintenance;
     }
 
     public void softDelete() {
