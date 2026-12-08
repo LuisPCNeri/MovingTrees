@@ -67,7 +67,9 @@ export function deleteVehicle(id: number): Promise<void> {
 
 /** GET /fleet/summary: vehicle counts for every status, in enum order (missing ones are 0). */
 export function getFleetSummary(hubId: string, signal?: AbortSignal): Promise<{ counts: { status: VehicleStatus; count: number }[] }> {
-  return request(`/fleet/summary${hubId ? `?hubId=${hubId}` : ''}`, { signal })
+  // URLSearchParams encodes the value, so a hub id from the page can only ever be a query value
+  const query = hubId ? `?${new URLSearchParams({ hubId })}` : ''
+  return request(`/fleet/summary${query}`, { signal })
 }
 
 /** PATCH /vehicles/{id}/activation: the flag that hides a vehicle from bookings, apart from its status. */
