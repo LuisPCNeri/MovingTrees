@@ -70,7 +70,7 @@ describe('HubPage', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Server error')
   })
 
-  it('offers every other hub as a destination, not the current one', async () => {
+  it('offers every other hub as a destination, not the current one', { meta: { requirements: ['MT-33'] } }, async () => {
     mockHub([200, hub])
     render(<HubPage id="1" />)
     await openTransfer()
@@ -92,7 +92,7 @@ describe('HubPage', () => {
     expect(fetch.mock.calls.some(([, i]) => i?.method)).toBe(false)
   })
 
-  it('transfers the vehicle and takes it off this hub', async () => {
+  it('transfers the vehicle and takes it off this hub', { meta: { requirements: ['MT-33'] } }, async () => {
     const fetch = mockHub([200, hub])
     render(<HubPage id="1" />)
     await openTransfer()
@@ -107,7 +107,7 @@ describe('HubPage', () => {
     expect(JSON.parse(String(init!.body))).toEqual({ targetHubId: 2 })
   })
 
-  it('explains that a vehicle on a trip cannot be transferred', async () => {
+  it('explains that a vehicle on a trip cannot be transferred', { meta: { requirements: ['MT-33'] } }, async () => {
     mockHub([200, hub], [409, { message: 'Vehicle cannot be edited while reserved or in use: 7', fieldErrors: {} }])
     render(<HubPage id="1" />)
     await openTransfer()

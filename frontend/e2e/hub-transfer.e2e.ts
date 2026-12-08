@@ -1,8 +1,10 @@
 import { expect, test } from '@playwright/test'
 import { CENTRAL, JARDIM, mockHubsApi, transfer, vehicle } from './hubsApi'
+import { cover } from './xray'
 
 // SC-05 with the API mocked in memory, so a transfer shows up on both hub pages.
-test('registers Jardim Botânico, transfers MT-CB-01 there and finds it at the new hub', async ({ page }) => {
+test('registers Jardim Botânico, transfers MT-CB-01 there and finds it at the new hub', async ({ page }, testInfo) => {
+  cover(testInfo, 'MT-33')
   await mockHubsApi(page, [CENTRAL], [vehicle(7, 'MT-CB-01', 'AVAILABLE')])
   await page.goto('/hubs/new')
   await page.getByLabel(/^Name/).fill('Jardim Botânico')
@@ -25,7 +27,8 @@ test('registers Jardim Botânico, transfers MT-CB-01 there and finds it at the n
   await expect(page.getByRole('table').getByRole('row', { name: /MT-CB-01/ })).toContainText('Available')
 })
 
-test('refuses to transfer a vehicle that is in use', async ({ page }) => {
+test('refuses to transfer a vehicle that is in use', async ({ page }, testInfo) => {
+  cover(testInfo, 'MT-33')
   await mockHubsApi(page, [CENTRAL, JARDIM], [vehicle(8, 'MT-CB-02', 'IN_USE')])
   await page.goto('/hubs/1')
   const dialog = await transfer(page, 'MT-CB-02', 'Jardim Botânico')

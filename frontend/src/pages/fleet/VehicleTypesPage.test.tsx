@@ -67,7 +67,7 @@ describe('VehicleTypesPage', () => {
     expect(writes(fetch)).toEqual([])
   })
 
-  it('creates a type, closes the dialog and reloads the list', async () => {
+  it('creates a type, closes the dialog and reloads the list', { meta: { requirements: ['MT-31'] } }, async () => {
     const fetch = mockTypes([200, []], [201, bike])
     render(<VehicleTypesPage />)
     await userEvent.click(await screen.findByRole('button', { name: 'New type' }))
@@ -81,7 +81,7 @@ describe('VehicleTypesPage', () => {
     expect(fetch.mock.calls.filter(([, i]) => !i?.method)).toHaveLength(2)
   })
 
-  it('edits a type starting from its current values', async () => {
+  it('edits a type starting from its current values', { meta: { requirements: ['MT-31'] } }, async () => {
     const fetch = mockTypes([200, [bike]])
     render(<VehicleTypesPage />)
     await userEvent.click(await screen.findByRole('button', { name: 'Edit Electric cargo bike' }))
@@ -97,7 +97,7 @@ describe('VehicleTypesPage', () => {
     expect(JSON.parse(String(init!.body))).toEqual({ name: 'Electric cargo bike', batteryCapacity: 500, maxLoad: 100, autonomy: 50 })
   })
 
-  it('names a duplicate type name and keeps the dialog open', async () => {
+  it('names a duplicate type name and keeps the dialog open', { meta: { requirements: ['MT-31'] } }, async () => {
     mockTypes([200, [bike]], [409, { message: 'Vehicle type name already exists', fieldErrors: { name: 'must be unique' } }])
     render(<VehicleTypesPage />)
     await userEvent.click(await screen.findByRole('button', { name: 'Edit Electric cargo bike' }))
@@ -129,7 +129,7 @@ describe('VehicleTypesPage', () => {
     expect(writes(fetch)).toEqual([])
   })
 
-  it('deletes a type only after it is confirmed', async () => {
+  it('deletes a type only after it is confirmed', { meta: { requirements: ['MT-31'] } }, async () => {
     const fetch = mockApi((_, init) => (init?.method ? Promise.resolve(new Response(null, { status: 204 })) : [200, [bike]]))
     render(<VehicleTypesPage />)
     await userEvent.click(await screen.findByRole('button', { name: 'Delete Electric cargo bike' }))
@@ -155,7 +155,7 @@ describe('VehicleTypesPage', () => {
     expect(writes(fetch)).toEqual([])
   })
 
-  it('explains that a type still used by vehicles cannot be deleted', async () => {
+  it('explains that a type still used by vehicles cannot be deleted', { meta: { requirements: ['MT-31'] } }, async () => {
     mockTypes([200, [bike]], [409, { message: 'Vehicle type is in use and cannot be deleted', fieldErrors: {} }])
     render(<VehicleTypesPage />)
     await userEvent.click(await screen.findByRole('button', { name: 'Delete Electric cargo bike' }))
