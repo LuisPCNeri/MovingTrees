@@ -36,9 +36,16 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.repository.default_branch }}
+      # No actions/checkout here: this is a privileged workflow_run job, and the
+      # organizer script is the only repo file it needs. Fetch it from this
+      # repository's own default branch instead of checking out any tree.
+      - name: Fetch folder organizer script
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/contents/.github/scripts/xray_story_folders.py?ref=${DEFAULT_BRANCH}" \
+            -H "Accept: application/vnd.github.raw" > xray_story_folders.py
 
       - name: Download test reports
         uses: actions/download-artifact@v4
@@ -172,4 +179,4 @@ jobs:
           XRAY_CLIENT_SECRET: ${{ secrets.XRAY_CLIENT_SECRET }}
         run: |
           token=$(jq -n '{client_id: env.XRAY_CLIENT_ID, client_secret: env.XRAY_CLIENT_SECRET}' | curl --retry 3 --retry-all-errors --retry-delay 5 -sSf -H "Content-Type: application/json" -d @- https://xray.cloud.getxray.app/api/v2/authenticate | jq -r .)
-          XRAY_TOKEN="$token" python3 .github/scripts/xray_story_folders.py
+          XRAY_TOKEN="$token" python3 xray_story_folders.py
