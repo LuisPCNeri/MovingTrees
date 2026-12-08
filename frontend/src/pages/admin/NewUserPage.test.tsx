@@ -22,7 +22,7 @@ async function fillForm({ password = 'password123' } = {}) {
 }
 
 describe('NewUserPage', () => {
-  it('loads the team options from the API', { meta: { requirements: ['MT-29'] } }, async () => {
+  it('loads the team options from the API', async () => {
     mockApi(inOrder())
     render(<NewUserPage />)
 
@@ -35,7 +35,7 @@ describe('NewUserPage', () => {
     ])
   })
 
-  it('requires every field and does not submit an empty form', { meta: { requirements: ['MT-29'] } }, async () => {
+  it('requires every field and does not submit an empty form', async () => {
     const fetch = mockApi(inOrder())
     render(<NewUserPage />)
 

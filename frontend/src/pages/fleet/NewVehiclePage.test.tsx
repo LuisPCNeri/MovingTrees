@@ -33,7 +33,7 @@ describe('NewVehiclePage', () => {
     expect(within(screen.getByLabelText(/^Initial hub/)).getByRole('option', { name: 'parque-central' })).toBeTruthy()
   })
 
-  it('flags every empty required field', { meta: { requirements: ['MT-31'] } }, async () => {
+  it('flags every empty required field', async () => {
     mockApi(() => [200, [cargo]])
     render(<NewVehiclePage hubs={HUBS} />)
 
@@ -72,7 +72,7 @@ describe('NewVehiclePage', () => {
     expect(await screen.findByText('Could not load vehicle types.')).toBeTruthy()
   })
 
-  it('registers the vehicle and goes back to the list', { meta: { requirements: ['MT-31'] } }, async () => {
+  it('registers the vehicle and goes back to the list', async () => {
     const assign = vi.fn()
     vi.stubGlobal('location', { assign })
     const fetch = mockRegister([201, {}])
@@ -85,7 +85,7 @@ describe('NewVehiclePage', () => {
     expect(JSON.parse(String(init!.body))).toEqual({ uniqueSerial: 'MT-049', vehicleTypeId: 3, hubId: 1 })
   })
 
-  it('names a duplicate serial number on the field and in the summary', { meta: { requirements: ['MT-31'] } }, async () => {
+  it('names a duplicate serial number on the field and in the summary', async () => {
     mockRegister([409, { message: 'Vehicle serial already exists: MT-049', fieldErrors: { uniqueSerial: 'must be unique' } }])
     render(<NewVehiclePage hubs={HUBS} />)
     await fillAndSave()
@@ -98,7 +98,7 @@ describe('NewVehiclePage', () => {
     expect(document.activeElement).toBe(screen.getByLabelText(/^Serial number/))
   })
 
-  it('shows the field errors the server returns', { meta: { requirements: ['MT-31'] } }, async () => {
+  it('shows the field errors the server returns', async () => {
     mockRegister([
       400,
       {

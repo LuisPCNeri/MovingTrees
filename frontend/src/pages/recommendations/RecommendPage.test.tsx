@@ -33,7 +33,7 @@ describe('RecommendPage', () => {
     expect(screen.getByText('Recommendations', { selector: '[aria-current="page"]' })).toBeTruthy()
   })
 
-  it('asks for the load and the distance before searching', { meta: { requirements: ['MT-36'] } }, async () => {
+  it('asks for the load and the distance before searching', async () => {
     render(<RecommendPage />)
     await find()
 
@@ -51,7 +51,7 @@ describe('RecommendPage', () => {
     expect(screen.queryByText(/total distance in km/)).toBeNull()
   })
 
-  it('accepts valid requirements', { meta: { requirements: ['MT-36'] } }, async () => {
+  it('accepts valid requirements', async () => {
     render(<RecommendPage />)
     await search()
 

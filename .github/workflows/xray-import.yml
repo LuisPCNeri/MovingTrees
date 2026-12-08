@@ -29,11 +29,23 @@ jobs:
       XRAY_CLIENT_SECRET: ${{ secrets.XRAY_CLIENT_SECRET }}
     steps:
       - name: Check Xray configuration
+        id: xray-config
         run: |
           if [ -z "$XRAY_CLIENT_ID" ] || [ -z "$XRAY_CLIENT_SECRET" ]; then
             echo "::error::Missing XRAY_CLIENT_ID or XRAY_CLIENT_SECRET secret."
             exit 1
           fi
+
+      # No actions/checkout here: this is a privileged workflow_run job, and the
+      # organizer script is the only repo file it needs. Fetch it from this
+      # repository's own default branch instead of checking out any tree.
+      - name: Fetch folder organizer script
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/contents/.github/scripts/xray_story_folders.py?ref=${DEFAULT_BRANCH}" \
+            -H "Accept: application/vnd.github.raw" > xray_story_folders.py
 
       - name: Download test reports
         uses: actions/download-artifact@v4
@@ -43,7 +55,9 @@ jobs:
           run-id: ${{ env.RUN_ID }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Merge JUnit reports
+      # Xray creates Generic Test issues from JUnit testcases, so import only
+      # cases explicitly mapped to a Jira story to keep technical tests out.
+      - name: Merge story-linked JUnit reports
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -54,18 +68,63 @@ jobs:
               if not paths:
                   return
 
+              def prune_suite(suite):
+                  for child in list(suite):
+                      if child.tag == "testcase":
+                          if child.find('./properties/property[@name="requirements"]') is None:
+                              suite.remove(child)
+                      elif child.tag == "testsuite":
+                          if not prune_suite(child):
+                              suite.remove(child)
+
+                  cases = list(suite.iter("testcase"))
+                  suite.set("tests", str(len(cases)))
+                  suite.set(
+                      "failures",
+                      str(sum(case.find("failure") is not None for case in cases)),
+                  )
+                  suite.set(
+                      "errors",
+                      str(sum(case.find("error") is not None for case in cases)),
+                  )
+                  suite.set(
+                      "skipped",
+                      str(sum(case.find("skipped") is not None for case in cases)),
+                  )
+                  return bool(cases)
+
               suites = []
               for path in paths:
                   source = ET.parse(path).getroot()
                   if source.tag == "testsuite":
-                      suites.append(source)
+                      if prune_suite(source):
+                          suites.append(source)
                   elif source.tag == "testsuites":
-                      suites.extend(source.findall("testsuite"))
+                      suites.extend(
+                          suite for suite in source.findall("testsuite") if prune_suite(suite)
+                      )
                   else:
                       raise ValueError(f"Unexpected JUnit root in {path}: {source.tag}")
 
+              if not suites:
+                  return
+
               root = ET.Element("testsuites")
               root.extend(suites)
+              cases = list(root.iter("testcase"))
+              root.set("tests", str(len(cases)))
+              root.set(
+                  "failures",
+                  str(sum(case.find("failure") is not None for case in cases)),
+              )
+              root.set(
+                  "errors",
+                  str(sum(case.find("error") is not None for case in cases)),
+              )
+              root.set(
+                  "skipped",
+                  str(sum(case.find("skipped") is not None for case in cases)),
+              )
               ET.indent(root, space="  ")
               ET.ElementTree(root).write(output, encoding="utf-8", xml_declaration=True)
 
@@ -84,28 +143,40 @@ jobs:
           PY
 
       - name: Import backend results
-        if: ${{ !cancelled() && hashFiles('reports/backend-test-reports/xray-reports/TEST-junit-jupiter-*.xml') != '' }}
+        if: ${{ !cancelled() && hashFiles('backend-xray.xml') != '' }}
         env:
           XRAY_CLIENT_ID: ${{ secrets.XRAY_CLIENT_ID }}
           XRAY_CLIENT_SECRET: ${{ secrets.XRAY_CLIENT_SECRET }}
         run: |
-          token=$(jq -n '{client_id: env.XRAY_CLIENT_ID, client_secret: env.XRAY_CLIENT_SECRET}' | curl -sSf -H "Content-Type: application/json" -d @- https://xray.cloud.getxray.app/api/v2/authenticate | jq -r .)
-          curl -sSf -H "Content-Type: text/xml" -H "Authorization: Bearer $token" --data-binary @backend-xray.xml "https://xray.cloud.getxray.app/api/v2/import/execution/junit?projectKey=MT"
+          token=$(jq -n '{client_id: env.XRAY_CLIENT_ID, client_secret: env.XRAY_CLIENT_SECRET}' | curl --retry 3 --retry-all-errors --retry-delay 5 -sSf -H "Content-Type: application/json" -d @- https://xray.cloud.getxray.app/api/v2/authenticate | jq -r .)
+          curl --retry 3 --retry-all-errors --retry-delay 5 -sSf -H "Content-Type: text/xml" -H "Authorization: Bearer $token" --data-binary @backend-xray.xml "https://xray.cloud.getxray.app/api/v2/import/execution/junit?projectKey=MT"
 
       - name: Import frontend results
-        if: ${{ !cancelled() && hashFiles('reports/frontend-test-reports/*.xml') != '' }}
+        if: ${{ !cancelled() && hashFiles('frontend-xray.xml') != '' }}
         env:
           XRAY_CLIENT_ID: ${{ secrets.XRAY_CLIENT_ID }}
           XRAY_CLIENT_SECRET: ${{ secrets.XRAY_CLIENT_SECRET }}
         run: |
-          token=$(jq -n '{client_id: env.XRAY_CLIENT_ID, client_secret: env.XRAY_CLIENT_SECRET}' | curl -sSf -H "Content-Type: application/json" -d @- https://xray.cloud.getxray.app/api/v2/authenticate | jq -r .)
-          curl -sSf -H "Content-Type: text/xml" -H "Authorization: Bearer $token" --data-binary @frontend-xray.xml "https://xray.cloud.getxray.app/api/v2/import/execution/junit?projectKey=MT"
+          token=$(jq -n '{client_id: env.XRAY_CLIENT_ID, client_secret: env.XRAY_CLIENT_SECRET}' | curl --retry 3 --retry-all-errors --retry-delay 5 -sSf -H "Content-Type: application/json" -d @- https://xray.cloud.getxray.app/api/v2/authenticate | jq -r .)
+          curl --retry 3 --retry-all-errors --retry-delay 5 -sSf -H "Content-Type: text/xml" -H "Authorization: Bearer $token" --data-binary @frontend-xray.xml "https://xray.cloud.getxray.app/api/v2/import/execution/junit?projectKey=MT"
 
       - name: Import simulator results
-        if: ${{ !cancelled() && hashFiles('reports/simulator-test-reports/*.xml') != '' }}
+        if: ${{ !cancelled() && hashFiles('simulator-xray.xml') != '' }}
         env:
           XRAY_CLIENT_ID: ${{ secrets.XRAY_CLIENT_ID }}
           XRAY_CLIENT_SECRET: ${{ secrets.XRAY_CLIENT_SECRET }}
         run: |
-          token=$(jq -n '{client_id: env.XRAY_CLIENT_ID, client_secret: env.XRAY_CLIENT_SECRET}' | curl -sSf -H "Content-Type: application/json" -d @- https://xray.cloud.getxray.app/api/v2/authenticate | jq -r .)
-          curl -sSf -H "Content-Type: text/xml" -H "Authorization: Bearer $token" --data-binary @simulator-xray.xml "https://xray.cloud.getxray.app/api/v2/import/execution/junit?projectKey=MT"
+          token=$(jq -n '{client_id: env.XRAY_CLIENT_ID, client_secret: env.XRAY_CLIENT_SECRET}' | curl --retry 3 --retry-all-errors --retry-delay 5 -sSf -H "Content-Type: application/json" -d @- https://xray.cloud.getxray.app/api/v2/authenticate | jq -r .)
+          curl --retry 3 --retry-all-errors --retry-delay 5 -sSf -H "Content-Type: text/xml" -H "Authorization: Bearer $token" --data-binary @simulator-xray.xml "https://xray.cloud.getxray.app/api/v2/import/execution/junit?projectKey=MT"
+
+      - name: Organize Story-linked Tests
+        if: >-
+          ${{ !cancelled() &&
+          steps.xray-config.outcome == 'success' &&
+          hashFiles('backend-xray.xml', 'frontend-xray.xml', 'simulator-xray.xml') != '' }}
+        env:
+          XRAY_CLIENT_ID: ${{ secrets.XRAY_CLIENT_ID }}
+          XRAY_CLIENT_SECRET: ${{ secrets.XRAY_CLIENT_SECRET }}
+        run: |
+          token=$(jq -n '{client_id: env.XRAY_CLIENT_ID, client_secret: env.XRAY_CLIENT_SECRET}' | curl --retry 3 --retry-all-errors --retry-delay 5 -sSf -H "Content-Type: application/json" -d @- https://xray.cloud.getxray.app/api/v2/authenticate | jq -r .)
+          XRAY_TOKEN="$token" python3 xray_story_folders.py

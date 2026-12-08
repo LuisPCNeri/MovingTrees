@@ -26,7 +26,7 @@ describe('UsersPage', () => {
     expect(screen.getByText('Loading…')).toBeTruthy()
   })
 
-  it('renders the user columns and a row per user', { meta: { requirements: ['MT-29'] } }, async () => {
+  it('renders the user columns and a row per user', async () => {
     mockFetch(() => Promise.resolve(Response.json(page([ana]))))
     render(<UsersPage />)
     const table = await screen.findByRole('table')
@@ -44,7 +44,7 @@ describe('UsersPage', () => {
     expect(within(table).getByRole('link', { name: 'Edit Ana Silva' }).getAttribute('href')).toBe('/admin/users/1')
   })
 
-  it('maps every filter to its query parameter', { meta: { requirements: ['MT-29'] } }, async () => {
+  it('maps every filter to its query parameter', async () => {
     const fetch = mockFetch(() => Promise.resolve(Response.json(page([ana]))))
     render(<UsersPage />)
     await screen.findByRole('table')

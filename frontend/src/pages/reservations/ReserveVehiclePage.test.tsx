@@ -77,7 +77,7 @@ describe('ReserveVehiclePage', () => {
     expect(screen.queryByLabelText('Expected return')).toBeNull()
   })
 
-  it('shows the vehicle, the rules and where to return it', { meta: { requirements: ['MT-37', 'MT-50'] } }, () => {
+  it('shows the vehicle, the rules and where to return it', () => {
     render(<ReserveVehiclePage id="7" vehicle={vehicle} rules={rules} />)
     expect(screen.getByRole('heading', { name: 'Electric cargo bike' })).toBeTruthy()
     expect(screen.getByRole('article').textContent).toContain('86% battery42 km80 kg')
@@ -100,7 +100,7 @@ describe('ReserveVehiclePage', () => {
     expect(submit().disabled).toBe(true)
   })
 
-  it('moves the end back to the maximum duration on request', { meta: { requirements: ['MT-37', 'MT-50'] } }, () => {
+  it('moves the end back to the maximum duration on request', () => {
     render(<ReserveVehiclePage id="7" vehicle={vehicle} rules={rules} />)
     schedule('09:45', '14:15')
     fireEvent.click(modeButton('Use the 2 h limit'))
@@ -110,7 +110,7 @@ describe('ReserveVehiclePage', () => {
     expect(submit().disabled).toBe(false)
   })
 
-  it('blocks an immediate return over the maximum duration', () => {
+  it('blocks an immediate return over the maximum duration', { meta: { requirements: ['MT-37', 'MT-50'] } }, () => {
     render(<ReserveVehiclePage id="7" vehicle={vehicle} rules={rules} />)
     returnAfter(180)
 
@@ -144,7 +144,7 @@ describe('ReserveVehiclePage', () => {
     expect(option('Start time', '10:00').disabled).toBe(false)
   })
 
-  it('explains why an immediate return that runs into a booking is unavailable', () => {
+  it('explains why an immediate return that runs into a booking is unavailable', { meta: { requirements: ['MT-37'] } }, () => {
     render(<ReserveVehiclePage id="7" vehicle={vehicle} rules={rules} booked={[bookedSoon()]} />)
     returnAfter(90)
 
@@ -188,7 +188,7 @@ describe('ReserveVehiclePage', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
-  it('offers the alternative when the period runs into a booking', { meta: { requirements: ['MT-37'] } }, () => {
+  it('offers the alternative when the period runs into a booking', () => {
     render(<ReserveVehiclePage id="7" vehicle={vehicle} rules={rules} booked={[bookedSoon()]} alternative={tricycle} />)
     returnAfter(15)
     expect(screen.queryByText('An alternative for you')).toBeNull()

@@ -46,13 +46,13 @@ describe('UserDetailPage', () => {
     expect(saveButton().disabled).toBe(true)
   })
 
-  it("shows not found for another municipality's user", { meta: { requirements: ['MT-29'] } }, async () => {
+  it("shows not found for another municipality's user", async () => {
     mockApi(inOrder([404, { message: 'User not found', fieldErrors: {} }]))
     render(<UserDetailPage id="99" />)
     expect((await screen.findByRole('heading', { level: 1 })).textContent).toContain('User not found')
   })
 
-  it('asks for confirmation before deactivating', { meta: { requirements: ['MT-29'] } }, async () => {
+  it('asks for confirmation before deactivating', { meta: { requirements: ['MT-30'] } }, async () => {
     const fetch = mockApi(inOrder([200, paulo], [200, { ...paulo, status: 'INACTIVE' }]))
     render(<UserDetailPage id="7" />)
 
@@ -75,7 +75,7 @@ describe('UserDetailPage', () => {
     expect(screen.getByRole('button', { name: 'Activate access' })).toBeTruthy()
   })
 
-  it('activates without asking for confirmation', { meta: { requirements: ['MT-29'] } }, async () => {
+  it('activates without asking for confirmation', { meta: { requirements: ['MT-30'] } }, async () => {
     const fetch = mockApi(inOrder([200, { ...paulo, status: 'INACTIVE' }], [200, paulo]))
     render(<UserDetailPage id="7" />)
 
