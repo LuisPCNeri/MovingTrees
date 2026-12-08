@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.PutMapping;
 import pt.ua.MovingTree.dtos.CreateHubRequest;
 import pt.ua.MovingTree.dtos.HubDetailsResponse;
+import pt.ua.MovingTree.dtos.HubOccupancyOverviewResponse;
 import pt.ua.MovingTree.dtos.HubResponse;
 import pt.ua.MovingTree.services.HubService;
 
@@ -34,6 +35,11 @@ public class HubsController {
     @GetMapping
     public List<HubResponse> list() {
         return hubService.list();
+    }
+
+    @GetMapping("/overview")
+    public List<HubOccupancyOverviewResponse> overview() {
+        return hubService.overview();
     }
 
     @GetMapping("/{id}")

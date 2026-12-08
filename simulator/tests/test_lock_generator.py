@@ -1,5 +1,7 @@
 from unittest.mock import Mock
 
+import pytest
+
 from simulator.generators.lock import LockGenerator
 from simulator.registry import Vehicle
 
@@ -9,6 +11,7 @@ MOVING = {"moving": True, "hub_id": None}
 ARRIVED = {"moving": False, "hub_id": "botanical-hub"}
 
 
+@pytest.mark.requirements("MT-43")
 def test_unlocks_once_when_a_trip_starts():
     publisher = Mock()
     generator = LockGenerator(publisher)
@@ -21,6 +24,7 @@ def test_unlocks_once_when_a_trip_starts():
     publisher.publish.assert_called_once_with(VEHICLE, "lock", {"locked": False})
 
 
+@pytest.mark.requirements("MT-43")
 def test_locks_at_hub_arrival_without_repeating_transition():
     publisher = Mock()
     generator = LockGenerator(publisher)
@@ -39,6 +43,7 @@ def test_locks_at_hub_arrival_without_repeating_transition():
     )
 
 
+@pytest.mark.requirements("MT-43")
 def test_starts_locked_and_does_not_unlock_at_a_hub():
     publisher = Mock()
     generator = LockGenerator(publisher)

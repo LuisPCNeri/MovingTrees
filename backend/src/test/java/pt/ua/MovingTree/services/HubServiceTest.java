@@ -1,12 +1,14 @@
 package pt.ua.MovingTree.services;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -16,17 +18,22 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 import pt.ua.MovingTree.dtos.CreateHubRequest;
-import pt.ua.MovingTree.dtos.HubResponse;
-import pt.ua.MovingTree.dtos.HubOccupancyRow;
 import pt.ua.MovingTree.dtos.HubDetailsResponse;
+import pt.ua.MovingTree.dtos.HubOccupancyOverviewResponse;
+import pt.ua.MovingTree.dtos.HubOccupancyOverviewRow;
+import pt.ua.MovingTree.dtos.HubOccupancyRow;
+import pt.ua.MovingTree.dtos.HubResponse;
 import pt.ua.MovingTree.entities.Hub;
 import pt.ua.MovingTree.entities.Municipality;
+import pt.ua.MovingTree.entities.OccupancyAlert;
 import pt.ua.MovingTree.entities.Vehicle;
 import pt.ua.MovingTree.entities.VehicleType;
+import pt.ua.MovingTree.enums.OccupancyLimitType;
 import pt.ua.MovingTree.enums.VehicleStatus;
 import pt.ua.MovingTree.exceptions.DuplicateHubNameException;
 import pt.ua.MovingTree.repositories.HubRepository;
 import pt.ua.MovingTree.repositories.MunicipalityRepository;
+import pt.ua.MovingTree.repositories.OccupancyAlertRepository;
 import pt.ua.MovingTree.repositories.VehicleRepository;
 import pt.ua.MovingTree.security.CallerGuard;
 
@@ -39,6 +46,8 @@ class HubServiceTest {
     private MunicipalityRepository municipalityRepository;
     @Mock
     private VehicleRepository vehicleRepository;
+    @Mock
+    private OccupancyAlertRepository occupancyAlertRepository;
     @Mock
     private CallerGuard callerGuard;
     @InjectMocks
@@ -93,6 +102,54 @@ class HubServiceTest {
         assertEquals(1, response.size());
         assertEquals(5L, response.getFirst().occupancy());
         assertEquals("Caller municipality", response.getFirst().municipality());
+    }
+
+    @Test
+    @DisplayName("Maps occupancy ranges and active alerts into overview responses")
+    void mapsOccupancyOverviewWithActiveAlert() {
+        Municipality municipality = new Municipality("Caller municipality");
+        ReflectionTestUtils.setField(municipality, "id", 42L);
+        Hub hub = new Hub(municipality, "Central", 38.7, -9.1, true);
+        ReflectionTestUtils.setField(hub, "id", 7L);
+        OccupancyAlert alert = new OccupancyAlert(
+                hub, OccupancyLimitType.MINIMUM, Instant.parse("2026-01-02T03:04:05Z"));
+        ReflectionTestUtils.setField(alert, "id", 11L);
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(hubRepository.findOccupancyOverviewByMunicipalityId(42L))
+                .thenReturn(List.of(new HubOccupancyOverviewRow(
+                        7L, "Central", "Caller municipality", 1L, 2, 5)));
+        when(occupancyAlertRepository.findByHub_Municipality_IdAndClearedAtIsNull(42L))
+                .thenReturn(List.of(alert));
+
+        List<HubOccupancyOverviewResponse> response = service.overview();
+
+        assertEquals(1, response.size());
+        assertEquals(1L, response.getFirst().occupancy());
+        assertEquals(2, response.getFirst().minOccupancy());
+        assertEquals(5, response.getFirst().maxOccupancy());
+        assertEquals(11L, response.getFirst().activeAlert().id());
+        assertEquals(OccupancyLimitType.MINIMUM, response.getFirst().activeAlert().limitType());
+        assertEquals(
+                Instant.parse("2026-01-02T03:04:05Z"),
+                response.getFirst().activeAlert().raisedAt());
+    }
+
+    @Test
+    @DisplayName("Maps a hub without configured limits and no active alert")
+    void mapsOccupancyOverviewWithoutConfiguredLimits() {
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(hubRepository.findOccupancyOverviewByMunicipalityId(42L))
+                .thenReturn(List.of(new HubOccupancyOverviewRow(
+                        7L, "Central", "Caller municipality", 3L, null, null)));
+        when(occupancyAlertRepository.findByHub_Municipality_IdAndClearedAtIsNull(42L))
+                .thenReturn(List.of());
+
+        List<HubOccupancyOverviewResponse> response = service.overview();
+
+        assertEquals(3L, response.getFirst().occupancy());
+        assertNull(response.getFirst().minOccupancy());
+        assertNull(response.getFirst().maxOccupancy());
+        assertNull(response.getFirst().activeAlert());
     }
 
     @Test

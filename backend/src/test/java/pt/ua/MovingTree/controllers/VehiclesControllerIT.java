@@ -25,6 +25,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.enums.AppUserRole;
 import pt.ua.MovingTree.security.HttpSessionCallerContext;
 import pt.ua.MovingTree.support.PostgresIntegrationTest;
@@ -42,6 +43,7 @@ class VehiclesControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Registers a vehicle and persists it in the database")
+    @Requirement("MT-31")
     void registersVehicleAndPersistsItInTheDatabase() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-register");
         long typeId = vehicleType(municipalityId, "register-type");
@@ -82,6 +84,7 @@ class VehiclesControllerIT extends PostgresIntegrationTest {
     @ParameterizedTest
     @MethodSource("invalidBodies")
     @DisplayName("Rejects missing or blank required vehicle fields")
+    @Requirement("MT-31")
     void rejectsMissingOrBlankRequiredFields(String body, String field) throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-register-invalid-" + field + "-" + Math.abs(body.hashCode()));
         mockMvc.perform(post("/vehicles")
@@ -94,6 +97,7 @@ class VehiclesControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Returns a conflict naming the duplicate serial field")
+    @Requirement("MT-31")
     void duplicateSerialReturnsConflictNamingTheField() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-register-duplicate");
         long typeId = vehicleType(municipalityId, "duplicate-type");
@@ -129,6 +133,7 @@ class VehiclesControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Lists only the caller's vehicles and combines filters")
+    @Requirement("MT-35")
     void listsOnlyCallersVehiclesAndCombinesFilters() throws Exception {
         long municipalityA = municipality(jdbc, "vehicle-list-a");
         long municipalityB = municipality(jdbc, "vehicle-list-b");
@@ -202,6 +207,7 @@ class VehiclesControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Returns complete vehicle details")
+    @Requirement("MT-35")
     void returnsCompleteVehicleDetails() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-detail");
         long typeId = vehicleType(municipalityId, "detail-type");
@@ -245,6 +251,7 @@ class VehiclesControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Updates a vehicle and persists all editable fields")
+    @Requirement({"MT-31", "MT-32"})
     void updatesVehicleAndPersistsAllEditableFields() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-update");
         long typeA = vehicleType(municipalityId, "update-type-a");
@@ -280,6 +287,7 @@ class VehiclesControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Rejects a status transition that is not allowed by the lifecycle")
+    @Requirement("MT-32")
     void rejectsInvalidStatusTransition() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-update-invalid-transition");
         long typeId = vehicleType(municipalityId, "invalid-transition-type");
@@ -364,6 +372,7 @@ class VehiclesControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Soft-deletes an idle vehicle and preserves foreign keys")
+    @Requirement("MT-31")
     void softDeletesIdleVehicleAndPreservesForeignKeys() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-delete-idle");
         long typeId = vehicleType(municipalityId, "delete-idle-type");

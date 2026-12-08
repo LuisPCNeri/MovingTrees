@@ -34,6 +34,7 @@ def test_reads_fault_probability(monkeypatch):
     assert SimulatorConfig.from_env().fault_probability == 0.25
 
 
+@pytest.mark.requirements("MT-43")
 def test_reads_rate_and_vehicle_count(monkeypatch):
     monkeypatch.setenv("PUBLISH_RATE", "2.5")
     monkeypatch.setenv("VEHICLE_COUNT", "20")

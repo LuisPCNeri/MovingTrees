@@ -67,5 +67,26 @@ export function deleteVehicle(id: number): Promise<void> {
 
 /** GET /fleet/summary: vehicle counts for every status, in enum order (missing ones are 0). */
 export function getFleetSummary(hubId: string, signal?: AbortSignal): Promise<{ counts: { status: VehicleStatus; count: number }[] }> {
-  return request(`/fleet/summary${hubId ? `?hubId=${hubId}` : ''}`, { signal })
+  // URLSearchParams encodes the value, so a hub id from the page can only ever be a query value
+  const query = hubId ? `?${new URLSearchParams({ hubId })}` : ''
+  return request(`/fleet/summary${query}`, { signal })
+}
+
+/** PATCH /vehicles/{id}/activation: the flag that hides a vehicle from bookings, apart from its status. */
+export function setVehicleActive(id: number, active: boolean): Promise<FleetVehicle> {
+  return request(`/vehicles/${id}/activation`, json('PATCH', { active }))
+}
+
+export interface StatusChange {
+  id: number
+  /** null for the first event, when the vehicle was registered */
+  fromStatus: VehicleStatus | null
+  toStatus: VehicleStatus
+  reason: string
+  occurredAt: string
+}
+
+/** GET /vehicles/{id}/status-history: lifecycle status changes, oldest first. */
+export function listStatusHistory(id: number, page: number, signal?: AbortSignal): Promise<Page<StatusChange>> {
+  return request(`/vehicles/${id}/status-history?page=${page}&size=20`, { signal })
 }

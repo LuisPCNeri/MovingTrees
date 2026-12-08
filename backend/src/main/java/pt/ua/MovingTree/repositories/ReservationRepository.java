@@ -2,10 +2,14 @@ package pt.ua.MovingTree.repositories;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import pt.ua.MovingTree.domain.ReservationPeriod;
 import pt.ua.MovingTree.entities.Reservation;
 import pt.ua.MovingTree.enums.ReservationStatus;
 
@@ -36,4 +40,30 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
             where r.status = 'CONFIRMED' and r.endAt <= :now
             """)
     List<Reservation> findConfirmedEndedAt(@Param("now") Instant now);
+
+    @EntityGraph(attributePaths = {"vehicle", "vehicle.vehicleType", "vehicle.hub", "user", "team"})
+    Optional<Reservation> findWithDetailsByIdAndMunicipality_Id(Long id, Long municipalityId);
+
+    @EntityGraph(attributePaths = {"vehicle", "vehicle.vehicleType", "vehicle.hub", "user", "team"})
+    Page<Reservation> findAllByMunicipality_IdAndUser_IdOrderByStartAtDescIdDesc(
+            Long municipalityId, Long userId, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"vehicle", "vehicle.vehicleType", "vehicle.hub", "user", "team"})
+    Page<Reservation> findAllByMunicipality_IdAndUser_IdAndStatusOrderByStartAtDescIdDesc(
+            Long municipalityId, Long userId, ReservationStatus status, Pageable pageable);
+
+    @Query("""
+            select new pt.ua.MovingTree.domain.ReservationPeriod(r.startAt, r.endAt)
+            from Reservation r
+            where r.vehicle.id = :vehicleId
+              and r.status in :statuses
+              and r.startAt < :to
+              and r.endAt > :from
+            order by r.startAt asc, r.endAt asc
+            """)
+    List<ReservationPeriod> findBookedPeriods(
+            @Param("vehicleId") Long vehicleId,
+            @Param("from") Instant from,
+            @Param("to") Instant to,
+            @Param("statuses") List<ReservationStatus> statuses);
 }

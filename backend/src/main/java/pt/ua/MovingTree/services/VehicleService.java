@@ -1,5 +1,6 @@
 package pt.ua.MovingTree.services;
 
+import java.util.Objects;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -37,6 +38,7 @@ public class VehicleService {
     private final CallerGuard callerGuard;
     private final VehicleLifecycleService vehicleLifecycleService;
     private final VehicleActivationBlockerChecker activationBlockerChecker;
+    private final HubOccupancyMonitor hubOccupancyMonitor;
 
     public VehicleService(
             VehicleRepository vehicleRepository,
@@ -44,13 +46,15 @@ public class VehicleService {
             HubRepository hubRepository,
             CallerGuard callerGuard,
             VehicleLifecycleService vehicleLifecycleService,
-            VehicleActivationBlockerChecker activationBlockerChecker) {
+            VehicleActivationBlockerChecker activationBlockerChecker,
+            HubOccupancyMonitor hubOccupancyMonitor) {
         this.vehicleRepository = vehicleRepository;
         this.vehicleTypeRepository = vehicleTypeRepository;
         this.hubRepository = hubRepository;
         this.callerGuard = callerGuard;
         this.vehicleLifecycleService = vehicleLifecycleService;
         this.activationBlockerChecker = activationBlockerChecker;
+        this.hubOccupancyMonitor = hubOccupancyMonitor;
     }
 
     public VehicleResponse register(CreateVehicleRequest request) {
@@ -69,6 +73,7 @@ public class VehicleService {
                 request.uniqueSerial(), vehicleType, hub, VehicleStatus.AVAILABLE, hub.getMunicipality());
         Vehicle savedVehicle = vehicleRepository.save(vehicle);
         vehicleLifecycleService.recordInitialStatus(savedVehicle, "Vehicle registered");
+        hubOccupancyMonitor.recalculate(hub);
         return VehicleResponse.from(savedVehicle);
     }
 
@@ -118,11 +123,16 @@ public class VehicleService {
         Hub hub = hubRepository.findByIdAndMunicipality_Id(request.hubId(), municipalityId)
                 .orElseThrow(() -> new InvalidVehicleAssignmentException(
                         "hubId", "Hub must belong to the operator's municipality"));
+        Hub sourceHub = vehicle.getHub();
         vehicle.update(request.uniqueSerial(), vehicleType, hub);
         if (vehicle.getStatus() != request.status()) {
             vehicleLifecycleService.changeStatus(vehicle, request.status(), "Vehicle updated");
         } else {
             vehicleRepository.save(vehicle);
+        }
+        if (hubChanged(sourceHub, hub)) {
+            vehicleRepository.flush();
+            recalculateOccupancy(hub, sourceHub);
         }
         return VehicleResponse.from(vehicle);
     }
@@ -159,11 +169,14 @@ public class VehicleService {
         }
         Hub targetHub = hubRepository.findByIdAndMunicipality_Id(request.targetHubId(), municipalityId)
                 .orElseThrow(() -> new HubNotFoundException(request.targetHubId()));
-        if (vehicle.getHub() != null && vehicle.getHub().getId().equals(targetHub.getId())) {
+        Hub sourceHub = vehicle.getHub();
+        if (sourceHub != null && sourceHub.getId().equals(targetHub.getId())) {
             throw new SameHubTransferException(targetHub.getId());
         }
         vehicle.transferTo(targetHub);
-        return VehicleResponse.from(vehicleRepository.saveAndFlush(vehicle));
+        Vehicle savedVehicle = vehicleRepository.saveAndFlush(vehicle);
+        recalculateOccupancy(targetHub, sourceHub);
+        return VehicleResponse.from(savedVehicle);
     }
 
     public void delete(Long id) {
@@ -173,11 +186,31 @@ public class VehicleService {
         if (isActivelyUsed(vehicle)) {
             throw new VehicleInUseException(id);
         }
+        Hub hub = vehicle.getHub();
         vehicle.softDelete();
-        vehicleRepository.save(vehicle);
+        vehicleRepository.saveAndFlush(vehicle);
+        if (hub != null) {
+            hubOccupancyMonitor.recalculate(hub);
+        }
     }
 
     private boolean isActivelyUsed(Vehicle vehicle) {
         return vehicle.getStatus() == VehicleStatus.RESERVED || vehicle.getStatus() == VehicleStatus.IN_USE;
+    }
+
+    private boolean hubChanged(Hub sourceHub, Hub targetHub) {
+        return sourceHub != targetHub
+                && !Objects.equals(
+                        sourceHub == null ? null : sourceHub.getId(),
+                        targetHub == null ? null : targetHub.getId());
+    }
+
+    private void recalculateOccupancy(Hub targetHub, Hub sourceHub) {
+        if (targetHub != null) {
+            hubOccupancyMonitor.recalculate(targetHub);
+        }
+        if (sourceHub != null) {
+            hubOccupancyMonitor.recalculate(sourceHub);
+        }
     }
 }

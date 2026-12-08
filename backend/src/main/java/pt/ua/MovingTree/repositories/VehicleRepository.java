@@ -1,10 +1,12 @@
 package pt.ua.MovingTree.repositories;
 
+import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import pt.ua.MovingTree.entities.Vehicle;
@@ -34,5 +36,16 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Long>, JpaSpec
     boolean existsByUniqueSerial(String uniqueSerial);
     boolean existsByUniqueSerialAndIdNot(String uniqueSerial, Long id);
     boolean existsByIdAndMunicipality_Id(Long id, Long municipalityId);
+    boolean existsByIdAndMunicipality_IdAndDeletedFalse(Long id, Long municipalityId);
     Optional<Vehicle> findByIdAndMunicipality_IdAndDeletedFalse(Long id, Long municipalityId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select v from Vehicle v
+            where v.id = :id
+              and v.municipality.id = :municipalityId
+              and v.deleted = false
+            """)
+    Optional<Vehicle> findForReservation(
+            @Param("id") Long id, @Param("municipalityId") Long municipalityId);
 }

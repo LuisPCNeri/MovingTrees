@@ -20,6 +20,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.enums.AppUserRole;
 import pt.ua.MovingTree.security.HttpSessionCallerContext;
 import pt.ua.MovingTree.support.PostgresIntegrationTest;
@@ -38,6 +39,7 @@ class HubsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Registers a hub in the caller's municipality and returns created data")
+    @Requirement("MT-33")
     void registersHubInCallersMunicipality() throws Exception {
         long municipalityId = municipality(jdbc, "hub-register-caller");
         long otherMunicipalityId = municipality(jdbc, "hub-register-other");
@@ -65,6 +67,7 @@ class HubsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Makes a newly registered hub visible in the caller's hub list")
+    @Requirement("MT-33")
     void newlyRegisteredHubAppearsInHubList() throws Exception {
         long municipalityId = municipality(jdbc, "hub-register-then-list");
 
@@ -83,6 +86,7 @@ class HubsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Returns bad request for missing or invalid hub fields")
+    @Requirement("MT-33")
     void rejectsMissingAndInvalidHubFields() throws Exception {
         long municipalityId = municipality(jdbc, "hub-register-invalid");
         mockMvc.perform(post("/hubs")
@@ -125,6 +129,7 @@ class HubsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Returns conflict when a hub name already exists in the caller's municipality")
+    @Requirement("MT-33")
     void rejectsDuplicateNameInMunicipality() throws Exception {
         long municipalityId = municipality(jdbc, "hub-register-duplicate");
         jdbc.update("""
@@ -142,6 +147,7 @@ class HubsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Lists only caller municipality hubs with vehicle occupancy")
+    @Requirement({"MT-33", "MT-34"})
     void listsOnlyCallersHubsWithOccupancy() throws Exception {
         long municipalityA = municipality(jdbc, "hub-list-a");
         long municipalityB = municipality(jdbc, "hub-list-b");
@@ -176,7 +182,113 @@ class HubsControllerIT extends PostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("Returns hub occupancy overview with configured range and active alert")
+    @Requirement("MT-34")
+    void returnsHubOccupancyOverviewWithActiveAlert() throws Exception {
+        long municipalityId = municipality(jdbc, "hub-overview-owner");
+        long hubId = insertHub(municipalityId, "Overview hub", 2, 5);
+        long vehicleTypeId = insertVehicleType(municipalityId, "hub-overview-type");
+        insertVehicle("HUB-OVERVIEW-VEHICLE", vehicleTypeId, hubId, municipalityId);
+        insertActiveAlert(hubId, "MINIMUM");
+
+        mockMvc.perform(get("/hubs/overview")
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(hubId))
+                .andExpect(jsonPath("$[0].name").value("Overview hub"))
+                .andExpect(jsonPath("$[0].municipality").value("hub-overview-owner"))
+                .andExpect(jsonPath("$[0].occupancy").value(1))
+                .andExpect(jsonPath("$[0].minOccupancy").value(2))
+                .andExpect(jsonPath("$[0].maxOccupancy").value(5))
+                .andExpect(jsonPath("$[0].activeAlert.limitType").value("MINIMUM"))
+                .andExpect(jsonPath("$[0].activeAlert.raisedAt").exists());
+    }
+
+    @Test
+    @DisplayName("Returns forbidden when a non-fleet-operator requests the hub overview")
+    void rejectsUnauthorizedHubOccupancyOverview() throws Exception {
+        long municipalityId = municipality(jdbc, "hub-overview-unauthorized");
+        mockMvc.perform(get("/hubs/overview")
+                        .session(session(AppUserRole.MUNICIPAL_ADMINISTRATOR, municipalityId)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("Overview uses each hub's own configured limits and active alert")
+    @Requirement("MT-34")
+    void overviewUsesEachHubsConfiguredLimitsAndActiveAlert() throws Exception {
+        long municipalityA = municipality(jdbc, "hub-overview-limits-a");
+        long municipalityB = municipality(jdbc, "hub-overview-limits-b");
+        long hubA = insertHub(municipalityA, "Hub A", 2, 5);
+        long hubB = insertHub(municipalityB, "Hub B", 0, 1);
+        long vehicleTypeA = insertVehicleType(municipalityA, "hub-overview-limits-type-a");
+        long vehicleTypeB = insertVehicleType(municipalityB, "hub-overview-limits-type-b");
+        insertVehicle("HUB-OVERVIEW-LIMITS-A1", vehicleTypeA, hubA, municipalityA);
+        insertVehicle("HUB-OVERVIEW-LIMITS-B1", vehicleTypeB, hubB, municipalityB);
+        insertVehicle("HUB-OVERVIEW-LIMITS-B2", vehicleTypeB, hubB, municipalityB);
+        insertActiveAlert(hubA, "MINIMUM");
+        insertActiveAlert(hubB, "MAXIMUM");
+
+        mockMvc.perform(get("/hubs/overview")
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityA)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(hubA))
+                .andExpect(jsonPath("$[0].occupancy").value(1))
+                .andExpect(jsonPath("$[0].minOccupancy").value(2))
+                .andExpect(jsonPath("$[0].maxOccupancy").value(5))
+                .andExpect(jsonPath("$[0].activeAlert.limitType").value("MINIMUM"));
+
+        mockMvc.perform(get("/hubs/overview")
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityB)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(hubB))
+                .andExpect(jsonPath("$[0].occupancy").value(2))
+                .andExpect(jsonPath("$[0].minOccupancy").value(0))
+                .andExpect(jsonPath("$[0].maxOccupancy").value(1))
+                .andExpect(jsonPath("$[0].activeAlert.limitType").value("MAXIMUM"));
+    }
+
+    @Test
+    @DisplayName("Hub occupancy endpoints exclude soft-deleted vehicles")
+    @Requirement("MT-34")
+    void hubOccupancyEndpointsExcludeSoftDeletedVehicles() throws Exception {
+        long municipalityId = municipality(jdbc, "hub-occupancy-deleted");
+        long deletedOnlyHub = insertHub(municipalityId, "Deleted only hub", 0, 5);
+        long mixedHub = insertHub(municipalityId, "Mixed hub", 0, 5);
+        long vehicleTypeId = insertVehicleType(municipalityId, "hub-occupancy-deleted-type");
+        insertVehicle("HUB-OCCUPANCY-ACTIVE", vehicleTypeId, mixedHub, municipalityId);
+        insertVehicle("HUB-OCCUPANCY-DELETED", vehicleTypeId, mixedHub, municipalityId);
+        insertVehicle("HUB-OCCUPANCY-DELETED-ONLY", vehicleTypeId, deletedOnlyHub, municipalityId);
+        jdbc.update("""
+                update vehicle set deleted = true
+                where unique_serial in ('HUB-OCCUPANCY-DELETED', 'HUB-OCCUPANCY-DELETED-ONLY')
+                """);
+
+        mockMvc.perform(get("/hubs/overview")
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].name").value("Deleted only hub"))
+                .andExpect(jsonPath("$[0].occupancy").value(0))
+                .andExpect(jsonPath("$[1].name").value("Mixed hub"))
+                .andExpect(jsonPath("$[1].occupancy").value(1));
+
+        mockMvc.perform(get("/hubs")
+                        .session(session(AppUserRole.FLEET_OPERATOR, municipalityId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].name").value("Deleted only hub"))
+                .andExpect(jsonPath("$[0].occupancy").value(0))
+                .andExpect(jsonPath("$[1].name").value("Mixed hub"))
+                .andExpect(jsonPath("$[1].occupancy").value(1));
+    }
+
+    @Test
     @DisplayName("Returns a hub with its assigned vehicles and occupancy")
+    @Requirement({"MT-33", "MT-34"})
     void returnsHubDetailsWithVehicles() throws Exception {
         long municipalityId = municipality(jdbc, "hub-details-owner");
         long hubId = insertHub(municipalityId, "Detail hub");
@@ -217,6 +329,7 @@ class HubsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Updates hub fields while preserving assigned vehicle links")
+    @Requirement("MT-33")
     void updatesHubAndPreservesAssignedVehicles() throws Exception {
         long municipalityId = municipality(jdbc, "hub-update-owner");
         long hubId = insertHub(municipalityId, "Before update");
@@ -255,6 +368,7 @@ class HubsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Returns bad request, not found, and conflict for invalid hub updates")
+    @Requirement("MT-33")
     void rejectsInvalidMissingAndDuplicateUpdates() throws Exception {
         long municipalityId = municipality(jdbc, "hub-update-validation");
         long hubId = insertHub(municipalityId, "Existing hub");
@@ -293,6 +407,36 @@ class HubsControllerIT extends PostgresIntegrationTest {
                 insert into hub (municipality_id, name, latitude, longitude, green_space)
                 values (?, ?, 0, 0, true) returning id
                 """, Long.class, municipalityId, name);
+    }
+
+    private long insertHub(
+            long municipalityId, String name, Integer minOccupancy, Integer maxOccupancy) {
+        return jdbc.queryForObject("""
+                insert into hub
+                    (municipality_id, name, latitude, longitude, green_space, min_occupancy, max_occupancy)
+                values (?, ?, 0, 0, true, ?, ?) returning id
+                """, Long.class, municipalityId, name, minOccupancy, maxOccupancy);
+    }
+
+    private long insertVehicleType(long municipalityId, String name) {
+        return jdbc.queryForObject("""
+                insert into vehicle_type (name, battery_capacity, max_load, autonomy, municipality_id)
+                values (?, 500, 120, 80, ?) returning id
+                """, Long.class, name, municipalityId);
+    }
+
+    private void insertVehicle(String serial, long vehicleTypeId, long hubId, long municipalityId) {
+        jdbc.update("""
+                insert into vehicle (unique_serial, vehicle_type_id, hub_id, status, municipality_id)
+                values (?, ?, ?, 'AVAILABLE', ?)
+                """, serial, vehicleTypeId, hubId, municipalityId);
+    }
+
+    private void insertActiveAlert(long hubId, String limitType) {
+        jdbc.update("""
+                insert into occupancy_alert (hub_id, limit_type, raised_at)
+                values (?, ?, now())
+                """, hubId, limitType);
     }
 
     private MockHttpSession session(AppUserRole role, long municipalityId) {

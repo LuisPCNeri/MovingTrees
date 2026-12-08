@@ -35,11 +35,34 @@ public class CallerGuard {
         return callerContext.municipalityId();
     }
 
+    public Long requireFieldWorkerAccess() {
+        if (callerContext.role() != AppUserRole.FIELD_WORKER || callerContext.municipalityId() == null) {
+            throw new ForbiddenOperationException("Only field workers can access vehicle availability");
+        }
+        return callerContext.municipalityId();
+    }
+
     public Long requireCallerUserId() {
         Long userId = callerContext.userId();
         if (userId == null) {
             throw new ForbiddenOperationException("Reservation caller has no user identity");
         }
         return userId;
+    }
+
+    public CallerIdentity requireReservationViewer() {
+        Long municipalityId = callerContext.municipalityId();
+        AppUserRole role = callerContext.role();
+        if (municipalityId == null || (role != AppUserRole.FIELD_WORKER && role != AppUserRole.FLEET_OPERATOR)) {
+            throw new ForbiddenOperationException("Only reservation owners or fleet operators can view reservations");
+        }
+        Long userId = callerContext.userId();
+        if (role == AppUserRole.FIELD_WORKER && userId == null) {
+            throw new ForbiddenOperationException("Reservation caller has no user identity");
+        }
+        return new CallerIdentity(municipalityId, role, userId);
+    }
+
+    public record CallerIdentity(Long municipalityId, AppUserRole role, Long userId) {
     }
 }

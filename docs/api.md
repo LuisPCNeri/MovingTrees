@@ -65,14 +65,17 @@ Errors use this response body:
 | `GET` | `/vehicles` | List the municipality's vehicles | `200` |
 | `GET` | `/vehicles/{id}` | Get a vehicle | `200` |
 | `GET` | `/vehicles/{id}/status-history` | View a vehicle's status history | `200` |
+| `GET` | `/vehicles/{id}/availability` | List booked intervals for a vehicle | `200` |
 | `PUT` | `/vehicles/{id}` | Update a vehicle | `200` |
 | `PATCH` | `/vehicles/{id}/activation` | Activate or deactivate a vehicle | `200` |
 | `DELETE` | `/vehicles/{id}` | Soft-delete an idle vehicle | `204` |
 | `GET` | `/fleet/summary` | Count the municipality's vehicles by status | `200` |
 | `POST` | `/hubs` | Register a hub in the caller's municipality | `201` |
 | `GET` | `/hubs` | List the caller's hubs with occupancy | `200` |
+| `GET` | `/hubs/overview` | View occupancy, limits, and active alerts for the caller's hubs | `200` |
 | `GET` | `/hubs/{id}` | Get a hub and its assigned vehicles | `200` |
 | `PUT` | `/hubs/{id}` | Update a hub | `200` |
+| `GET` | `/alerts` | List active and historical occupancy alerts | `200` |
 | `POST` | `/vehicles/{id}/transfer` | Transfer an idle vehicle to another hub | `200` |
 | `GET` | `/internal/simulator/fleet` | Fleet snapshot for the simulator | `200` |
 | `POST` | `/users` | Create a user | `201` |
@@ -82,13 +85,17 @@ Errors use this response body:
 | `PATCH` | `/users/{id}/status` | Activate or deactivate a user | `200` |
 | `GET` | `/teams` | List the municipality's teams | `200` |
 | `POST` | `/reservations` | Create a scheduled reservation | `201` |
+| `POST` | `/reservations/immediate` | Start an immediate use reservation | `201` |
+| `GET` | `/reservations` | List the caller's reservations | `200` |
+| `GET` | `/reservations/{id}` | View reservation details | `200` |
 
 ## Hubs
 
 Hub operations require the `FLEET_OPERATOR` session role. The municipality is
 always taken from the session; a municipality identifier in a request body is
 not accepted as a way to select the hub's municipality. Hubs are ordered by
-name. `occupancy` is calculated from vehicle assignments and is not stored.
+name. `occupancy` is calculated from vehicle assignments and is not stored;
+soft-deleted vehicles are excluded.
 
 ### Register a hub
 
@@ -160,6 +167,45 @@ Success (`200 OK`):
 
 No hubs returns `200 OK` with `[]`. Responses: `200` success; `403` caller is
 not a fleet operator or has no municipality.
+
+### Hub occupancy overview
+
+`GET /hubs/overview` returns the caller municipality's hubs with their current
+occupancy, configured occupancy range, and active occupancy alert. Hubs are
+ordered by name. `minOccupancy` and `maxOccupancy` are `null` when the
+corresponding limit is not configured. `activeAlert` is `null` when the hub has
+no active alert.
+
+Request:
+
+```http
+GET /hubs/overview
+Cookie: JSESSIONID=<session-id>
+```
+
+Success (`200 OK`):
+
+```json
+[
+  {
+    "id": 1,
+    "name": "Central Hub",
+    "municipality": "Lisbon",
+    "occupancy": 1,
+    "minOccupancy": 2,
+    "maxOccupancy": 5,
+    "activeAlert": {
+      "id": 3,
+      "limitType": "MINIMUM",
+      "raisedAt": "2026-01-02T03:04:05Z"
+    }
+  }
+]
+```
+
+When no active alert exists, `activeAlert` is `null`. No hubs returns
+`200 OK` with `[]`. Responses: `200` success; `403` caller is not a fleet
+operator or has no municipality.
 
 ### View hub details
 
@@ -242,6 +288,63 @@ including the current `occupancy`.
 Responses: `200` success; `400` invalid or missing fields; `403` caller is not
 a fleet operator or has no municipality; `404` hub does not exist in the
 caller's municipality; `409` name already exists in the caller's municipality.
+
+## Occupancy alerts
+
+Occupancy alerts require the `FLEET_OPERATOR` session role. The municipality is
+taken from the session, so the response only contains alerts for hubs in the
+caller's municipality.
+
+### List occupancy alerts
+
+`GET /alerts` returns active and historical alerts. Historical alerts are
+retained after they are cleared. The response is paged and ordered by
+`raisedAt` descending, then by alert `id` descending.
+
+| Query parameter | Description |
+| --- | --- |
+| `hubId` | Filter by hub in the caller's municipality |
+| `type` | One of `MINIMUM`, `MAXIMUM` |
+| `active` | `true` for active alerts, `false` for cleared alerts; omit for both |
+| `page` | Zero-based page number; default `0` |
+| `size` | Page size from `1` to `100`; default `20` |
+
+Request:
+
+```http
+GET /alerts?hubId=1&type=MINIMUM&active=true&page=0&size=20
+Cookie: JSESSIONID=<session-id>
+```
+
+Success (`200 OK`):
+
+```json
+{
+  "content": [
+    {
+      "id": 7,
+      "hub": {
+        "id": 1,
+        "name": "Central Hub"
+      },
+      "limitType": "MINIMUM",
+      "active": true,
+      "raisedAt": "2026-01-02T03:04:05Z",
+      "clearedAt": null
+    }
+  ],
+  "page": 0,
+  "size": 20,
+  "totalElements": 1,
+  "totalPages": 1
+}
+```
+
+`active` is `true` while `clearedAt` is `null`. Cleared alerts remain in the
+response when the `active` filter is omitted or set to `false`. No matching
+alerts returns `200 OK` with an empty `content` array. Responses: `200` success;
+`400` invalid paging or a `hubId` outside the caller's municipality; `403`
+caller is not a fleet operator or has no municipality.
 
 ## Vehicle types
 
@@ -365,7 +468,9 @@ The `hub.name` field contains the hub code.
 ```
 
 The duplicate-serial check excludes the vehicle being updated. A vehicle with
-status `RESERVED` or `IN_USE` cannot be updated.
+status `RESERVED` or `IN_USE` cannot be updated. If the update changes the
+vehicle's hub, occupancy and occupancy alerts are recalculated for both the
+source and destination hubs.
 
 ### Activate or deactivate a vehicle
 
@@ -490,12 +595,45 @@ is not a fleet operator or has no municipality; `404` vehicle or target hub is
 not found in the caller's municipality; `409` vehicle is reserved/in use,
 already assigned to the target hub, or the transfer cannot be persisted.
 
+### Check a vehicle's availability
+
+`GET /vehicles/{id}/availability` returns the vehicle's booked intervals for a
+requested `[from, to)` UTC range, used by the reservation period picker. It
+requires a `FIELD_WORKER` session in the vehicle's municipality.
+
+| Query parameter | Description |
+| --- | --- |
+| `from` | Required ISO-8601 instant marking the inclusive range start |
+| `to` | Required ISO-8601 instant marking the exclusive range end (`from < to`) |
+
+Only active reservations (`CONFIRMED` and `IN_PROGRESS`) are included;
+`CANCELLED`, `EXPIRED`, and `COMPLETED` reservations are excluded. Intervals are
+clipped to `[from, to)`, sorted chronologically, and adjacent or overlapping
+booked periods are merged. Soft-deleted or foreign-municipality vehicles return
+`404`.
+
+```json
+{
+  "vehicleId": 10,
+  "from": "2030-01-01T09:00:00Z",
+  "to": "2030-01-01T17:00:00Z",
+  "bookedIntervals": [
+    {
+      "startAt": "2030-01-01T10:00:00Z",
+      "endAt": "2030-01-01T12:00:00Z"
+    }
+  ]
+}
+```
+
 ### Delete a vehicle
 
 `DELETE /vehicles/{id}` sets `deleted = true` without removing the row or its
-foreign keys. Soft-deleted vehicles are excluded from vehicle inventory and
-detail lookups, but remain available through `GET /vehicles/{id}/status-history`.
-A vehicle with status `RESERVED` or `IN_USE` cannot be deleted.
+foreign keys. Soft-deleted vehicles are excluded from vehicle inventory,
+hub occupancy, and detail lookups, but remain available through
+`GET /vehicles/{id}/status-history`. Deleting a vehicle recalculates occupancy
+and occupancy alerts for its hub. A vehicle with status `RESERVED` or `IN_USE`
+cannot be deleted.
 
 ## Reservations
 
@@ -559,6 +697,46 @@ Success (`201 Created`) returns:
 A future reservation leaves the vehicle's lifecycle status unchanged until its
 window starts. The scheduled lifecycle job changes it to `RESERVED` at the start
 and back to `AVAILABLE` at the end.
+
+### Start an immediate use
+
+`POST /reservations/immediate` creates a reservation starting at the server's
+current UTC time for the requested `durationMinutes` and immediately transitions
+the vehicle status to `RESERVED`. It enforces the same `FIELD_WORKER` role,
+municipality scope, validation rules (`422`), and overlap checks (`409`, including
+conflicts with existing future reservations) as `POST /reservations`.
+
+```http
+POST /reservations/immediate
+Content-Type: application/json
+Cookie: JSESSIONID=<session-id>
+```
+
+```json
+{
+  "vehicleId": 10,
+  "durationMinutes": 45
+}
+```
+
+`vehicleId` and `durationMinutes` must both be positive. Returns `201 Created`
+with the same `ReservationResponse` body.
+
+### List my reservations
+
+`GET /reservations` returns a paginated list (`PagedResponse<ReservationResponse>`)
+of the authenticated `FIELD_WORKER`'s reservations in their municipality,
+ordered by `startAt` descending. Supports optional `status` (`CONFIRMED`,
+`IN_PROGRESS`, `COMPLETED`, `CANCELLED`, `EXPIRED`), `page` (default `0`), and
+`size` (default `20`, max `100`) query parameters.
+
+### View reservation details
+
+`GET /reservations/{id}` returns the `ReservationResponse` for a reservation in
+the caller's municipality. It is visible to the `FIELD_WORKER` who owns the
+reservation and to `FLEET_OPERATOR` callers in the same municipality. Requests
+from another field worker, unauthorized roles, or unauthenticated callers return
+`403`; missing or foreign-municipality reservations return `404`.
 
 ## Fleet summary
 
