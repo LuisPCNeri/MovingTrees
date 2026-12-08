@@ -8,22 +8,29 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.PutMapping;
+import pt.ua.MovingTree.dtos.BookableVehicleResponse;
 import pt.ua.MovingTree.dtos.CreateHubRequest;
 import pt.ua.MovingTree.dtos.HubDetailsResponse;
 import pt.ua.MovingTree.dtos.HubOccupancyOverviewResponse;
 import pt.ua.MovingTree.dtos.HubResponse;
+import pt.ua.MovingTree.services.HubBookableVehiclesService;
 import pt.ua.MovingTree.services.HubService;
 
 @RestController
 @RequestMapping("/hubs")
 public class HubsController {
     private final HubService hubService;
+    private final HubBookableVehiclesService hubBookableVehiclesService;
 
-    public HubsController(HubService hubService) {
+    public HubsController(
+            HubService hubService,
+            HubBookableVehiclesService hubBookableVehiclesService) {
         this.hubService = hubService;
+        this.hubBookableVehiclesService = hubBookableVehiclesService;
     }
 
     @PostMapping
@@ -45,6 +52,13 @@ public class HubsController {
     @GetMapping("/{id}")
     public HubDetailsResponse getById(@PathVariable Long id) {
         return hubService.getById(id);
+    }
+
+    @GetMapping("/{hubId}/vehicles")
+    public List<BookableVehicleResponse> listAvailableVehicles(
+            @PathVariable Long hubId,
+            @RequestParam(required = false) Long typeId) {
+        return hubBookableVehiclesService.browseAvailableVehicles(hubId, typeId);
     }
 
     @PutMapping("/{id}")
