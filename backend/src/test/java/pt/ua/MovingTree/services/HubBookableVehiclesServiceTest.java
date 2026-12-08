@@ -139,7 +139,7 @@ class HubBookableVehiclesServiceTest {
                         validEBike, boundaryCargo, lowBattery, noBattery,
                         pendingMaint, maintStatus, deactivated, deleted, restrictedTricycle));
 
-        List<BookableVehicleResponse> result = service.browseAvailableVehicles(HUB_ID, null);
+        List<BookableVehicleResponse> result = service.browseAvailableVehicles(HUB_ID, null, null, null);
 
         assertEquals(List.of("EB-80", "CB-25"),
                 result.stream().map(BookableVehicleResponse::uniqueSerial).toList());
@@ -162,11 +162,11 @@ class HubBookableVehiclesServiceTest {
                 new BookableVehicleFilter(MUNICIPALITY_ID, HUB_ID, CARGO_TYPE_ID, null, null, 25.0)))
                 .thenReturn(List.of(cargoBike));
 
-        List<BookableVehicleResponse> cargoResults = service.browseAvailableVehicles(HUB_ID, CARGO_TYPE_ID);
+        List<BookableVehicleResponse> cargoResults = service.browseAvailableVehicles(HUB_ID, CARGO_TYPE_ID, null, null);
         assertEquals(List.of("CB-60"),
                 cargoResults.stream().map(BookableVehicleResponse::uniqueSerial).toList());
 
-        List<BookableVehicleResponse> restrictedResults = service.browseAvailableVehicles(HUB_ID, TRICYCLE_TYPE_ID);
+        List<BookableVehicleResponse> restrictedResults = service.browseAvailableVehicles(HUB_ID, TRICYCLE_TYPE_ID, null, null);
         assertEquals(List.of(), restrictedResults);
         verify(vehicleRepository).findBookable(
                 new BookableVehicleFilter(MUNICIPALITY_ID, HUB_ID, CARGO_TYPE_ID, null, null, 25.0));
@@ -177,33 +177,84 @@ class HubBookableVehiclesServiceTest {
     void rejectsUnauthorizedOrInactiveCallers() {
         doThrow(new ForbiddenOperationException("Forbidden"))
                 .when(callerGuard).requireFieldWorkerAccess();
-        assertThrows(ForbiddenOperationException.class, () -> service.browseAvailableVehicles(HUB_ID, null));
+        assertThrows(ForbiddenOperationException.class, () -> service.browseAvailableVehicles(HUB_ID, null, null, null));
         verifyNoInteractions(vehicleRepository);
 
         doReturn(MUNICIPALITY_ID).when(callerGuard).requireFieldWorkerAccess();
         when(userRepository.findByMunicipality_IdAndId(MUNICIPALITY_ID, USER_ID)).thenReturn(Optional.empty());
-        assertThrows(ForbiddenOperationException.class, () -> service.browseAvailableVehicles(HUB_ID, null));
+        assertThrows(ForbiddenOperationException.class, () -> service.browseAvailableVehicles(HUB_ID, null, null, null));
 
         AppUser inactiveWorker = new AppUser(
                 municipality, team, "Paulo Inactive", "paulo-inactive", "hash", AppUserRole.FIELD_WORKER);
         when(userRepository.findByMunicipality_IdAndId(MUNICIPALITY_ID, USER_ID))
                 .thenReturn(Optional.of(inactiveWorker));
-        assertThrows(ForbiddenOperationException.class, () -> service.browseAvailableVehicles(HUB_ID, null));
+        assertThrows(ForbiddenOperationException.class, () -> service.browseAvailableVehicles(HUB_ID, null, null, null));
     }
 
     @Test
-    @DisplayName("Throws HubNotFoundException for missing or foreign hub and InvalidVehicleAssignmentException for invalid typeId")
+    @DisplayName("Rejects missing hub or invalid typeId")
     void rejectsMissingHubOrInvalidTypeId() {
         when(hubRepository.findByIdAndMunicipality_Id(999L, MUNICIPALITY_ID)).thenReturn(Optional.empty());
-        assertThrows(HubNotFoundException.class, () -> service.browseAvailableVehicles(999L, null));
+        assertThrows(HubNotFoundException.class, () -> service.browseAvailableVehicles(999L, null, null, null));
 
         when(vehicleTypeRepository.existsByIdAndMunicipality_Id(888L, MUNICIPALITY_ID)).thenReturn(false);
-        assertThrows(InvalidVehicleAssignmentException.class, () -> service.browseAvailableVehicles(HUB_ID, 888L));
-        assertThrows(InvalidVehicleAssignmentException.class, () -> service.browseAvailableVehicles(HUB_ID, 0L));
-        assertThrows(InvalidVehicleAssignmentException.class, () -> service.browseAvailableVehicles(HUB_ID, -1L));
+        assertThrows(InvalidVehicleAssignmentException.class, () -> service.browseAvailableVehicles(HUB_ID, 888L, null, null));
+        assertThrows(InvalidVehicleAssignmentException.class, () -> service.browseAvailableVehicles(HUB_ID, 0L, null, null));
+        assertThrows(InvalidVehicleAssignmentException.class, () -> service.browseAvailableVehicles(HUB_ID, -1L, null, null));
         verifyNoInteractions(vehicleRepository);
     }
 
+    @Test
+    @DisplayName("Applies minLoad and minAutonomy together (AND) with boundary and below-limit values")
+    void appliesLoadAndAutonomyFiltersTogether() {
+        Vehicle validEBike = vehicle(101L, "EB-80", eBikeType, VehicleStatus.AVAILABLE, true, false, 80.0, false);
+        Vehicle cargoBike = vehicle(102L, "CB-60", cargoBikeType, VehicleStatus.AVAILABLE, true, false, 60.0, false);
+        Vehicle tricycle = vehicle(103L, "TR-40", tricycleType, VehicleStatus.AVAILABLE, true, false, 90.0, false);
+
+        when(vehicleRepository.findBookable(
+                new BookableVehicleFilter(MUNICIPALITY_ID, HUB_ID, null, 50, 30, 25.0)))
+                .thenReturn(List.of(cargoBike));
+        when(vehicleRepository.findBookable(
+                new BookableVehicleFilter(MUNICIPALITY_ID, HUB_ID, null, 60, 48, 25.0)))
+                .thenReturn(List.of(cargoBike));
+        when(vehicleRepository.findBookable(
+                new BookableVehicleFilter(MUNICIPALITY_ID, HUB_ID, null, 61, 48, 25.0)))
+                .thenReturn(List.of());
+        when(vehicleRepository.findBookable(
+                new BookableVehicleFilter(MUNICIPALITY_ID, HUB_ID, null, 60, 49, 25.0)))
+                .thenReturn(List.of());
+        when(vehicleRepository.findBookable(
+                new BookableVehicleFilter(MUNICIPALITY_ID, HUB_ID, null, null, 30, 25.0)))
+                .thenReturn(List.of(validEBike, cargoBike, tricycle));
+        when(vehicleRepository.findBookable(
+                new BookableVehicleFilter(MUNICIPALITY_ID, HUB_ID, null, 50, null, 25.0)))
+                .thenReturn(List.of(cargoBike, tricycle));
+
+        assertEquals(List.of("CB-60"),
+                service.browseAvailableVehicles(HUB_ID, null, 50, 30).stream()
+                        .map(BookableVehicleResponse::uniqueSerial).toList());
+        assertEquals(List.of("CB-60"),
+                service.browseAvailableVehicles(HUB_ID, null, 60, 48).stream()
+                        .map(BookableVehicleResponse::uniqueSerial).toList());
+        assertEquals(List.of(), service.browseAvailableVehicles(HUB_ID, null, 61, 48));
+        assertEquals(List.of(), service.browseAvailableVehicles(HUB_ID, null, 60, 49));
+        assertEquals(List.of("EB-80", "CB-60", "TR-40"),
+                service.browseAvailableVehicles(HUB_ID, null, null, 30).stream()
+                        .map(BookableVehicleResponse::uniqueSerial).toList());
+        assertEquals(List.of("CB-60", "TR-40"),
+                service.browseAvailableVehicles(HUB_ID, null, 50, null).stream()
+                        .map(BookableVehicleResponse::uniqueSerial).toList());
+    }
+
+    @Test
+    @DisplayName("Rejects negative minLoad or minAutonomy")
+    void rejectsNegativeLoadOrAutonomyFilters() {
+        assertThrows(InvalidVehicleAssignmentException.class,
+                () -> service.browseAvailableVehicles(HUB_ID, null, -1, null));
+        assertThrows(InvalidVehicleAssignmentException.class,
+                () -> service.browseAvailableVehicles(HUB_ID, null, null, -1));
+        verifyNoInteractions(vehicleRepository);
+    }
     private Vehicle vehicle(
             long id,
             String serial,

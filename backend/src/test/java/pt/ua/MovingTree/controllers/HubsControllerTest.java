@@ -46,7 +46,7 @@ class HubsControllerTest {
                 new BookableVehicleResponse.HubSummary(5L, "Parque Central"),
                 new BookableVehicleResponse.TypeSummary(2L, "Cargo Bike", 750, 60, 48));
 
-        when(hubBookableVehiclesService.browseAvailableVehicles(5L, null)).thenReturn(List.of(cargoBike));
+        when(hubBookableVehiclesService.browseAvailableVehicles(5L, null, null, null)).thenReturn(List.of(cargoBike));
 
         mockMvc.perform(get("/hubs/{hubId}/vehicles", 5L))
                 .andExpect(status().isOk())
@@ -68,7 +68,7 @@ class HubsControllerTest {
     @Test
     @DisplayName("GET /hubs/{hubId}/vehicles returns 200 with empty list when none match")
     void returns200WithEmptyList() throws Exception {
-        when(hubBookableVehiclesService.browseAvailableVehicles(5L, 2L)).thenReturn(List.of());
+        when(hubBookableVehiclesService.browseAvailableVehicles(5L, 2L, null, null)).thenReturn(List.of());
 
         mockMvc.perform(get("/hubs/{hubId}/vehicles", 5L).param("typeId", "2"))
                 .andExpect(status().isOk())
@@ -78,7 +78,7 @@ class HubsControllerTest {
     @Test
     @DisplayName("GET /hubs/{hubId}/vehicles returns 404 for foreign or missing hub")
     void returns404ForForeignHub() throws Exception {
-        when(hubBookableVehiclesService.browseAvailableVehicles(99L, null))
+        when(hubBookableVehiclesService.browseAvailableVehicles(99L, null, null, null))
                 .thenThrow(new HubNotFoundException(99L));
 
         mockMvc.perform(get("/hubs/{hubId}/vehicles", 99L))
@@ -89,7 +89,7 @@ class HubsControllerTest {
     @Test
     @DisplayName("GET /hubs/{hubId}/vehicles returns 403 when caller is forbidden")
     void returns403WhenForbidden() throws Exception {
-        when(hubBookableVehiclesService.browseAvailableVehicles(5L, null))
+        when(hubBookableVehiclesService.browseAvailableVehicles(5L, null, null, null))
                 .thenThrow(new ForbiddenOperationException("Only field workers can browse available vehicles"));
 
         mockMvc.perform(get("/hubs/{hubId}/vehicles", 5L))
@@ -100,7 +100,7 @@ class HubsControllerTest {
     @Test
     @DisplayName("GET /hubs/{hubId}/vehicles returns 400 when typeId is invalid or parameters are malformed")
     void returns400OnInvalidOrMalformedParameters() throws Exception {
-        when(hubBookableVehiclesService.browseAvailableVehicles(5L, 888L))
+        when(hubBookableVehiclesService.browseAvailableVehicles(5L, 888L, null, null))
                 .thenThrow(new InvalidVehicleAssignmentException(
                         "typeId", "Vehicle type does not exist in the caller's municipality"));
 
@@ -113,6 +113,58 @@ class HubsControllerTest {
                 .andExpect(jsonPath("$.message").value("Invalid request parameter"));
 
         mockMvc.perform(get("/hubs/{hubId}/vehicles", 5L).param("typeId", "not-a-long"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Invalid request parameter"));
+
+        verifyNoInteractions(hubService);
+    }
+
+    @Test
+    @DisplayName("GET /hubs/{hubId}/vehicles applies minLoad and minAutonomy filters together")
+    void returns200WithLoadAndAutonomyFilters() throws Exception {
+        BookableVehicleResponse cargoBike = new BookableVehicleResponse(
+                10L,
+                "CB-60",
+                VehicleStatus.AVAILABLE,
+                true,
+                60.0,
+                new BookableVehicleResponse.HubSummary(5L, "Parque Central"),
+                new BookableVehicleResponse.TypeSummary(2L, "Cargo Bike", 750, 60, 48));
+
+        when(hubBookableVehiclesService.browseAvailableVehicles(5L, null, 50, 30))
+                .thenReturn(List.of(cargoBike));
+
+        mockMvc.perform(get("/hubs/{hubId}/vehicles", 5L)
+                        .param("minLoad", "50")
+                        .param("minAutonomy", "30"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].uniqueSerial").value("CB-60"))
+                .andExpect(jsonPath("$[0].type.maxLoad").value(60))
+                .andExpect(jsonPath("$[0].type.autonomy").value(48));
+    }
+
+    @Test
+    @DisplayName("GET /hubs/{hubId}/vehicles returns 400 for negative or non-numeric minLoad/minAutonomy")
+    void returns400ForInvalidLoadOrAutonomyFilters() throws Exception {
+        when(hubBookableVehiclesService.browseAvailableVehicles(5L, null, -1, null))
+                .thenThrow(new InvalidVehicleAssignmentException("minLoad", "minLoad must be non-negative"));
+        when(hubBookableVehiclesService.browseAvailableVehicles(5L, null, null, -1))
+                .thenThrow(new InvalidVehicleAssignmentException("minAutonomy", "minAutonomy must be non-negative"));
+
+        mockMvc.perform(get("/hubs/{hubId}/vehicles", 5L).param("minLoad", "-1"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.minLoad").exists());
+
+        mockMvc.perform(get("/hubs/{hubId}/vehicles", 5L).param("minAutonomy", "-1"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.minAutonomy").exists());
+
+        mockMvc.perform(get("/hubs/{hubId}/vehicles", 5L).param("minLoad", "abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Invalid request parameter"));
+
+        mockMvc.perform(get("/hubs/{hubId}/vehicles", 5L).param("minAutonomy", "1.5"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Invalid request parameter"));
 

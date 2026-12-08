@@ -96,6 +96,80 @@ class HubBookableVehiclesIT extends PostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("Filters by minLoad and minAutonomy together (AND) including boundary and below-limit cases")
+    void filtersByLoadAndAutonomyWithBoundaryValues() throws Exception {
+        long municipalityId = municipality(jdbc, "sc07-load-autonomy-muni");
+        long teamId = team(jdbc, municipalityId, "sc07-load-autonomy-team");
+        long workerId = user(
+                jdbc, municipalityId, teamId, "Paulo LA", "sc07-paulo-la", "FIELD_WORKER", "ACTIVE");
+
+        long hubId = hub(municipalityId, "Parque Central LA");
+        long eBikeTypeId = vehicleType(municipalityId, "SC07 LA E-Bike", 500, 15, 40);
+        long cargoBikeTypeId = vehicleType(municipalityId, "SC07 LA Cargo Bike", 750, 60, 48);
+        long tricycleTypeId = vehicleType(municipalityId, "SC07 LA Tricycle", 900, 80, 25);
+
+        vehicle("EB-80-LA", eBikeTypeId, hubId, municipalityId, "AVAILABLE", true, false, 80.0, false);
+        vehicle("CB-60-LA", cargoBikeTypeId, hubId, municipalityId, "AVAILABLE", true, false, 60.0, false);
+        vehicle("TR-90-LA", tricycleTypeId, hubId, municipalityId, "AVAILABLE", true, false, 90.0, false);
+
+        MockHttpSession session = session(AppUserRole.FIELD_WORKER, municipalityId, workerId);
+
+        mockMvc.perform(get("/hubs/{hubId}/vehicles", hubId)
+                        .param("minLoad", "50")
+                        .param("minAutonomy", "30")
+                        .session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].uniqueSerial").value("CB-60-LA"));
+
+        mockMvc.perform(get("/hubs/{hubId}/vehicles", hubId)
+                        .param("minLoad", "60")
+                        .param("minAutonomy", "48")
+                        .session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].uniqueSerial").value("CB-60-LA"));
+
+        mockMvc.perform(get("/hubs/{hubId}/vehicles", hubId)
+                        .param("minLoad", "61")
+                        .param("minAutonomy", "48")
+                        .session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+
+        mockMvc.perform(get("/hubs/{hubId}/vehicles", hubId)
+                        .param("minLoad", "60")
+                        .param("minAutonomy", "49")
+                        .session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+
+        mockMvc.perform(get("/hubs/{hubId}/vehicles", hubId)
+                        .param("minLoad", "-1")
+                        .session(session))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.minLoad").exists());
+
+        mockMvc.perform(get("/hubs/{hubId}/vehicles", hubId)
+                        .param("minAutonomy", "-1")
+                        .session(session))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.minAutonomy").exists());
+
+        mockMvc.perform(get("/hubs/{hubId}/vehicles", hubId)
+                        .param("minLoad", "abc")
+                        .session(session))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Invalid request parameter"));
+
+        mockMvc.perform(get("/hubs/{hubId}/vehicles", hubId)
+                        .param("minAutonomy", "1.5")
+                        .session(session))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Invalid request parameter"));
+    }
+
+    @Test
     @DisplayName("Rejects foreign hub, unknown type, and unauthorized or inactive callers")
     void rejectsForeignHubUnknownTypeAndUnauthorizedCallers() throws Exception {
         long municipalityId = municipality(jdbc, "sc07-browse-errors-muni");
