@@ -57,8 +57,10 @@ public class HubsController {
     @GetMapping("/{hubId}/vehicles")
     public List<BookableVehicleResponse> listAvailableVehicles(
             @PathVariable Long hubId,
-            @RequestParam(required = false) Long typeId) {
-        return hubBookableVehiclesService.browseAvailableVehicles(hubId, typeId);
+            @RequestParam(required = false) Long typeId,
+            @RequestParam(required = false) Integer minLoad,
+            @RequestParam(required = false) Integer minAutonomy) {
+        return hubBookableVehiclesService.browseAvailableVehicles(hubId, typeId, minLoad, minAutonomy);
     }
 
     @PutMapping("/{id}")

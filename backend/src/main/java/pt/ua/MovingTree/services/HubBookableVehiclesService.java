@@ -47,7 +47,8 @@ public class HubBookableVehiclesService {
         this.restrictionRepository = restrictionRepository;
     }
 
-    public List<BookableVehicleResponse> browseAvailableVehicles(Long hubId, Long typeId) {
+    public List<BookableVehicleResponse> browseAvailableVehicles(
+            Long hubId, Long typeId, Integer minLoad, Integer minAutonomy) {
         Long municipalityId = callerGuard.requireFieldWorkerAccess();
         Long userId = callerGuard.requireCallerUserId();
         AppUser user = userRepository.findByMunicipality_IdAndId(municipalityId, userId)
@@ -63,6 +64,12 @@ public class HubBookableVehiclesService {
             throw new InvalidVehicleAssignmentException(
                     "typeId", "Vehicle type does not exist in the caller's municipality");
         }
+        if (minLoad != null && minLoad < 0) {
+            throw new InvalidVehicleAssignmentException("minLoad", "minLoad must be non-negative");
+        }
+        if (minAutonomy != null && minAutonomy < 0) {
+            throw new InvalidVehicleAssignmentException("minAutonomy", "minAutonomy must be non-negative");
+        }
 
         Set<Long> restrictedTypeIds = restrictionRepository
                 .findRestrictedVehicleTypeIds(municipalityId, user.getTeam().getId());
@@ -72,7 +79,7 @@ public class HubBookableVehiclesService {
 
         int minBatteryPercent = hub.getMunicipality().getMinReservationBatteryPercent();
         BookableVehicleFilter filter = new BookableVehicleFilter(
-                municipalityId, hubId, typeId, null, null, (double) minBatteryPercent);
+                municipalityId, hubId, typeId, minLoad, minAutonomy, (double) minBatteryPercent);
 
         return vehicleRepository.findBookable(filter)
                 .stream()
