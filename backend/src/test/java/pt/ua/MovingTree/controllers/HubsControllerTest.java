@@ -170,4 +170,44 @@ class HubsControllerTest {
 
         verifyNoInteractions(hubService);
     }
+
+    @Test
+    @DisplayName("GET /hubs returns 200 for allowed caller (including field worker)")
+    void listHubsReturns200() throws Exception {
+        when(hubService.list()).thenReturn(List.of(new pt.ua.MovingTree.dtos.HubResponse(1L, "Central", 0.0, 0.0, false, "Aveiro", 2)));
+
+        mockMvc.perform(get("/hubs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].name").value("Central"));
+    }
+
+    @Test
+    @DisplayName("GET /hubs returns 403 when caller is not allowed")
+    void listHubsReturns403() throws Exception {
+        when(hubService.list()).thenThrow(new ForbiddenOperationException("Forbidden"));
+
+        mockMvc.perform(get("/hubs"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("Forbidden"));
+    }
+
+    @Test
+    @DisplayName("Hub write methods still return 403 for field worker")
+    void hubWriteMethodsStillForbidden() throws Exception {
+        when(hubService.register(org.mockito.ArgumentMatchers.any()))
+                .thenThrow(new ForbiddenOperationException("Only fleet operators can access this operation"));
+        when(hubService.update(org.mockito.ArgumentMatchers.eq(1L), org.mockito.ArgumentMatchers.any()))
+                .thenThrow(new ForbiddenOperationException("Only fleet operators can access this operation"));
+
+        String body = "{\"name\":\"Central\",\"latitude\":0.0,\"longitude\":0.0,\"greenSpace\":false}";
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/hubs")
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/hubs/{id}", 1L)
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isForbidden());
+    }
 }
