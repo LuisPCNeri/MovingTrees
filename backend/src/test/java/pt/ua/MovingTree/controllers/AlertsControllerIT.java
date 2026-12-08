@@ -17,6 +17,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.enums.AppUserRole;
 import pt.ua.MovingTree.security.HttpSessionCallerContext;
 import pt.ua.MovingTree.support.PostgresIntegrationTest;
@@ -33,6 +34,7 @@ class AlertsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Returns only the caller municipality's alerts in pages")
+    @Requirement("MT-34")
     void returnsOnlyCallerAlertsInPages() throws Exception {
         long municipalityA = municipality(jdbc, "alerts-list-a");
         long municipalityB = municipality(jdbc, "alerts-list-b");
@@ -70,6 +72,7 @@ class AlertsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Retains cleared alerts and filters by hub, type, and active state")
+    @Requirement("MT-34")
     void retainsClearedAlertsAndAppliesFilters() throws Exception {
         long municipalityId = municipality(jdbc, "alerts-filters");
         long hubA = insertHub(municipalityId, "Alerts filter A");

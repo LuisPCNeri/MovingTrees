@@ -1,9 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
 import { mockFleetApi } from './fleet'
+import { cover } from './xray'
 
 const rows = (page: Page) => page.getByRole('table').locator('tbody tr')
 
-test('filters the vehicles by status and type', async ({ page }) => {
+test('filters the vehicles by status and type', async ({ page }, testInfo) => {
+  cover(testInfo, 'MT-35')
   await mockFleetApi(page)
   await page.goto('/fleet/vehicles')
   await expect(rows(page)).toHaveCount(20)
@@ -28,7 +30,8 @@ test('pages through the vehicles', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Next page' })).toBeDisabled()
 })
 
-test('sends a user who is not a fleet operator away from the vehicles page', async ({ page }) => {
+test('sends a user who is not a fleet operator away from the vehicles page', async ({ page }, testInfo) => {
+  cover(testInfo, 'MT-30')
   await page.route('**/api/vehicle-types', (route) => route.fulfill({ status: 403, json: { message: 'Forbidden', fieldErrors: {} } }))
   await page.route('**/api/vehicles?*', (route) => route.fulfill({ status: 403, json: { message: 'Forbidden', fieldErrors: {} } }))
   await page.goto('/fleet/vehicles')

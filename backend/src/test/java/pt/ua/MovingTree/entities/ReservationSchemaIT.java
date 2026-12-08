@@ -22,6 +22,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.support.PostgresIntegrationTest;
 
 @SpringBootTest
@@ -54,6 +55,7 @@ class ReservationSchemaIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Database rejects overlapping reservation inserts")
+    @Requirement("MT-37")
     void rejectsOverlappingInsert() {
         Fixture fixture = fixture("overlap");
         Instant start = Instant.parse("2030-01-01T10:00:00Z");
@@ -76,6 +78,7 @@ class ReservationSchemaIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Concurrent overlapping inserts leave exactly one reservation row")
+    @Requirement("MT-37")
     void concurrentOverlappingInsertsLeaveOneRow() throws Exception {
         Fixture fixture = fixture("concurrent");
         Instant start = Instant.parse("2030-01-01T10:00:00Z");

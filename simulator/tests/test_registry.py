@@ -40,6 +40,7 @@ SNAPSHOT = {
 }
 
 
+@pytest.mark.requirements("MT-43")
 def test_parses_registered_vehicles_and_database_hubs():
     vehicles, locations = parse_registry(SNAPSHOT)
 

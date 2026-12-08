@@ -219,6 +219,7 @@ def test_unauthorized_client_is_rejected(mosquitto):
         client.loop_stop()
 
 
+@pytest.mark.requirements("MT-43")
 def test_configured_rate_and_fleet_size_apply_after_restart(mosquitto, registry_server):
     first_run, first_fleet, first_types = collect_run(10, mosquitto, registry_server)
     second_run, second_fleet, second_types = collect_run(20, mosquitto, registry_server)

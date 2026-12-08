@@ -29,6 +29,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.test.util.ReflectionTestUtils;
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.dtos.OccupancyAlertResponse;
 import pt.ua.MovingTree.dtos.PagedResponse;
 import pt.ua.MovingTree.entities.Hub;
@@ -80,6 +81,7 @@ class OccupancyAlertQueryServiceTest {
 
     @Test
     @SuppressWarnings("unchecked")
+    @Requirement("MT-34")
     void composesAllFiltersForCallerMunicipalityAndMapsActiveAlerts() {
         OccupancyAlertQueryService service =
                 new OccupancyAlertQueryService(occupancyAlertRepository, hubRepository, callerGuard);
@@ -112,6 +114,7 @@ class OccupancyAlertQueryServiceTest {
 
     @Test
     @SuppressWarnings("unchecked")
+    @Requirement("MT-34")
     void filtersHistoricalAlertsWithClearedAtAndMapsInactiveAlerts() {
         OccupancyAlertQueryService service =
                 new OccupancyAlertQueryService(occupancyAlertRepository, hubRepository, callerGuard);
@@ -156,6 +159,7 @@ class OccupancyAlertQueryServiceTest {
     }
 
     @Test
+    @Requirement("MT-34")
     void rejectsHubFilterFromAnotherMunicipality() {
         OccupancyAlertQueryService service =
                 new OccupancyAlertQueryService(occupancyAlertRepository, hubRepository, callerGuard);

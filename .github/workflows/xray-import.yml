@@ -1,0 +1,111 @@
+name: Xray import
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  import:
+    name: Import results into Xray
+    if: >-
+      contains(fromJSON('["success", "failure"]'), github.event.workflow_run.conclusion) &&
+      (
+        (github.event.workflow_run.event == 'push' &&
+         github.event.workflow_run.head_branch == 'main') ||
+        github.event.workflow_run.event == 'workflow_dispatch' ||
+        (github.event.workflow_run.event == 'pull_request' &&
+         contains(fromJSON('["dev", "main"]'), github.event.workflow_run.pull_requests[0].base.ref) &&
+         github.event.workflow_run.pull_requests[0].head.repo.full_name == github.repository)
+      )
+    runs-on: ubuntu-latest
+    env:
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      XRAY_CLIENT_ID: ${{ secrets.XRAY_CLIENT_ID }}
+      XRAY_CLIENT_SECRET: ${{ secrets.XRAY_CLIENT_SECRET }}
+    steps:
+      - name: Check Xray configuration
+        run: |
+          if [ -z "$XRAY_CLIENT_ID" ] || [ -z "$XRAY_CLIENT_SECRET" ]; then
+            echo "::error::Missing XRAY_CLIENT_ID or XRAY_CLIENT_SECRET secret."
+            exit 1
+          fi
+
+      - name: Download test reports
+        uses: actions/download-artifact@v4
+        with:
+          pattern: "*-test-reports"
+          path: reports
+          run-id: ${{ env.RUN_ID }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Merge JUnit reports
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from xml.etree import ElementTree as ET
+
+          def merge_reports(pattern, output):
+              paths = sorted(Path("reports").glob(pattern))
+              if not paths:
+                  return
+
+              suites = []
+              for path in paths:
+                  source = ET.parse(path).getroot()
+                  if source.tag == "testsuite":
+                      suites.append(source)
+                  elif source.tag == "testsuites":
+                      suites.extend(source.findall("testsuite"))
+                  else:
+                      raise ValueError(f"Unexpected JUnit root in {path}: {source.tag}")
+
+              root = ET.Element("testsuites")
+              root.extend(suites)
+              ET.indent(root, space="  ")
+              ET.ElementTree(root).write(output, encoding="utf-8", xml_declaration=True)
+
+          merge_reports(
+              "backend-test-reports/xray-reports/TEST-junit-jupiter-*.xml",
+              "backend-xray.xml",
+          )
+          merge_reports(
+              "frontend-test-reports/*.xml",
+              "frontend-xray.xml",
+          )
+          merge_reports(
+              "simulator-test-reports/*.xml",
+              "simulator-xray.xml",
+          )
+          PY
+
+      - name: Import backend results
+        if: ${{ !cancelled() && hashFiles('reports/backend-test-reports/xray-reports/TEST-junit-jupiter-*.xml') != '' }}
+        env:
+          XRAY_CLIENT_ID: ${{ secrets.XRAY_CLIENT_ID }}
+          XRAY_CLIENT_SECRET: ${{ secrets.XRAY_CLIENT_SECRET }}
+        run: |
+          token=$(jq -n '{client_id: env.XRAY_CLIENT_ID, client_secret: env.XRAY_CLIENT_SECRET}' | curl -sSf -H "Content-Type: application/json" -d @- https://xray.cloud.getxray.app/api/v2/authenticate | jq -r .)
+          curl -sSf -H "Content-Type: text/xml" -H "Authorization: Bearer $token" --data-binary @backend-xray.xml "https://xray.cloud.getxray.app/api/v2/import/execution/junit?projectKey=MT"
+
+      - name: Import frontend results
+        if: ${{ !cancelled() && hashFiles('reports/frontend-test-reports/*.xml') != '' }}
+        env:
+          XRAY_CLIENT_ID: ${{ secrets.XRAY_CLIENT_ID }}
+          XRAY_CLIENT_SECRET: ${{ secrets.XRAY_CLIENT_SECRET }}
+        run: |
+          token=$(jq -n '{client_id: env.XRAY_CLIENT_ID, client_secret: env.XRAY_CLIENT_SECRET}' | curl -sSf -H "Content-Type: application/json" -d @- https://xray.cloud.getxray.app/api/v2/authenticate | jq -r .)
+          curl -sSf -H "Content-Type: text/xml" -H "Authorization: Bearer $token" --data-binary @frontend-xray.xml "https://xray.cloud.getxray.app/api/v2/import/execution/junit?projectKey=MT"
+
+      - name: Import simulator results
+        if: ${{ !cancelled() && hashFiles('reports/simulator-test-reports/*.xml') != '' }}
+        env:
+          XRAY_CLIENT_ID: ${{ secrets.XRAY_CLIENT_ID }}
+          XRAY_CLIENT_SECRET: ${{ secrets.XRAY_CLIENT_SECRET }}
+        run: |
+          token=$(jq -n '{client_id: env.XRAY_CLIENT_ID, client_secret: env.XRAY_CLIENT_SECRET}' | curl -sSf -H "Content-Type: application/json" -d @- https://xray.cloud.getxray.app/api/v2/authenticate | jq -r .)
+          curl -sSf -H "Content-Type: text/xml" -H "Authorization: Bearer $token" --data-binary @simulator-xray.xml "https://xray.cloud.getxray.app/api/v2/import/execution/junit?projectKey=MT"

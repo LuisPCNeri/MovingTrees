@@ -14,6 +14,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.enums.AppUserRole;
 import pt.ua.MovingTree.security.HttpSessionCallerContext;
 import pt.ua.MovingTree.support.PostgresIntegrationTest;
@@ -29,6 +30,7 @@ class FleetSummaryControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Returns counts for every status in enum order, including zero counts")
+    @Requirement("MT-32")
     void returnsCountsForEveryStatusIncludingZeroCounts() throws Exception {
         long municipalityId = municipality(jdbc, "fleet-summary-all");
         long typeId = vehicleType(municipalityId, "fleet-summary-all-type");
@@ -57,6 +59,7 @@ class FleetSummaryControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Combines hub and status filters")
+    @Requirement("MT-32")
     void combinesHubAndStatusFilters() throws Exception {
         long municipalityId = municipality(jdbc, "fleet-summary-filters");
         long typeId = vehicleType(municipalityId, "fleet-summary-filters-type");

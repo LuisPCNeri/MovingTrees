@@ -77,7 +77,7 @@ describe('ReserveVehiclePage', () => {
     expect(screen.queryByLabelText('Expected return')).toBeNull()
   })
 
-  it('shows the vehicle, the rules and where to return it', () => {
+  it('shows the vehicle, the rules and where to return it', { meta: { requirements: ['MT-37', 'MT-50'] } }, () => {
     render(<ReserveVehiclePage id="7" vehicle={vehicle} rules={rules} />)
     expect(screen.getByRole('heading', { name: 'Electric cargo bike' })).toBeTruthy()
     expect(screen.getByRole('article').textContent).toContain('86% battery42 km80 kg')
@@ -88,7 +88,7 @@ describe('ReserveVehiclePage', () => {
     expect(submit().textContent).toBe('Confirm reservation')
   })
 
-  it('blocks a period over the maximum duration before it is submitted', () => {
+  it('blocks a period over the maximum duration before it is submitted', { meta: { requirements: ['MT-37', 'MT-50'] } }, () => {
     render(<ReserveVehiclePage id="7" vehicle={vehicle} rules={rules} />)
     schedule('09:45', '14:15')
 
@@ -100,7 +100,7 @@ describe('ReserveVehiclePage', () => {
     expect(submit().disabled).toBe(true)
   })
 
-  it('moves the end back to the maximum duration on request', () => {
+  it('moves the end back to the maximum duration on request', { meta: { requirements: ['MT-37', 'MT-50'] } }, () => {
     render(<ReserveVehiclePage id="7" vehicle={vehicle} rules={rules} />)
     schedule('09:45', '14:15')
     fireEvent.click(modeButton('Use the 2 h limit'))
@@ -118,7 +118,7 @@ describe('ReserveVehiclePage', () => {
     expect(submit().disabled).toBe(true)
   })
 
-  it('disables the booked slots and lists the booked periods of the day', () => {
+  it('disables the booked slots and lists the booked periods of the day', { meta: { requirements: ['MT-37'] } }, () => {
     render(<ReserveVehiclePage id="7" vehicle={vehicle} rules={rules} booked={booked} />)
     fireEvent.click(modeButton('Scheduled'))
     change('Collection date', '2030-11-23')
@@ -154,7 +154,7 @@ describe('ReserveVehiclePage', () => {
     expect(submit().disabled).toBe(true)
   })
 
-  it('sends the chosen period and confirms the reservation', async () => {
+  it('sends the chosen period and confirms the reservation', { meta: { requirements: ['MT-37'] } }, async () => {
     const onReserve = vi.fn().mockResolvedValue({})
     render(<ReserveVehiclePage id="7" vehicle={vehicle} rules={rules} onReserve={onReserve} />)
     schedule('09:45', '11:00')
@@ -164,7 +164,7 @@ describe('ReserveVehiclePage', () => {
     expect(onReserve).toHaveBeenCalledWith(booking('09:45', '11:00'))
   })
 
-  it('shows why the server rejected the reservation and offers an alternative', async () => {
+  it('shows why the server rejected the reservation and offers an alternative', { meta: { requirements: ['MT-37'] } }, async () => {
     const onReserve = vi.fn().mockRejectedValue(new Error('Tricycles are not available to your team.'))
     render(<ReserveVehiclePage id="7" vehicle={vehicle} rules={rules} alternative={tricycle} onReserve={onReserve} />)
     expect(screen.queryByText('An alternative for you')).toBeNull()
@@ -188,7 +188,7 @@ describe('ReserveVehiclePage', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
-  it('offers the alternative when the period runs into a booking', () => {
+  it('offers the alternative when the period runs into a booking', { meta: { requirements: ['MT-37'] } }, () => {
     render(<ReserveVehiclePage id="7" vehicle={vehicle} rules={rules} booked={[bookedSoon()]} alternative={tricycle} />)
     returnAfter(15)
     expect(screen.queryByText('An alternative for you')).toBeNull()

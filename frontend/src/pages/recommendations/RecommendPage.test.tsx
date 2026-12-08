@@ -33,7 +33,7 @@ describe('RecommendPage', () => {
     expect(screen.getByText('Recommendations', { selector: '[aria-current="page"]' })).toBeTruthy()
   })
 
-  it('asks for the load and the distance before searching', async () => {
+  it('asks for the load and the distance before searching', { meta: { requirements: ['MT-36'] } }, async () => {
     render(<RecommendPage />)
     await find()
 
@@ -43,7 +43,7 @@ describe('RecommendPage', () => {
     expect(screen.queryByRole('status')).toBeNull()
   })
 
-  it('rejects a load or distance of zero', async () => {
+  it('rejects a load or distance of zero', { meta: { requirements: ['MT-36'] } }, async () => {
     render(<RecommendPage />)
     await search('0', '18')
 
@@ -51,7 +51,7 @@ describe('RecommendPage', () => {
     expect(screen.queryByText(/total distance in km/)).toBeNull()
   })
 
-  it('accepts valid requirements', async () => {
+  it('accepts valid requirements', { meta: { requirements: ['MT-36'] } }, async () => {
     render(<RecommendPage />)
     await search()
 
@@ -59,7 +59,7 @@ describe('RecommendPage', () => {
     expect(screen.getByRole('status').textContent).toBe('Recommendations are not available yet.')
   })
 
-  it('sends the requirements and lists the vehicles in ranked order', async () => {
+  it('sends the requirements and lists the vehicles in ranked order', { meta: { requirements: ['MT-36'] } }, async () => {
     const onSearch = vi.fn().mockResolvedValue(ranked)
     render(<RecommendPage onSearch={onSearch} />)
     await search('40', '18')
@@ -73,7 +73,7 @@ describe('RecommendPage', () => {
     expect(second.textContent).toContain('2nd choice')
   })
 
-  it('links every suggestion to its reservation page', async () => {
+  it('links every suggestion to its reservation page', { meta: { requirements: ['MT-36'] } }, async () => {
     render(<RecommendPage onSearch={() => Promise.resolve(ranked)} />)
     await search()
 
@@ -90,7 +90,7 @@ describe('RecommendPage', () => {
     expect(screen.queryByRole('listitem')).toBeNull()
   })
 
-  it('names the requirement no vehicle meets', async () => {
+  it('names the requirement no vehicle meets', { meta: { requirements: ['MT-36'] } }, async () => {
     render(<RecommendPage onSearch={() => Promise.resolve({ vehicles: [], unmet: ['loadKg'] })} />)
     await search('120', '18')
 
@@ -99,7 +99,7 @@ describe('RecommendPage', () => {
     expect(screen.queryByRole('listitem')).toBeNull()
   })
 
-  it('names every requirement no vehicle meets', async () => {
+  it('names every requirement no vehicle meets', { meta: { requirements: ['MT-36'] } }, async () => {
     render(<RecommendPage onSearch={() => Promise.resolve({ vehicles: [], unmet: ['loadKg', 'distanceKm'] })} />)
     await search('120', '60')
 

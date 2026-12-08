@@ -15,6 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.entities.Hub;
 import pt.ua.MovingTree.entities.OccupancyAlert;
 import pt.ua.MovingTree.enums.OccupancyLimitType;
@@ -33,6 +34,7 @@ class OccupancyAlertRepositoryIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Raises and clears an active alert while preserving its history")
+    @Requirement("MT-34")
     void raisesAndClearsAnActiveAlertWhilePreservingItsHistory() {
         long municipalityId = municipality(jdbc, "occupancy-alert-repository-raise");
         long hubId = hub(municipalityId, "occupancy-alert-repository-raise-hub");
@@ -68,6 +70,7 @@ class OccupancyAlertRepositoryIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Returns a hub's alert history in chronological order")
+    @Requirement("MT-34")
     void returnsHubAlertHistoryInChronologicalOrder() {
         long municipalityId = municipality(jdbc, "occupancy-alert-repository-history");
         long hubId = hub(municipalityId, "occupancy-alert-repository-history-hub");

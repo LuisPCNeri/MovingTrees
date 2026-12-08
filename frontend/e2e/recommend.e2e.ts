@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
+import { cover } from './xray'
 
-test('validates the task requirements without calling the API yet', async ({ page }) => {
+test('validates the task requirements without calling the API yet', async ({ page }, testInfo) => {
+  cover(testInfo, 'MT-36')
   const apiCalls: string[] = []
   page.on('request', (r) => new URL(r.url()).pathname.startsWith('/api/') && apiCalls.push(r.url()))
 

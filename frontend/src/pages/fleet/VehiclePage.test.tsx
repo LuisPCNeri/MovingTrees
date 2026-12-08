@@ -75,7 +75,7 @@ describe('VehiclePage', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Server error')
   })
 
-  it('saves the edited vehicle and shows its new status', async () => {
+  it('saves the edited vehicle and shows its new status', { meta: { requirements: ['MT-31', 'MT-32'] } }, async () => {
     const fetch = mockVehicle([200, bike], [200, { ...bike, uniqueSerial: 'MT-CB-02', status: 'MAINTENANCE' }])
     render(<VehiclePage id="7" />)
     await screen.findByRole('option', { name: 'Cargo Bike' })
@@ -103,7 +103,7 @@ describe('VehiclePage', () => {
     expect(screen.getByRole('button', { name: 'Remove vehicle' })).toHaveProperty('disabled', true)
   })
 
-  it('names a duplicate serial number', async () => {
+  it('names a duplicate serial number', { meta: { requirements: ['MT-31'] } }, async () => {
     mockVehicle([200, bike], [409, { message: 'Vehicle serial already exists', fieldErrors: { uniqueSerial: 'must be unique' } }])
     render(<VehiclePage id="7" />)
     await screen.findByRole('option', { name: 'Cargo Bike' })
@@ -123,7 +123,7 @@ describe('VehiclePage', () => {
     expect(screen.getByLabelText(/^Serial number/).getAttribute('aria-invalid')).toBe('false')
   })
 
-  it('removes the vehicle only after it is confirmed', async () => {
+  it('removes the vehicle only after it is confirmed', { meta: { requirements: ['MT-31'] } }, async () => {
     const assign = vi.fn()
     vi.stubGlobal('location', { assign })
     // a 204 can't carry a JSON body, so the DELETE gets an empty response
@@ -144,7 +144,7 @@ describe('VehiclePage', () => {
     expect(fetch.mock.calls.find(([, i]) => i?.method === 'DELETE')![0]).toBe('/api/vehicles/7')
   })
 
-  it('keeps the vehicle when the removal is cancelled', async () => {
+  it('keeps the vehicle when the removal is cancelled', { meta: { requirements: ['MT-31'] } }, async () => {
     const fetch = mockVehicle([200, bike])
     render(<VehiclePage id="7" />)
 
@@ -155,7 +155,7 @@ describe('VehiclePage', () => {
     expect(fetch.mock.calls.some(([, i]) => i?.method === 'DELETE')).toBe(false)
   })
 
-  it('explains a removal refused because of a trip', async () => {
+  it('explains a removal refused because of a trip', { meta: { requirements: ['MT-31'] } }, async () => {
     mockVehicle([200, bike], [409, { message: 'Vehicle cannot be edited while reserved or in use: 7', fieldErrors: {} }])
     render(<VehiclePage id="7" />)
 

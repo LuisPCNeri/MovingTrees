@@ -18,6 +18,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.dtos.CreateVehicleRequest;
 import pt.ua.MovingTree.dtos.TransferVehicleRequest;
 import pt.ua.MovingTree.dtos.UpdateVehicleRequest;
@@ -45,6 +46,7 @@ class OccupancyAlertLifecycleServiceIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("SC-06 raises minimum, clears on transfer and raises maximum at the sixth vehicle")
+    @Requirement("MT-34")
     void raisesMinimumClearsOnTransferAndRaisesMaximumAtSixthVehicle() {
         long municipalityId = municipality(jdbc, "sc06-occupancy-alert");
         long vehicleTypeId = vehicleType(municipalityId, "sc06-occupancy-alert-type");
@@ -109,6 +111,7 @@ class OccupancyAlertLifecycleServiceIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Updating a vehicle hub recalculates source and target occupancy alerts")
+    @Requirement({"MT-33", "MT-34"})
     void updatingVehicleHubRecalculatesSourceAndTargetOccupancyAlerts() {
         long municipalityId = municipality(jdbc, "sc06-occupancy-update");
         long vehicleTypeId = vehicleType(municipalityId, "sc06-occupancy-update-type");
@@ -139,6 +142,7 @@ class OccupancyAlertLifecycleServiceIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Soft-deleting a vehicle recalculates occupancy and raises a minimum alert")
+    @Requirement("MT-34")
     void softDeletingVehicleRecalculatesOccupancyAndRaisesMinimumAlert() {
         long municipalityId = municipality(jdbc, "sc06-occupancy-delete");
         long vehicleTypeId = vehicleType(municipalityId, "sc06-occupancy-delete-type");
