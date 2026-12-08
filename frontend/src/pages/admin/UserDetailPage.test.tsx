@@ -30,7 +30,7 @@ describe('UserDetailPage', () => {
     expect(saveButton().disabled).toBe(false)
   })
 
-  it('sends the new role and team and shows the saved state', async () => {
+  it('sends the new role and team and shows the saved state', { meta: { requirements: ['MT-29'] } }, async () => {
     const fetch = mockApi(inOrder([200, paulo], [200, { ...paulo, role: 'FIELD_TECHNICIAN', teamId: 4 }]))
     render(<UserDetailPage id="7" />)
     await screen.findByRole('option', { name: 'Cleaning · Botânico' })
@@ -52,7 +52,7 @@ describe('UserDetailPage', () => {
     expect((await screen.findByRole('heading', { level: 1 })).textContent).toContain('User not found')
   })
 
-  it('asks for confirmation before deactivating', async () => {
+  it('asks for confirmation before deactivating', { meta: { requirements: ['MT-30'] } }, async () => {
     const fetch = mockApi(inOrder([200, paulo], [200, { ...paulo, status: 'INACTIVE' }]))
     render(<UserDetailPage id="7" />)
 
@@ -75,7 +75,7 @@ describe('UserDetailPage', () => {
     expect(screen.getByRole('button', { name: 'Activate access' })).toBeTruthy()
   })
 
-  it('activates without asking for confirmation', async () => {
+  it('activates without asking for confirmation', { meta: { requirements: ['MT-30'] } }, async () => {
     const fetch = mockApi(inOrder([200, { ...paulo, status: 'INACTIVE' }], [200, paulo]))
     render(<UserDetailPage id="7" />)
 

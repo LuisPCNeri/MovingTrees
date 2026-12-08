@@ -13,6 +13,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.dtos.FleetStatusCountResponse;
 import pt.ua.MovingTree.dtos.FleetSummaryResponse;
 import pt.ua.MovingTree.enums.VehicleStatus;
@@ -35,6 +36,7 @@ class FleetSummaryServiceTest {
 
     @Test
     @DisplayName("Aggregates counts and fills every missing status with zero in enum order")
+    @Requirement("MT-32")
     void aggregatesCountsAndFillsMissingStatusesWithZero() {
         when(callerGuard.requireFleetOperator()).thenReturn(10L);
         when(vehicleRepository.countByStatus(10L, null, null)).thenReturn(List.of(
@@ -57,6 +59,7 @@ class FleetSummaryServiceTest {
 
     @Test
     @DisplayName("A status filter keeps all categories but zeroes the other counts")
+    @Requirement("MT-32")
     void statusFilterKeepsAllCategoriesAndZeroesOtherCounts() {
         when(callerGuard.requireFleetOperator()).thenReturn(10L);
         when(vehicleRepository.countByStatus(10L, null, null)).thenReturn(List.of(
@@ -71,6 +74,7 @@ class FleetSummaryServiceTest {
 
     @Test
     @DisplayName("Returns all statuses with zero counts when the fleet has no vehicles")
+    @Requirement("MT-32")
     void returnsAllStatusesWithZeroCountsWhenEmpty() {
         when(callerGuard.requireFleetOperator()).thenReturn(10L);
         when(vehicleRepository.countByStatus(10L, null, null)).thenReturn(List.of());

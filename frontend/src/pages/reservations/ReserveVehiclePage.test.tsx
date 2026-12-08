@@ -88,7 +88,7 @@ describe('ReserveVehiclePage', () => {
     expect(submit().textContent).toBe('Confirm reservation')
   })
 
-  it('blocks a period over the maximum duration before it is submitted', () => {
+  it('blocks a period over the maximum duration before it is submitted', { meta: { requirements: ['MT-37', 'MT-50'] } }, () => {
     render(<ReserveVehiclePage id="7" vehicle={vehicle} rules={rules} />)
     schedule('09:45', '14:15')
 
@@ -110,7 +110,7 @@ describe('ReserveVehiclePage', () => {
     expect(submit().disabled).toBe(false)
   })
 
-  it('blocks an immediate return over the maximum duration', () => {
+  it('blocks an immediate return over the maximum duration', { meta: { requirements: ['MT-37', 'MT-50'] } }, () => {
     render(<ReserveVehiclePage id="7" vehicle={vehicle} rules={rules} />)
     returnAfter(180)
 
@@ -118,7 +118,7 @@ describe('ReserveVehiclePage', () => {
     expect(submit().disabled).toBe(true)
   })
 
-  it('disables the booked slots and lists the booked periods of the day', () => {
+  it('disables the booked slots and lists the booked periods of the day', { meta: { requirements: ['MT-37'] } }, () => {
     render(<ReserveVehiclePage id="7" vehicle={vehicle} rules={rules} booked={booked} />)
     fireEvent.click(modeButton('Scheduled'))
     change('Collection date', '2030-11-23')
@@ -144,7 +144,7 @@ describe('ReserveVehiclePage', () => {
     expect(option('Start time', '10:00').disabled).toBe(false)
   })
 
-  it('explains why an immediate return that runs into a booking is unavailable', () => {
+  it('explains why an immediate return that runs into a booking is unavailable', { meta: { requirements: ['MT-37'] } }, () => {
     render(<ReserveVehiclePage id="7" vehicle={vehicle} rules={rules} booked={[bookedSoon()]} />)
     returnAfter(90)
 
@@ -154,7 +154,7 @@ describe('ReserveVehiclePage', () => {
     expect(submit().disabled).toBe(true)
   })
 
-  it('sends the chosen period and confirms the reservation', async () => {
+  it('sends the chosen period and confirms the reservation', { meta: { requirements: ['MT-37'] } }, async () => {
     const onReserve = vi.fn().mockResolvedValue({})
     render(<ReserveVehiclePage id="7" vehicle={vehicle} rules={rules} onReserve={onReserve} />)
     schedule('09:45', '11:00')
@@ -164,7 +164,7 @@ describe('ReserveVehiclePage', () => {
     expect(onReserve).toHaveBeenCalledWith(booking('09:45', '11:00'))
   })
 
-  it('shows why the server rejected the reservation and offers an alternative', async () => {
+  it('shows why the server rejected the reservation and offers an alternative', { meta: { requirements: ['MT-37'] } }, async () => {
     const onReserve = vi.fn().mockRejectedValue(new Error('Tricycles are not available to your team.'))
     render(<ReserveVehiclePage id="7" vehicle={vehicle} rules={rules} alternative={tricycle} onReserve={onReserve} />)
     expect(screen.queryByText('An alternative for you')).toBeNull()

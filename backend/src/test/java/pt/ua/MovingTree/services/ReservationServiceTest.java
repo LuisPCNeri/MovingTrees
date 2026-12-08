@@ -28,6 +28,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.test.util.ReflectionTestUtils;
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.domain.ReservationValidator;
 import pt.ua.MovingTree.dtos.CreateReservationRequest;
 import pt.ua.MovingTree.dtos.PagedResponse;
@@ -102,6 +103,7 @@ class ReservationServiceTest {
 
     @Test
     @DisplayName("Starts an immediate use from the injected Clock and marks the vehicle reserved")
+    @Requirement("MT-37")
     void startsImmediateUseFromInjectedClockAndReservesVehicle() {
         Fixture fixture = stubValidImmediateFixture(80.0);
         when(reservationRepository.existsOverlapping(
@@ -135,6 +137,7 @@ class ReservationServiceTest {
 
     @Test
     @DisplayName("Rejects immediate use when duration exceeds the municipal maximum")
+    @Requirement({"MT-37", "MT-50"})
     void rejectsImmediateUseExceedingMaxDuration() {
         stubValidImmediateFixture(80.0);
 
@@ -149,6 +152,7 @@ class ReservationServiceTest {
 
     @Test
     @DisplayName("Rejects immediate use when an overlapping reservation already exists")
+    @Requirement("MT-37")
     void rejectsImmediateUseOnOverlap() {
         stubValidImmediateFixture(80.0);
         when(reservationRepository.existsOverlapping(
@@ -267,6 +271,7 @@ class ReservationServiceTest {
 
     @Test
     @DisplayName("Creates a scheduled reservation and synchronizes the scheduler using injected Clock")
+    @Requirement("MT-37")
     void createsScheduledReservationUsingInjectedClock() {
         Fixture fixture = stubValidImmediateFixture(80.0);
         Instant start = NOW.plus(Duration.ofMinutes(30));
@@ -370,6 +375,7 @@ class ReservationServiceTest {
 
     @Test
     @DisplayName("Rejects scheduled reservation when startAt is in the past")
+    @Requirement("MT-37")
     void rejectsScheduledReservationInThePast() {
         Instant pastStart = NOW.minus(Duration.ofMinutes(1));
 

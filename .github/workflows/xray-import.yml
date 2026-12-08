@@ -126,7 +126,7 @@ jobs:
               "backend-xray.xml",
           )
           merge_reports(
-              "frontend-test-reports/playwright-xray.xml",
+              "frontend-test-reports/*.xml",
               "frontend-xray.xml",
           )
           merge_reports(
