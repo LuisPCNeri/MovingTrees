@@ -74,7 +74,7 @@ Errors use this response body:
 | `GET` | `/hubs` | List the caller's hubs with occupancy | `200` |
 | `GET` | `/hubs/overview` | View occupancy, limits, and active alerts for the caller's hubs | `200` |
 | `GET` | `/hubs/{id}` | Get a hub and its assigned vehicles | `200` |
-| `GET` | `/hubs/{hubId}/vehicles` | Browse available vehicles at a hub, optionally filtered by type | `200` |
+| `GET` | `/hubs/{hubId}/vehicles` | Browse available vehicles at a hub, optionally filtered by type, minimum load, and minimum autonomy | `200` |
 | `PUT` | `/hubs/{id}` | Update a hub | `200` |
 | `GET` | `/alerts` | List active and historical occupancy alerts | `200` |
 | `POST` | `/vehicles/{id}/transfer` | Transfer an idle vehicle to another hub | `200` |
@@ -272,8 +272,14 @@ not pending maintenance, and whose battery is at or above the municipality's
 minimum reservation battery are returned. Vehicle types restricted for the
 caller's team are excluded. Results are ordered by `uniqueSerial`.
 
-The optional `typeId` query parameter narrows the result to one vehicle type.
-The type must belong to the caller's municipality; an unknown or foreign
+Optional query parameters:
+- `typeId` narrows the result to one vehicle type in the caller's municipality.
+- `minLoad` keeps only vehicles whose type maximum load is greater than or equal to the value.
+- `minAutonomy` keeps only vehicles whose type autonomy is greater than or equal to the value.
+
+When provided, `minLoad` and `minAutonomy` are applied together with `typeId`
+and the normal availability rules. `minLoad` and `minAutonomy` must be
+non-negative integers; negative values return `400`. An unknown or foreign
 `typeId` returns `400`. When the requested type is restricted for the caller's
 team, the response is an empty list. When no vehicle matches, the response is
 also an empty list.
@@ -281,7 +287,7 @@ also an empty list.
 Request:
 
 ```http
-GET /hubs/1/vehicles?typeId=2
+GET /hubs/1/vehicles?typeId=2&minLoad=50&minAutonomy=30
 Cookie: JSESSIONID=<session-id>
 ```
 
@@ -311,8 +317,9 @@ Success (`200 OK`):
 ```
 
 Responses: `200` success or empty list; `400` invalid, malformed, or foreign
-`typeId`; `403` caller is not an active field worker or has no municipality or
-user identity; `404` hub does not exist in the caller's municipality.
+`typeId`, or negative/non-numeric `minLoad`/`minAutonomy`; `403` caller is not an
+active field worker or has no municipality or user identity; `404` hub does not
+exist in the caller's municipality.
 
 ### Edit a hub
 
