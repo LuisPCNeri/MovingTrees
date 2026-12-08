@@ -20,8 +20,10 @@ session role `FLEET_OPERATOR`, except `GET /vehicle-types` and `GET /hubs`
 which also allow active `FIELD_WORKER` callers (session must include user
 identity) scoped to their municipality, and `GET /hubs/{hubId}/vehicles` which
 requires an active `FIELD_WORKER`. Reservation creation requires the `FIELD_WORKER`
-role and a user identity in the session. The municipality and user are read from
-the session; the reservation's team is taken from that user's active account.
+role and a user identity in the session. Vehicle recommendations also require an
+active `FIELD_WORKER` session with a user identity so the caller's team
+restrictions can be applied. The municipality and user are read from the
+session; the reservation's team is taken from that user's active account.
 Send the session cookie:
 
 ```http
@@ -88,6 +90,7 @@ Errors use this response body:
 | `PUT` | `/users/{id}` | Update a user's role and/or team | `200` |
 | `PATCH` | `/users/{id}/status` | Activate or deactivate a user | `200` |
 | `GET` | `/teams` | List the municipality's teams | `200` |
+| `POST` | `/recommendations` | Recommend vehicles at a hub for a load and distance | `200` |
 | `POST` | `/reservations` | Create a scheduled reservation | `201` |
 | `POST` | `/reservations/immediate` | Start an immediate use reservation | `201` |
 | `GET` | `/reservations` | List the caller's reservations | `200` |
@@ -355,6 +358,93 @@ including the current `occupancy`.
 Responses: `200` success; `400` invalid or missing fields; `403` caller is not
 a fleet operator or has no municipality; `404` hub does not exist in the
 caller's municipality; `409` name already exists in the caller's municipality.
+
+## Vehicle recommendations
+
+`POST /recommendations` returns the vehicles at a hub that can carry a required
+load over a required distance, ranked by suitability. It requires an active
+`FIELD_WORKER` session that includes the caller's user identity, so the caller's
+municipality and team restrictions can be applied. The hub must belong to the
+caller's municipality.
+
+Request body:
+
+| Field | Type | Validation |
+| --- | --- | --- |
+| `hubId` | integer | Required, positive; hub must exist in the caller's municipality |
+| `loadKg` | integer | Required, positive; total load in kilograms |
+| `distanceKm` | integer | Required, positive; estimated travel distance in kilometres |
+
+```json
+{
+  "hubId": 1,
+  "loadKg": 50,
+  "distanceKm": 12
+}
+```
+
+Only bookable vehicles at the hub are considered: active, not soft-deleted,
+status `AVAILABLE`, not pending maintenance, with a battery level at or above
+the municipality's minimum reservation battery and with a vehicle type that is
+not restricted for the caller's team. A bookable vehicle is suggested when its
+type `maxLoad` is greater than or equal to `loadKg` and its type `autonomy` is
+greater than or equal to `distanceKm` (both expressed in the request units,
+kg and km).
+
+Suggestions are ranked by suitability, best first:
+
+1. smallest `maxLoadKg` that still satisfies the load;
+2. smallest `autonomyKm` that still satisfies the distance;
+3. highest `batteryPercent`;
+4. `uniqueSerial` ascending, then vehicle `id` ascending, for stable ties.
+
+Each suggestion includes the vehicle's maximum load and autonomy plus its
+current battery level:
+
+```json
+{
+  "hubId": 1,
+  "requiredLoadKg": 50,
+  "requiredDistanceKm": 12,
+  "vehicles": [
+    {
+      "id": 10,
+      "uniqueSerial": "MT-CB-01",
+      "type": "Cargo Bike",
+      "batteryPercent": 60.0,
+      "maxLoadKg": 60,
+      "autonomyKm": 48
+    }
+  ],
+  "unmet": [],
+  "message": null
+}
+```
+
+When no available vehicle satisfies the request, the response is still
+`200 OK` with an explicit payload. `unmet` lists the requirements no available
+vehicle meets (`loadKg`, `distanceKm`, or both) and `message` explains the
+failure. `message` is `null` when there are suggestions.
+
+```json
+{
+  "hubId": 1,
+  "requiredLoadKg": 120,
+  "requiredDistanceKm": 12,
+  "vehicles": [],
+  "unmet": ["loadKg"],
+  "message": "No available vehicle can carry 120 kg."
+}
+```
+
+A request that no single vehicle satisfies while each requirement is met by a
+different vehicle returns `vehicles: []`, an empty `unmet` array, and
+`"message": "No available vehicle meets all the requirements."`.
+
+Responses: `200` success or an explicit no-suitable-vehicle payload; `400`
+invalid body or non-positive `hubId`, `loadKg`, or `distanceKm`; `403` caller is
+not an active field worker or has no municipality or user identity; `404` hub
+does not exist in the caller's municipality.
 
 ## Occupancy alerts
 
