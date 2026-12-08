@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Banner } from './form'
 import { StatusHistory } from './StatusHistory'
+import { Tabs } from './Tabs'
 import { BUTTON_DANGER, BUTTON_PRIMARY } from './styles'
 import { setVehicleActive, type FleetVehicle } from '../api/fleetVehicles'
 import type { ApiError } from '../api/users'
@@ -38,24 +39,7 @@ export function VehicleLifecycle({ vehicle, onChange }: { vehicle: FleetVehicle;
       <h2 id="lifecycle" className="text-lg font-semibold">
         Lifecycle
       </h2>
-      <div role="tablist" aria-label="Lifecycle" className="mt-4 flex gap-1 border-b border-slate-200">
-        {Object.entries(TABS).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            id={`tab-${key}`}
-            aria-selected={tab === key}
-            aria-controls={`panel-${key}`}
-            onClick={() => setTab(key as keyof typeof TABS)}
-            className={`-mb-px border-b-2 px-3 py-2 text-sm ${
-              tab === key ? 'border-brand font-semibold text-forest' : 'border-transparent text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <Tabs label="Lifecycle" tabs={TABS} value={tab} onChange={setTab} />
 
       {tab === 'history' ? (
         <div role="tabpanel" id="panel-history" aria-labelledby="tab-history">

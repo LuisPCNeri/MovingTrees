@@ -1,4 +1,5 @@
 import { json, request } from './users'
+import type { FleetVehicle } from './fleetVehicles'
 import { useNamedList } from './useNamedList'
 
 // Mirrors the GET /hubs items in docs/api.md
@@ -41,6 +42,19 @@ export function occupancyState({ occupancy, minOccupancy, maxOccupancy }: HubOve
   if (minOccupancy !== null && occupancy < minOccupancy) return 'below'
   if (maxOccupancy !== null && occupancy > maxOccupancy) return 'above'
   return 'within'
+}
+
+export interface HubDetails extends Hub {
+  municipality: string
+  vehicles: FleetVehicle[]
+}
+
+export function getHub(id: string, signal?: AbortSignal): Promise<HubDetails> {
+  return request(`/hubs/${id}`, { signal })
+}
+
+export function transferVehicle(vehicleId: number, targetHubId: number): Promise<FleetVehicle> {
+  return request(`/vehicles/${vehicleId}/transfer`, json('POST', { targetHubId }))
 }
 
 export function listHubs(signal?: AbortSignal): Promise<Hub[]> {
