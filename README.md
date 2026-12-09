@@ -35,3 +35,25 @@ default; override them with `POSTGRES_DB`, `POSTGRES_USER`, and
 `.env`. Host ports can be changed with `FRONTEND_PORT`, `BACKEND_PORT`,
 `POSTGRES_PORT`, and `MQTT_PORT` if the defaults are occupied. Never commit
 `.env`.
+
+## Frontend proxy and security headers
+
+The production frontend's NGINX serves the SPA and proxies `/api/` requests to
+the backend, removing the `/api` prefix (for example, `/api/auth/me` is sent to
+`/auth/me`). It forwards both session cookies and `Authorization` headers; user
+authentication currently uses the `JSESSIONID` session cookie, not bearer
+tokens.
+
+NGINX adds `Strict-Transport-Security` (`max-age=31536000`),
+`X-Content-Type-Options: nosniff`, and `X-Frame-Options: DENY` to UI and proxied
+API responses. Browsers only enforce HSTS over HTTPS, so deploy behind TLS;
+local HTTP Compose runs expose the header but do not activate browser HSTS.
+
+Run the Compose proxy checks with:
+
+```sh
+bash scripts/test-nginx-config.sh
+```
+
+The test verifies API path rewriting, `Authorization` forwarding, security
+headers on UI and API responses, unauthenticated API behavior, and SSE proxying.
