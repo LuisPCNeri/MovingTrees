@@ -15,7 +15,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.dtos.CreateRecommendationRequest;
 import pt.ua.MovingTree.dtos.RecommendationResponse;
 import pt.ua.MovingTree.exceptions.ForbiddenOperationException;
@@ -34,7 +33,6 @@ class RecommendationsControllerTest {
 
     @Test
     @DisplayName("POST /recommendations returns 200 with ranked suggestions including load and autonomy")
-    @Requirement("MT-36")
     void returns200WithRankedSuggestions() throws Exception {
         RecommendationResponse response = new RecommendationResponse(
                 30L,
@@ -70,7 +68,6 @@ class RecommendationsControllerTest {
 
     @Test
     @DisplayName("POST /recommendations returns 200 with an explicit no suitable vehicle payload")
-    @Requirement("MT-36")
     void returns200WithExplicitNoSuitableVehiclePayload() throws Exception {
         RecommendationResponse response = new RecommendationResponse(
                 30L,
@@ -95,7 +92,6 @@ class RecommendationsControllerTest {
 
     @Test
     @DisplayName("POST /recommendations returns 200 with both unmet requirements")
-    @Requirement("MT-36")
     void returns200WithBothUnmetRequirements() throws Exception {
         RecommendationResponse response = new RecommendationResponse(
                 30L,
@@ -121,7 +117,6 @@ class RecommendationsControllerTest {
 
     @Test
     @DisplayName("POST /recommendations returns 400 for zero or negative load, distance, and hub")
-    @Requirement("MT-36")
     void returns400ForZeroOrNegativeInput() throws Exception {
         assertBadRequest("""
                 {"hubId":30,"loadKg":0,"distanceKm":12}
@@ -147,7 +142,6 @@ class RecommendationsControllerTest {
 
     @Test
     @DisplayName("POST /recommendations returns 400 for missing required fields")
-    @Requirement("MT-36")
     void returns400ForMissingFields() throws Exception {
         assertBadRequest("""
                 {"hubId":30}
@@ -164,7 +158,6 @@ class RecommendationsControllerTest {
 
     @Test
     @DisplayName("POST /recommendations returns 400 for a malformed body")
-    @Requirement("MT-36")
     void returns400ForMalformedBody() throws Exception {
         mockMvc.perform(post("/recommendations")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -177,7 +170,6 @@ class RecommendationsControllerTest {
 
     @Test
     @DisplayName("POST /recommendations returns 403 when the caller is not an active field worker")
-    @Requirement("MT-36")
     void returns403WhenForbidden() throws Exception {
         when(recommendationService.recommend(new CreateRecommendationRequest(30L, 50, 12)))
                 .thenThrow(new ForbiddenOperationException(
@@ -195,7 +187,6 @@ class RecommendationsControllerTest {
 
     @Test
     @DisplayName("POST /recommendations returns 404 for a hub outside the caller's municipality")
-    @Requirement("MT-36")
     void returns404ForMissingHub() throws Exception {
         when(recommendationService.recommend(new CreateRecommendationRequest(99L, 50, 12)))
                 .thenThrow(new HubNotFoundException(99L));

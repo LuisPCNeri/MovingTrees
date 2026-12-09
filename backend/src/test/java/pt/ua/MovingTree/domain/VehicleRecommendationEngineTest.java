@@ -43,7 +43,6 @@ class VehicleRecommendationEngineTest {
 
     @Test
     @DisplayName("Orders suitable vehicles by the tightest load capacity first")
-    @Requirement("MT-36")
     void ordersByTightestLoadCapacity() {
         VehicleCandidate spacious = candidate(1L, "TR-80", 80, 40, 90.0);
         VehicleCandidate exact = candidate(2L, "CB-50", 50, 40, 70.0);
@@ -57,7 +56,6 @@ class VehicleRecommendationEngineTest {
 
     @Test
     @DisplayName("Breaks a load-capacity tie by the tightest autonomy")
-    @Requirement("MT-36")
     void breaksLoadCapacityTiesByTightestAutonomy() {
         VehicleCandidate longRange = candidate(1L, "CB-LONG", 60, 48, 90.0);
         VehicleCandidate exactRange = candidate(2L, "CB-EXACT", 60, 12, 70.0);
@@ -71,7 +69,6 @@ class VehicleRecommendationEngineTest {
 
     @Test
     @DisplayName("Breaks a load and autonomy tie by the higher battery level")
-    @Requirement("MT-36")
     void breaksRemainingTiesByHigherBattery() {
         VehicleCandidate medium = candidate(1L, "CB-MEDIUM", 60, 20, 70.0);
         VehicleCandidate healthiest = candidate(2L, "CB-HEALTHY", 60, 20, 95.0);
@@ -85,7 +82,6 @@ class VehicleRecommendationEngineTest {
 
     @Test
     @DisplayName("Breaks a full tie deterministically by unique serial")
-    @Requirement("MT-36")
     void breaksFullTiesByUniqueSerial() {
         VehicleCandidate second = candidate(1L, "CB-02", 60, 20, 80.0);
         VehicleCandidate first = candidate(2L, "CB-01", 60, 20, 80.0);
@@ -299,7 +295,6 @@ class VehicleRecommendationEngineTest {
 
     @Test
     @DisplayName("Produces the same ranking regardless of the candidate order")
-    @Requirement("MT-36")
     void isDeterministicRegardlessOfCandidateOrder() {
         List<VehicleCandidate> candidates = new ArrayList<>(List.of(
                 candidate(1L, "CB-60", 60, 48, 80.0),
@@ -315,7 +310,6 @@ class VehicleRecommendationEngineTest {
 
     @Test
     @DisplayName("Rejects a missing recommendation criteria")
-    @Requirement("MT-36")
     void rejectsNullCriteria() {
         assertThrows(NullPointerException.class,
                 () -> engine.recommend(null, MIN_BATTERY, List.of()));
@@ -323,7 +317,6 @@ class VehicleRecommendationEngineTest {
 
     @Test
     @DisplayName("Rejects a missing candidate list")
-    @Requirement("MT-36")
     void rejectsNullCandidateList() {
         assertThrows(NullPointerException.class,
                 () -> engine.recommend(TASK, MIN_BATTERY, null));
@@ -331,7 +324,6 @@ class VehicleRecommendationEngineTest {
 
     @Test
     @DisplayName("Rejects a null candidate element")
-    @Requirement("MT-36")
     void rejectsNullCandidateElement() {
         List<VehicleCandidate> candidates = new ArrayList<>();
         candidates.add(candidate(1L, "CB-60", 60, 20, 80.0));
@@ -343,7 +335,6 @@ class VehicleRecommendationEngineTest {
 
     @Test
     @DisplayName("Rejects a non-positive required load")
-    @Requirement("MT-36")
     void rejectsNonPositiveRequiredLoad() {
         assertThrows(IllegalArgumentException.class, () -> new RecommendationCriteria(0, 12));
         assertThrows(IllegalArgumentException.class, () -> new RecommendationCriteria(-1, 12));
@@ -351,7 +342,6 @@ class VehicleRecommendationEngineTest {
 
     @Test
     @DisplayName("Rejects a non-positive required distance")
-    @Requirement("MT-36")
     void rejectsNonPositiveRequiredDistance() {
         assertThrows(IllegalArgumentException.class, () -> new RecommendationCriteria(50, 0));
         assertThrows(IllegalArgumentException.class, () -> new RecommendationCriteria(50, -1));
@@ -359,7 +349,6 @@ class VehicleRecommendationEngineTest {
 
     @Test
     @DisplayName("Rejects a minimum battery outside 0 to 100")
-    @Requirement("MT-36")
     void rejectsInvalidMinimumBattery() {
         assertThrows(IllegalArgumentException.class,
                 () -> engine.recommend(TASK, -1.0, List.of()));

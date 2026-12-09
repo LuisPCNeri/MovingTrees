@@ -205,7 +205,6 @@ class RecommendationServiceTest {
 
     @Test
     @DisplayName("Rejects a hub outside the caller's municipality")
-    @Requirement("MT-36")
     void rejectsMissingHub() {
         when(hubRepository.findByIdAndMunicipality_Id(999L, MUNICIPALITY_ID)).thenReturn(Optional.empty());
 
@@ -215,7 +214,6 @@ class RecommendationServiceTest {
 
     @Test
     @DisplayName("Rejects an unknown or inactive caller")
-    @Requirement("MT-36")
     void rejectsUnauthorizedOrInactiveCallers() {
         when(userRepository.findByMunicipality_IdAndId(MUNICIPALITY_ID, USER_ID)).thenReturn(Optional.empty());
         assertThrows(ForbiddenOperationException.class, () -> service.recommend(request(HUB_ID, 50, 12)));
@@ -238,7 +236,6 @@ class RecommendationServiceTest {
 
     @Test
     @DisplayName("Stops before reading data when the caller is forbidden")
-    @Requirement("MT-36")
     void stopsWhenCallerIsForbidden() {
         when(callerGuard.requireFieldWorkerAccess())
                 .thenThrow(new ForbiddenOperationException("Only field workers can access vehicle availability"));

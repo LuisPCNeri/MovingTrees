@@ -79,7 +79,6 @@ class RecommendationsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Rejects non-field-worker callers and hubs outside the caller's municipality")
-    @Requirement("MT-36")
     void rejectsUnauthorizedCallersAndForeignHubs() throws Exception {
         Scenario scenario = scenario();
         long operatorId = user(
