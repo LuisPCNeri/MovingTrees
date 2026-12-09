@@ -43,6 +43,7 @@ import pt.ua.MovingTree.entities.Vehicle;
 import pt.ua.MovingTree.entities.VehicleType;
 import pt.ua.MovingTree.enums.AppUserRole;
 import pt.ua.MovingTree.enums.AppUserStatus;
+import pt.ua.MovingTree.enums.MaintenanceTicketStatus;
 import pt.ua.MovingTree.enums.ReservationStatus;
 import pt.ua.MovingTree.enums.VehicleStatus;
 import pt.ua.MovingTree.exceptions.ForbiddenOperationException;
@@ -54,6 +55,7 @@ import pt.ua.MovingTree.exceptions.ReservationNotFoundException;
 import pt.ua.MovingTree.exceptions.ReservationRuleViolationException;
 import pt.ua.MovingTree.exceptions.VehicleNotFoundException;
 import pt.ua.MovingTree.repositories.AppUserRepository;
+import pt.ua.MovingTree.repositories.MaintenanceTicketRepository;
 import pt.ua.MovingTree.repositories.ReservationRepository;
 import pt.ua.MovingTree.repositories.TeamVehicleTypeRestrictionRepository;
 import pt.ua.MovingTree.repositories.VehicleRepository;
@@ -73,6 +75,8 @@ class ReservationServiceTest {
     private VehicleRepository vehicleRepository;
     @Mock
     private AppUserRepository userRepository;
+    @Mock
+    private MaintenanceTicketRepository maintenanceTicketRepository;
     @Mock
     private TeamVehicleTypeRestrictionRepository restrictionRepository;
     @Mock
@@ -96,6 +100,7 @@ class ReservationServiceTest {
                 reservationRepository,
                 vehicleRepository,
                 userRepository,
+                maintenanceTicketRepository,
                 restrictionRepository,
                 callerGuard,
                 new ReservationValidator(),
@@ -170,6 +175,25 @@ class ReservationServiceTest {
                 ReservationConflictException.class,
                 () -> service.startImmediate(new StartImmediateReservationRequest(10L, 30)));
 
+        verify(reservationRepository, never()).saveAndFlush(any());
+        verify(vehicleLifecycleService, never()).changeStatus(any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("Rejects a reservation while a maintenance ticket is not closed")
+    void rejectsOpenMaintenanceTicket() {
+        stubValidImmediateFixture(80.0);
+        when(maintenanceTicketRepository.existsByVehicle_IdAndStatusNot(
+                10L, MaintenanceTicketStatus.CLOSED)).thenReturn(true);
+
+        ReservationRuleViolationException exception = assertThrows(
+                ReservationRuleViolationException.class,
+                () -> service.startImmediate(new StartImmediateReservationRequest(10L, 30)));
+
+        assertEquals("Maintenance", exception.getRule());
+        assertEquals(
+                "Maintenance rule violated: vehicle has an open maintenance ticket",
+                exception.getMessage());
         verify(reservationRepository, never()).saveAndFlush(any());
         verify(vehicleLifecycleService, never()).changeStatus(any(), any(), any());
     }

@@ -2,5 +2,6 @@ package pt.ua.MovingTree.enums;
 
 public enum MaintenanceDeadlineNotificationType {
     APPROACHING,
-    OVERDUE
+    OVERDUE,
+    TICKET_CREATED
 }

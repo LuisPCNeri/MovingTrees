@@ -1255,6 +1255,18 @@ another municipality returns `400` with a `fieldErrors.hubId` entry.
 `GET /internal/simulator/fleet` returns the fleet and hub coordinates used by
 the telemetry simulator.
 
+To publish one requested fault for a registered vehicle and exit, run from the
+repository root:
+
+```sh
+python -m simulator --inject-fault MT-EB-07 motor_overheat critical
+```
+
+The command validates the fault type and severity against the shared telemetry
+schema and requires the simulator's normal registry and MQTT environment
+settings. It does not change the random fault behavior of a normal simulator
+run.
+
 ```json
 {
   "vehicles": [
@@ -1406,6 +1418,17 @@ directory in the `ticket_photos` volume. The backend accepts request bodies up
 to 6 MiB to allow multipart overhead; the NGINX proxy returns `413 Payload Too
 Large` with a JSON error for requests exceeding that limit.
 
+Telemetry `FAULT` events automatically create tickets with source `TELEMETRY`.
+Fault codes map to the matching ticket type, the event severity is preserved,
+and the deadline uses the municipality's SLA for that severity. Repeated events
+for an open vehicle/fault ticket are linked to its history; a higher severity
+promotes the ticket without extending its existing deadline. A different fault
+creates a separate ticket.
+
+Any maintenance ticket whose status is not `CLOSED` blocks new reservations for
+its vehicle. Closing the ticket removes that blocker; the remaining reservation
+rules still apply.
+
 ```json
 {
   "vehicleId": 10,
@@ -1419,9 +1442,14 @@ filters are `status`, `severity`, `vehicleId`, `assigneeId`, and `overdue`.
 Results are ordered by deadline, then ticket ID. `overdue=true` means the
 deadline has passed and the ticket is not closed; `overdue=false` includes
 tickets whose deadline has not passed and closed tickets.
+Each ticket summary includes its `source` (`MANUAL` or `TELEMETRY`).
 
 `GET /tickets/{id}` returns the ticket and its complete chronological history.
 A ticket outside the caller's municipality is returned as `404 Not Found`.
+Telemetry fault entries use `eventType: "TELEMETRY_LINKED"` and include
+`telemetryEventId`, `telemetryEventType`, `telemetryEventTime`, `faultType`, and
+`faultSeverity`. Their event snapshots remain available in ticket history after
+the source telemetry rows expire from the 30-day telemetry store.
 
 `GET /tickets/{id}/photo` returns the stored image bytes with their validated
 content type. It is available to active fleet operators in the ticket's
@@ -1442,3 +1470,5 @@ enters its 24-hour deadline window and once when it becomes overdue. Closed
 tickets are ignored. `GET /notifications` returns the authenticated operator's
 notifications, newest first; each notification includes the ticket ID, alert type,
 message, and signed remaining seconds.
+Automatic fault tickets also create a `TICKET_CREATED` notification for each
+active fleet operator in the vehicle's municipality.

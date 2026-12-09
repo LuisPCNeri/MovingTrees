@@ -219,6 +219,70 @@ def test_unauthorized_client_is_rejected(mosquitto):
         client.loop_stop()
 
 
+def test_one_shot_fault_injection_publishes_the_requested_fault(mosquitto, registry_server):
+    messages = queue.Queue()
+    connected = threading.Event()
+
+    def on_connect(client, userdata, flags, reason_code, properties):
+        if reason_code == 0:
+            client.subscribe("telemetry/#")
+            connected.set()
+
+    def on_message(client, userdata, message):
+        messages.put((message.topic, json.loads(message.payload)))
+
+    subscriber = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
+    subscriber.username_pw_set("viewer", "demo-viewer-password")
+    subscriber.on_connect = on_connect
+    subscriber.on_message = on_message
+    subscriber.connect("127.0.0.1", 1883)
+    subscriber.loop_start()
+    try:
+        assert connected.wait(5)
+        environment = os.environ.copy()
+        environment.update(
+            PUBLISH_RATE="1",
+            VEHICLE_COUNT="1",
+            FAULT_PROBABILITY="0",
+            MQTT_HOST="127.0.0.1",
+            MQTT_PORT="1883",
+            MQTT_USERNAME="simulator",
+            MQTT_PASSWORD="demo-simulator-password",
+            SIMULATOR_REGISTRY_URL=registry_server,
+            SIMULATOR_API_KEY=REGISTRY_API_KEY,
+        )
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "simulator",
+                "--inject-fault",
+                "MT-EB-07",
+                "motor_overheat",
+                "critical",
+            ],
+            cwd=ROOT,
+            env=environment,
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+
+        assert result.returncode == 0, result.stderr
+        topic, payload = messages.get(timeout=5)
+        SCHEMA_VALIDATOR.validate(payload)
+        assert topic == "telemetry/demo-municipality/MT-EB-07"
+        assert payload["event_type"] == "fault"
+        assert payload["vehicle_id"] == "MT-EB-07"
+        assert payload["data"] == {
+            "fault_type": "motor_overheat",
+            "severity": "critical",
+        }
+    finally:
+        subscriber.disconnect()
+        subscriber.loop_stop()
+
+
 @pytest.mark.requirements("MT-43")
 def test_configured_rate_and_fleet_size_apply_after_restart(mosquitto, registry_server):
     first_run, first_fleet, first_types = collect_run(10, mosquitto, registry_server)

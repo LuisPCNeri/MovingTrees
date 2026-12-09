@@ -35,9 +35,18 @@ class FaultGenerator(TelemetryGenerator):
             return None
 
         fault_type = self.random.choice(self.ALLOWED_FAULT_TYPES)
-        data = {
-            "fault_type": fault_type,
-            "severity": self.random.choice(self.FAULT_SEVERITIES[fault_type]),
-        }
+        severity = self.random.choice(self.FAULT_SEVERITIES[fault_type])
+        return self.emit_specific_fault(vehicle, fault_type, severity)
+
+    def emit_specific_fault(self, vehicle, fault_type, severity):
+        data = self.payload_for_specific_fault(fault_type, severity)
         self._publish(vehicle, data)
         return data
+
+    @classmethod
+    def payload_for_specific_fault(cls, fault_type, severity):
+        if fault_type not in cls.ALLOWED_FAULT_TYPES:
+            raise ValueError(f"Unsupported fault type: {fault_type}")
+        if severity not in cls.FAULT_SEVERITIES[fault_type]:
+            raise ValueError(f"Unsupported severity {severity} for fault type {fault_type}")
+        return {"fault_type": fault_type, "severity": severity}

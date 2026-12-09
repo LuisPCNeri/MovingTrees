@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -32,6 +33,7 @@ import pt.ua.MovingTree.enums.VehicleStatus;
 import pt.ua.MovingTree.repositories.TelemetryEventRepository;
 import pt.ua.MovingTree.repositories.VehicleRepository;
 import pt.ua.MovingTree.services.BatteryTelemetryStore;
+import pt.ua.MovingTree.services.AutomaticMaintenanceTicketService;
 
 @ExtendWith(MockitoExtension.class)
 class TelemetryEventProcessorTest {
@@ -46,6 +48,8 @@ class TelemetryEventProcessorTest {
     private BatteryTelemetryStore batteryTelemetryStore;
     @Mock
     private ApplicationEventPublisher eventPublisher;
+    @Mock
+    private AutomaticMaintenanceTicketService automaticMaintenanceTicketService;
 
     @InjectMocks
     private TelemetryEventProcessor processor;
@@ -58,7 +62,7 @@ class TelemetryEventProcessorTest {
         VehicleType type = new VehicleType("E-Scooter", 500, 100, 60, municipality);
         Hub hub = new Hub(municipality, "Central Hub", 38.7, -9.1);
         vehicle = new Vehicle("MT-1", type, hub, VehicleStatus.AVAILABLE, municipality);
-        when(vehicleRepository.findByUniqueSerial("MT-1")).thenReturn(Optional.of(vehicle));
+        when(vehicleRepository.findForTelemetryProcessingByUniqueSerial("MT-1")).thenReturn(Optional.of(vehicle));
     }
 
     @Test
@@ -70,9 +74,10 @@ class TelemetryEventProcessorTest {
         assertEquals(42.0, vehicle.getBatteryPercent());
         assertEquals(EVENT_TIME, vehicle.getLastSeenAt());
         assertEquals(TelemetryEventType.BATTERY, vehicle.getLastEventType());
-        verify(telemetryEventRepository).save(any());
+        verify(telemetryEventRepository).saveAndFlush(any());
         verify(batteryTelemetryStore).update("Lisbon", "MT-1", 42.0, EVENT_TIME);
         verify(eventPublisher).publishEvent(any(VehicleTelemetryUpdatedEvent.class));
+        verifyNoInteractions(automaticMaintenanceTicketService);
     }
 
     @Test
@@ -82,7 +87,31 @@ class TelemetryEventProcessorTest {
 
         assertFalse(accepted);
         assertNull(vehicle.getBatteryPercent());
-        verifyNoInteractions(telemetryEventRepository, batteryTelemetryStore, eventPublisher);
+        verifyNoInteractions(
+                telemetryEventRepository, batteryTelemetryStore, eventPublisher, automaticMaintenanceTicketService);
+    }
+
+    @Test
+    @DisplayName("Creates an automatic maintenance ticket for a fault telemetry event")
+    void createsAutomaticTicketForFaultEvent() {
+        TelemetryEvent fault = new TelemetryEvent(
+                "Lisbon",
+                "MT-1",
+                TelemetryEventType.FAULT,
+                Map.of("fault_type", "motor_overheat", "severity", "critical"),
+                EVENT_TIME,
+                RECEIVED_AT);
+        when(telemetryEventRepository.saveAndFlush(any())).thenAnswer(invocation -> {
+            pt.ua.MovingTree.entities.TelemetryEventEntity persisted = invocation.getArgument(0);
+            org.springframework.test.util.ReflectionTestUtils.setField(persisted, "id", 100L);
+            return persisted;
+        });
+
+        assertTrue(processor.accept(fault));
+
+        verify(automaticMaintenanceTicketService).createFromFault(
+                eq(vehicle), org.mockito.ArgumentMatchers.argThat(event ->
+                        event.getId().equals(100L) && event.getType() == TelemetryEventType.FAULT));
     }
 
     @Test
@@ -95,8 +124,8 @@ class TelemetryEventProcessorTest {
 
         assertFalse(accepted);
         assertNull(vehicle.getBatteryPercent());
-        verify(telemetryEventRepository, never()).save(any());
-        verifyNoInteractions(batteryTelemetryStore, eventPublisher);
+        verify(telemetryEventRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(batteryTelemetryStore, eventPublisher, automaticMaintenanceTicketService);
     }
 
     @Test
@@ -109,8 +138,8 @@ class TelemetryEventProcessorTest {
         assertTrue(accepted);
         assertNull(vehicle.getBatteryPercent());
         assertEquals(TelemetryEventType.LOCK, vehicle.getLastEventType());
-        verify(telemetryEventRepository).save(any());
-        verifyNoInteractions(batteryTelemetryStore, eventPublisher);
+        verify(telemetryEventRepository).saveAndFlush(any());
+        verifyNoInteractions(batteryTelemetryStore, eventPublisher, automaticMaintenanceTicketService);
     }
 
     private TelemetryEvent batteryEvent(String municipality, double level, Instant eventTime) {

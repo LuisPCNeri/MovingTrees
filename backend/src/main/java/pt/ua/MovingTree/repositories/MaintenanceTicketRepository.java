@@ -7,6 +7,7 @@ import org.springframework.data.jpa.domain.Specification;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import pt.ua.MovingTree.enums.MaintenanceTicketStatus;
 import pt.ua.MovingTree.entities.MaintenanceTicket;
 
 public interface MaintenanceTicketRepository
@@ -17,4 +18,10 @@ public interface MaintenanceTicketRepository
 
     @EntityGraph(attributePaths = {"vehicle", "assignee", "reporter"})
     Optional<MaintenanceTicket> findByIdAndMunicipality_Id(Long id, Long municipalityId);
+
+    @EntityGraph(attributePaths = {"vehicle", "assignee"})
+    Optional<MaintenanceTicket> findFirstByVehicle_IdAndTypeAndStatusNotOrderByIdAsc(
+            Long vehicleId, String type, MaintenanceTicketStatus excludedStatus);
+
+    boolean existsByVehicle_IdAndStatusNot(Long vehicleId, MaintenanceTicketStatus excludedStatus);
 }

@@ -16,6 +16,7 @@ import pt.ua.MovingTree.enums.MaintenanceTicketSeverity;
 import pt.ua.MovingTree.enums.MaintenanceTicketStatus;
 import pt.ua.MovingTree.exceptions.InvalidPagingException;
 import pt.ua.MovingTree.repositories.MaintenanceTicketRepository;
+import pt.ua.MovingTree.repositories.MaintenanceTicketTelemetryEventRepository;
 import pt.ua.MovingTree.repositories.MaintenanceTicketEventRepository;
 import pt.ua.MovingTree.repositories.MaintenanceTicketSpecifications;
 import pt.ua.MovingTree.security.CallerGuard;
@@ -27,16 +28,19 @@ public class MaintenanceTicketQueryService {
 
     private final MaintenanceTicketRepository ticketRepository;
     private final MaintenanceTicketEventRepository eventRepository;
+    private final MaintenanceTicketTelemetryEventRepository telemetryEventRepository;
     private final CallerGuard callerGuard;
     private final Clock clock;
 
     public MaintenanceTicketQueryService(
             MaintenanceTicketRepository ticketRepository,
             MaintenanceTicketEventRepository eventRepository,
+            MaintenanceTicketTelemetryEventRepository telemetryEventRepository,
             CallerGuard callerGuard,
             Clock clock) {
         this.ticketRepository = ticketRepository;
         this.eventRepository = eventRepository;
+        this.telemetryEventRepository = telemetryEventRepository;
         this.callerGuard = callerGuard;
         this.clock = clock;
     }
@@ -69,6 +73,8 @@ public class MaintenanceTicketQueryService {
         MaintenanceTicket ticket = ticketRepository.findByIdAndMunicipality_Id(ticketId, municipalityId)
                 .orElseThrow(() -> new MaintenanceTicketNotFoundException(ticketId));
         return MaintenanceTicketDetailsResponse.from(
-                ticket, eventRepository.findByTicket_IdOrderByOccurredAtAscIdAsc(ticketId));
+                ticket,
+                eventRepository.findByTicket_IdOrderByOccurredAtAscIdAsc(ticketId),
+                telemetryEventRepository.findByTicket_IdOrderByTelemetryEventTimeAscIdAsc(ticketId));
     }
 }

@@ -38,6 +38,13 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Long>, JpaSpec
 
     Optional<Vehicle> findByUniqueSerial(String uniqueSerial);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select v from Vehicle v
+            where v.uniqueSerial = :uniqueSerial
+            """)
+    Optional<Vehicle> findForTelemetryProcessingByUniqueSerial(@Param("uniqueSerial") String uniqueSerial);
+
     boolean existsByVehicleType_Id(Long vehicleTypeId);
     boolean existsByUniqueSerial(String uniqueSerial);
     boolean existsByUniqueSerialAndIdNot(String uniqueSerial, Long id);

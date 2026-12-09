@@ -3,9 +3,10 @@ from unittest.mock import Mock, patch
 from pathlib import Path
 
 import pytest
+from jsonschema import Draft202012Validator, FormatChecker
 
 from simulator.generators.fault import FaultGenerator
-from simulator.publisher import SCHEMA_PATH
+from simulator.publisher import SCHEMA_PATH, TelemetryPublisher
 from simulator.registry import Vehicle
 
 
@@ -80,6 +81,37 @@ def test_brake_failures_are_always_critical():
         event = generator.tick(VEHICLE)
 
     assert event == {"fault_type": "brake_failure", "severity": "critical"}
+
+
+def test_requested_fault_emits_the_exact_schema_valid_payload():
+    client = Mock()
+    publisher = TelemetryPublisher(client, "localhost", 1883)
+    generator = FaultGenerator(publisher, probability=0)
+
+    data = generator.emit_specific_fault(VEHICLE, "motor_overheat", "critical")
+
+    assert data == {"fault_type": "motor_overheat", "severity": "critical"}
+    topic, message = client.publish.call_args.args
+    qos = client.publish.call_args.kwargs["qos"]
+    payload = json.loads(message)
+    assert topic == "telemetry/demo-municipality/MT-EB-01"
+    assert payload["event_type"] == "fault"
+    assert payload["vehicle_id"] == "MT-EB-01"
+    assert payload["data"] == data
+    assert qos == 1
+    Draft202012Validator(
+        json.loads(Path(SCHEMA_PATH).read_text(encoding="utf-8")),
+        format_checker=FormatChecker(),
+    ).validate(payload)
+
+
+def test_rejects_fault_injection_with_unknown_type_or_invalid_severity():
+    generator = FaultGenerator(Mock(), probability=0)
+
+    with pytest.raises(ValueError, match="Unsupported fault type"):
+        generator.emit_specific_fault(VEHICLE, "unknown_fault", "critical")
+    with pytest.raises(ValueError, match="Unsupported severity"):
+        generator.emit_specific_fault(VEHICLE, "brake_failure", "high")
 
 
 def test_fault_frequency_is_seeded_and_respects_probability():

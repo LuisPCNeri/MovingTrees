@@ -52,10 +52,10 @@ public class MaintenanceTicket {
     private String photoContentType;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "severity", nullable = false, length = 20, updatable = false)
+    @Column(name = "severity", nullable = false, length = 20)
     private MaintenanceTicketSeverity severity;
 
-    @Column(name = "deadline", nullable = false, updatable = false)
+    @Column(name = "deadline", nullable = false)
     private Instant deadline;
 
     @ManyToOne
@@ -121,6 +121,17 @@ public class MaintenanceTicket {
         this.assignee = technician;
     }
 
+    public boolean escalateSeverity(MaintenanceTicketSeverity severity, Instant suggestedDeadline) {
+        if (severityRank(severity) <= severityRank(this.severity)) {
+            return false;
+        }
+        this.severity = severity;
+        if (suggestedDeadline.isBefore(deadline)) {
+            this.deadline = suggestedDeadline;
+        }
+        return true;
+    }
+
     public void advanceTo(MaintenanceTicketStatus status, Instant at) {
         this.status = status;
         if (status == MaintenanceTicketStatus.IN_PROGRESS) {
@@ -130,5 +141,14 @@ public class MaintenanceTicket {
         } else if (status == MaintenanceTicketStatus.CLOSED) {
             this.closedAt = at;
         }
+    }
+
+    private int severityRank(MaintenanceTicketSeverity value) {
+        return switch (value) {
+            case LOW -> 0;
+            case MEDIUM -> 1;
+            case HIGH -> 2;
+            case CRITICAL -> 3;
+        };
     }
 }

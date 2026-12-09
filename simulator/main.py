@@ -1,3 +1,4 @@
+import argparse
 import logging
 import os
 import signal
@@ -94,13 +95,73 @@ def run(
         publisher.close()
 
 
-def main():
+def publish_injected_fault(
+    vehicle,
+    fault_type,
+    severity,
+    broker_host,
+    broker_port,
+    mqtt_username,
+    mqtt_password,
+):
+    publisher = TelemetryPublisher(
+        mqtt.Client(mqtt.CallbackAPIVersion.VERSION2),
+        broker_host,
+        broker_port,
+        username=mqtt_username,
+        password=mqtt_password,
+    )
+    publisher.connect()
+    try:
+        data = FaultGenerator.payload_for_specific_fault(fault_type, severity)
+        delivery = publisher.publish(vehicle, "fault", data)
+        delivery.wait_for_publish(timeout=10)
+        if not delivery.is_published():
+            raise ValueError("MQTT broker did not acknowledge the injected fault")
+        return data
+    finally:
+        publisher.close()
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Publish simulated fleet telemetry.")
+    parser.add_argument(
+        "--inject-fault",
+        nargs=3,
+        metavar=("VEHICLE_ID", "FAULT_TYPE", "SEVERITY"),
+        help="publish one validated fault event for a registered vehicle and exit",
+    )
+    arguments = parser.parse_args(argv)
+
     try:
         config = SimulatorConfig.from_env()
         vehicles, hub_locations = fetch_registry(
             config.registry_url,
             config.registry_api_key,
         )
+        broker_host = os.getenv("MQTT_HOST", "localhost")
+        broker_port = int(os.getenv("MQTT_PORT", "1883"))
+        if not 1 <= broker_port <= 65535:
+            raise ValueError("MQTT_PORT must be between 1 and 65535")
+        mqtt_username = os.getenv("MQTT_USERNAME", "simulator")
+        mqtt_password = os.getenv("MQTT_PASSWORD", "demo-simulator-password")
+        if arguments.inject_fault:
+            serial, fault_type, severity = arguments.inject_fault
+            vehicle = next((candidate for candidate in vehicles if candidate.serial == serial), None)
+            if vehicle is None:
+                raise ValueError(f"Vehicle {serial} is not registered")
+            publish_injected_fault(
+                vehicle,
+                fault_type,
+                severity,
+                broker_host,
+                broker_port,
+                mqtt_username,
+                mqtt_password,
+            )
+            logger.info("Injected %s (%s) fault for vehicle %s", fault_type, severity, serial)
+            return
+
         if config.vehicle_count > len(vehicles):
             raise ValueError(
                 f"VEHICLE_COUNT ({config.vehicle_count}) exceeds the number "
@@ -113,12 +174,6 @@ def main():
                     f"No coordinates configured for hub {vehicle.hub} "
                     f"in municipality {vehicle.municipality}"
                 )
-        broker_host = os.getenv("MQTT_HOST", "localhost")
-        broker_port = int(os.getenv("MQTT_PORT", "1883"))
-        if not 1 <= broker_port <= 65535:
-            raise ValueError("MQTT_PORT must be between 1 and 65535")
-        mqtt_username = os.getenv("MQTT_USERNAME", "simulator")
-        mqtt_password = os.getenv("MQTT_PASSWORD", "demo-simulator-password")
     except ValueError as error:
         raise SystemExit(str(error)) from error
 

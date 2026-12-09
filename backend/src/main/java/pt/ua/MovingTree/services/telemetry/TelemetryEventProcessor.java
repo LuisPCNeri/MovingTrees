@@ -14,6 +14,7 @@ import pt.ua.MovingTree.entities.Vehicle;
 import pt.ua.MovingTree.repositories.TelemetryEventRepository;
 import pt.ua.MovingTree.repositories.VehicleRepository;
 import pt.ua.MovingTree.services.BatteryTelemetryStore;
+import pt.ua.MovingTree.services.AutomaticMaintenanceTicketService;
 
 @Service
 public class TelemetryEventProcessor {
@@ -23,21 +24,25 @@ public class TelemetryEventProcessor {
     private final TelemetryEventRepository telemetryEventRepository;
     private final BatteryTelemetryStore batteryTelemetryStore;
     private final ApplicationEventPublisher eventPublisher;
+    private final AutomaticMaintenanceTicketService automaticMaintenanceTicketService;
 
     public TelemetryEventProcessor(
             VehicleRepository vehicleRepository,
             TelemetryEventRepository telemetryEventRepository,
             BatteryTelemetryStore batteryTelemetryStore,
-            ApplicationEventPublisher eventPublisher) {
+            ApplicationEventPublisher eventPublisher,
+            AutomaticMaintenanceTicketService automaticMaintenanceTicketService) {
         this.vehicleRepository = vehicleRepository;
         this.telemetryEventRepository = telemetryEventRepository;
         this.batteryTelemetryStore = batteryTelemetryStore;
         this.eventPublisher = eventPublisher;
+        this.automaticMaintenanceTicketService = automaticMaintenanceTicketService;
     }
 
     @Transactional
     public boolean accept(TelemetryEvent event) {
-        Optional<Vehicle> maybeVehicle = vehicleRepository.findByUniqueSerial(event.vehicleSerial());
+        Optional<Vehicle> maybeVehicle =
+                vehicleRepository.findForTelemetryProcessingByUniqueSerial(event.vehicleSerial());
         if (maybeVehicle.isEmpty()) {
             LOGGER.debug("Discarding telemetry for unknown vehicle {}", event.vehicleSerial());
             return false;
@@ -55,7 +60,7 @@ public class TelemetryEventProcessor {
             return false;
         }
 
-        telemetryEventRepository.save(new TelemetryEventEntity(
+        TelemetryEventEntity persistedEvent = telemetryEventRepository.saveAndFlush(new TelemetryEventEntity(
                 vehicle,
                 vehicle.getMunicipality(),
                 event.type(),
@@ -68,6 +73,9 @@ public class TelemetryEventProcessor {
             vehicle.markTelemetrySeen(event.eventTime(), event.type());
             eventPublisher.publishEvent(new VehicleTelemetryUpdatedEvent(
                     vehicle.getMunicipality().getId(), LiveVehicleResponse.from(vehicle)));
+        }
+        if (event.type() == pt.ua.MovingTree.enums.TelemetryEventType.FAULT) {
+            automaticMaintenanceTicketService.createFromFault(vehicle, persistedEvent);
         }
         return true;
     }
