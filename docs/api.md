@@ -204,6 +204,7 @@ Errors use this response body:
 | `GET` | `/reservations/{id}/history` | View a reservation's status history | `200` |
 | `POST` | `/reservations/{id}/cancel` | Cancel a reservation that has not started | `200` |
 | `POST` | `/tickets` | Create a maintenance ticket for a vehicle in the operator's municipality | `201` |
+| `GET` | `/tickets` | List maintenance tickets in the operator's municipality with optional filters and paging | `200` |
 
 ## Hubs
 
@@ -1279,3 +1280,25 @@ the session role `MUNICIPAL_ADMINISTRATOR`.
   }
 ]
 ```
+
+## Maintenance tickets
+
+`POST /tickets` creates an `OPEN` manual ticket for a vehicle in the fleet
+operator's municipality. The supported fault types are `motor_overheat`,
+`battery_failure`, `gps_failure`, `brake_failure`, and `lock_failure`.
+Severity is `LOW`, `MEDIUM`, `HIGH`, or `CRITICAL`. The response includes the
+severity-based deadline and the new ticket reference.
+
+```json
+{
+  "vehicleId": 10,
+  "type": "brake_failure",
+  "severity": "HIGH"
+}
+```
+
+`GET /tickets` returns a paged list for the operator's municipality. Optional
+filters are `status`, `severity`, `vehicleId`, `assigneeId`, and `overdue`.
+Results are ordered by deadline, then ticket ID. `overdue=true` means the
+deadline has passed and the ticket is not closed; `overdue=false` includes
+tickets whose deadline has not passed and closed tickets.
