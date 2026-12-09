@@ -7,7 +7,10 @@ RUN mvn -B -DskipTests package
 
 FROM eclipse-temurin:21-jre
 
-RUN groupadd --system app && useradd --system --gid app --home-dir /app --create-home app
+RUN groupadd --system app \
+    && useradd --system --gid app --home-dir /app --create-home app \
+    && mkdir -p /var/lib/movingtrees/ticket-photos \
+    && chown -R app:app /var/lib/movingtrees
 
 WORKDIR /app
 COPY --from=build /build/target/*.jar /app/app.jar

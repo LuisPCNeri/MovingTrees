@@ -1402,7 +1402,9 @@ operator queue include the description and reporter.
 
 Photos are stored under `TICKET_PHOTO_STORAGE_DIR`, defaulting to
 `/var/lib/movingtrees/ticket-photos`. The main Compose stack persists this
-directory in the `ticket_photos` volume.
+directory in the `ticket_photos` volume. The backend accepts request bodies up
+to 6 MiB to allow multipart overhead; the NGINX proxy returns `413 Payload Too
+Large` with a JSON error for requests exceeding that limit.
 
 ```json
 {

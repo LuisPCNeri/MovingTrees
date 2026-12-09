@@ -25,6 +25,7 @@ services:
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-movingtrees}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-movingtrees}
       SIMULATOR_API_KEY: ${SIMULATOR_API_KEY:?Set SIMULATOR_API_KEY in .env}
+      TICKET_PHOTO_STORAGE_DIR: /var/lib/movingtrees/ticket-photos
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
       TELEMETRY_MQTT_ENABLED: "true"
       TELEMETRY_MQTT_HOST: broker
@@ -33,6 +34,8 @@ services:
       TELEMETRY_MQTT_PASSWORD: ${MQTT_VIEWER_PASSWORD:?Set MQTT_VIEWER_PASSWORD in .env}
     ports:
       - "${BACKEND_PORT:-8081}:8080"
+    volumes:
+      - ticket_photos:/var/lib/movingtrees/ticket-photos
     depends_on:
       database:
         condition: service_healthy
@@ -92,3 +95,4 @@ services:
 
 volumes:
   postgres_data:
+  ticket_photos:
