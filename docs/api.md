@@ -93,7 +93,7 @@ Errors use this response body:
 | `POST` | `/recommendations` | Recommend vehicles at a hub for a load and distance | `200` |
 | `POST` | `/reservations` | Create a scheduled reservation | `201` |
 | `POST` | `/reservations/immediate` | Start an immediate use reservation | `201` |
-| `GET` | `/reservations` | List the caller's reservations | `200` |
+| `GET` | `/reservations` | List reservations visible to the caller | `200` |
 | `GET` | `/reservations/{id}` | View reservation details | `200` |
 | `POST` | `/reservations/{id}/cancel` | Cancel a reservation that has not started | `200` |
 
@@ -888,10 +888,29 @@ with the same `ReservationResponse` body.
 ### List my reservations
 
 `GET /reservations` returns a paginated list (`PagedResponse<ReservationResponse>`)
-of the authenticated `FIELD_WORKER`'s reservations in their municipality,
-ordered by `startAt` descending. Supports optional `status` (`CONFIRMED`,
-`IN_PROGRESS`, `COMPLETED`, `CANCELLED`, `EXPIRED`), `page` (default `0`), and
-`size` (default `20`, max `100`) query parameters.
+of the reservations visible to the caller, ordered by `startAt` descending.
+A `FIELD_WORKER` sees only their own reservations, while a `FLEET_OPERATOR`
+sees every reservation in their municipality. Reservations from other
+municipalities are never returned.
+
+Supported query parameters:
+
+| Query parameter | Description |
+| --- | --- |
+| `status` | Optional status filter: `CONFIRMED`, `IN_PROGRESS`, `COMPLETED`, `CANCELLED`, or `EXPIRED` |
+| `from` | Optional start of the period filter (`[from, to)`, UTC ISO-8601); matches reservations whose `endAt` is after it |
+| `to` | Optional end of the period filter (`[from, to)`, UTC ISO-8601); matches reservations whose `startAt` is before it |
+| `page` | Page number, default `0` |
+| `size` | Page size, default `20`, max `100` |
+
+Both period bounds are optional and may be supplied on their own; when both are
+present, `from` must be before `to`, otherwise the request returns `400`. The
+period filter uses overlap semantics, so a reservation that starts before
+`from` but ends after it is still included. Unauthorized roles return `403`.
+
+```http
+GET /reservations?status=CONFIRMED&from=2030-01-01T08:00:00Z&to=2030-01-02T08:00:00Z&page=0&size=20
+```
 
 ### View reservation details
 
