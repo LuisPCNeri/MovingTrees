@@ -72,6 +72,46 @@ Send the session cookie:
 Cookie: JSESSIONID=<session-id>
 ```
 
+`GET /auth/me` returns the profile associated with the authenticated session.
+It includes the session role, team, and municipality, plus permissions derived
+from the capabilities currently implemented for that role.
+
+```http
+GET /auth/me
+Cookie: JSESSIONID=<session-id>
+```
+
+Success (`200 OK`):
+
+```json
+{
+  "id": 5,
+  "name": "Paulo Silva",
+  "username": "paulo@example.test",
+  "role": "FIELD_WORKER",
+  "status": "ACTIVE",
+  "municipalityId": 1,
+  "teamId": 2,
+  "permissions": [
+    "VEHICLE_AVAILABILITY",
+    "RESERVATION_CREATE",
+    "RESERVATION_READ_OWN",
+    "VEHICLE_RECOMMENDATIONS"
+  ]
+}
+```
+
+Permissions are role-derived, not a separately configurable policy. Roles
+without currently implemented guarded operations return an empty `permissions`
+array. A missing or incomplete session returns `401 Unauthorized`:
+
+```json
+{
+  "message": "Authentication required",
+  "fieldErrors": {}
+}
+```
+
 For example, blank fields return `400`:
 
 ```json
@@ -116,7 +156,7 @@ Errors use this response body:
 | Status | Meaning |
 | --- | --- |
 | `400` | Invalid body, paging, filter, user update, vehicle-type/hub/team assignment, or login credentials |
-| `401` | Invalid login credentials or missing/incorrect simulator API key |
+| `401` | Missing/incomplete session for `/auth/me`, invalid login credentials, or missing/incorrect simulator API key |
 | `403` | Caller lacks the required role or has no municipality |
 | `404` | Resource not found in the caller's municipality |
 | `409` | Duplicate data, conflicting reservation interval, vehicle type still in use, vehicle actively in use, or a same-hub transfer |
@@ -127,6 +167,7 @@ Errors use this response body:
 | Method | Path | Description | Success |
 | --- | --- | --- | --- |
 | `POST` | `/auth/login` | Sign in and create an authenticated HTTP session | `200` |
+| `GET` | `/auth/me` | Read the current session's user profile and role-derived permissions | `200` |
 | `POST` | `/vehicle-types` | Create a vehicle type | `201` |
 | `GET` | `/vehicle-types` | List vehicle types in the caller's municipality (fleet operator or active field worker; team-restricted types are hidden for field workers) | `200` |
 | `PUT` | `/vehicle-types/{id}` | Update a vehicle type | `200` |

@@ -73,6 +73,33 @@ class AuthControllerIT extends PostgresIntegrationTest {
         assertTrue(protectedResponse.body().contains(fixture.teamName()));
     }
 
+    @Test
+    void currentProfileRequiresSessionAndReflectsRoleAfterRelogin() throws Exception {
+        HttpResponse<String> missingSession = getCurrentProfile(null);
+        assertEquals(401, missingSession.statusCode());
+        assertTrue(missingSession.body().contains("Authentication required"));
+
+        Fixture fixture = createUser("ACTIVE", "FIELD_WORKER");
+        HttpResponse<String> initialLogin = login(fixture.username());
+        String initialCookie = cookiePair(initialLogin);
+        HttpResponse<String> initialProfile = getCurrentProfile(initialCookie);
+
+        assertEquals(200, initialProfile.statusCode());
+        assertTrue(initialProfile.body().contains("\"role\":\"FIELD_WORKER\""));
+        assertTrue(initialProfile.body().contains("\"teamId\":" + fixture.teamId()));
+        assertTrue(initialProfile.body().contains("\"municipalityId\":" + fixture.municipalityId()));
+        assertTrue(initialProfile.body().contains("\"VEHICLE_RECOMMENDATIONS\""));
+
+        jdbc.update("update app_user set role = 'FLEET_OPERATOR' where id = ?", fixture.userId());
+        HttpResponse<String> reLogin = login(fixture.username());
+        HttpResponse<String> updatedProfile = getCurrentProfile(cookiePair(reLogin));
+
+        assertEquals(200, updatedProfile.statusCode());
+        assertTrue(updatedProfile.body().contains("\"role\":\"FLEET_OPERATOR\""));
+        assertTrue(updatedProfile.body().contains("\"FLEET_MANAGEMENT\""));
+        assertTrue(!updatedProfile.body().contains("\"VEHICLE_RECOMMENDATIONS\""));
+    }
+
     private HttpResponse<String> login(String username) throws Exception {
         String body = """
                 {"username":"%s","password":"%s"}
@@ -82,6 +109,19 @@ class AuthControllerIT extends PostgresIntegrationTest {
                 .POST(HttpRequest.BodyPublishers.ofString(body))
                 .build();
         return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> getCurrentProfile(String cookiePair) throws Exception {
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(url("/auth/me"))).GET();
+        if (cookiePair != null) {
+            request.header("Cookie", cookiePair);
+        }
+        return httpClient.send(request.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private String cookiePair(HttpResponse<String> response) {
+        String setCookie = response.headers().firstValue("set-cookie").orElseThrow();
+        return setCookie.split(";", 2)[0];
     }
 
     private Fixture createUser(String status, String role) {
@@ -103,13 +143,13 @@ class AuthControllerIT extends PostgresIntegrationTest {
                 "update app_user set password_hash = ? where id = ?",
                 passwordEncoder.encode(PASSWORD),
                 userId);
-        return new Fixture(userId, teamId, username, teamName);
+        return new Fixture(userId, municipalityId, teamId, username, teamName);
     }
 
     private String url(String path) {
         return "http://localhost:" + port + path;
     }
 
-    private record Fixture(long userId, long teamId, String username, String teamName) {
+    private record Fixture(long userId, long municipalityId, long teamId, String username, String teamName) {
     }
 }
