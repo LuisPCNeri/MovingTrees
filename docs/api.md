@@ -1419,9 +1419,14 @@ filters are `status`, `severity`, `vehicleId`, `assigneeId`, and `overdue`.
 Results are ordered by deadline, then ticket ID. `overdue=true` means the
 deadline has passed and the ticket is not closed; `overdue=false` includes
 tickets whose deadline has not passed and closed tickets.
+Each ticket summary includes its `source` (`MANUAL` or `TELEMETRY`).
 
 `GET /tickets/{id}` returns the ticket and its complete chronological history.
 A ticket outside the caller's municipality is returned as `404 Not Found`.
+Telemetry fault entries use `eventType: "TELEMETRY_LINKED"` and include
+`telemetryEventId`, `telemetryEventType`, `telemetryEventTime`, `faultType`, and
+`faultSeverity`. Their event snapshots remain available in ticket history after
+the source telemetry rows expire from the 30-day telemetry store.
 
 `GET /tickets/{id}/photo` returns the stored image bytes with their validated
 content type. It is available to active fleet operators in the ticket's
@@ -1442,3 +1447,5 @@ enters its 24-hour deadline window and once when it becomes overdue. Closed
 tickets are ignored. `GET /notifications` returns the authenticated operator's
 notifications, newest first; each notification includes the ticket ID, alert type,
 message, and signed remaining seconds.
+Automatic fault tickets also create a `TICKET_CREATED` notification for each
+active fleet operator in the vehicle's municipality.

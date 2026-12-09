@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -130,5 +131,50 @@ class AutomaticMaintenanceTicketServiceTest {
 
         assertTrue(service.createFromFault(vehicle, batteryEvent).isEmpty());
         verifyNoInteractions(deadlineService, ticketRepository, linkRepository, historyService, notifier);
+    }
+
+    @Test
+    @DisplayName("Promotes an existing ticket when a repeated fault has a higher severity")
+    void promotesExistingTicketSeverity() {
+        Instant existingDeadline = DEADLINE.minusSeconds(60);
+        MaintenanceTicket existing = new MaintenanceTicket(
+                vehicle,
+                "motor_overheat",
+                MaintenanceTicketSeverity.HIGH,
+                existingDeadline,
+                MaintenanceTicketSource.TELEMETRY);
+        ReflectionTestUtils.setField(existing, "id", 72L);
+        when(ticketRepository.findFirstByVehicle_IdAndTypeAndStatusNotOrderByIdAsc(
+                        31L, "motor_overheat", MaintenanceTicketStatus.CLOSED))
+                .thenReturn(java.util.Optional.of(existing));
+        when(ticketRepository.saveAndFlush(existing)).thenReturn(existing);
+
+        MaintenanceTicket ticket = service.createFromFault(vehicle, event).orElseThrow();
+
+        assertEquals(MaintenanceTicketSeverity.CRITICAL, ticket.getSeverity());
+        assertEquals(existingDeadline, ticket.getDeadline());
+        verify(notifier, never()).notifyOperators(any());
+        verify(historyService, never()).record(any(), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("Creates a separate ticket when a different fault is reported")
+    void createsSeparateTicketForDifferentFault() {
+        event = new TelemetryEventEntity(
+                vehicle,
+                vehicle.getMunicipality(),
+                TelemetryEventType.FAULT,
+                Map.of("fault_type", "gps_failure", "severity", "low"),
+                EVENT_TIME.plusSeconds(5),
+                EVENT_TIME.plusSeconds(6));
+        ReflectionTestUtils.setField(event, "id", 54L);
+        when(deadlineService.deadlineFor(MUNICIPALITY_ID, MaintenanceTicketSeverity.LOW))
+                .thenReturn(DEADLINE.plusSeconds(100));
+
+        MaintenanceTicket ticket = service.createFromFault(vehicle, event).orElseThrow();
+
+        assertEquals("gps_failure", ticket.getType());
+        assertEquals(MaintenanceTicketSeverity.LOW, ticket.getSeverity());
+        verify(notifier).notifyOperators(ticket);
     }
 }

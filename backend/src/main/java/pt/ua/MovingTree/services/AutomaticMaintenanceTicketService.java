@@ -47,26 +47,44 @@ public class AutomaticMaintenanceTicketService {
         if (mapping.isEmpty()) {
             return Optional.empty();
         }
+        Optional<MaintenanceTicketTelemetryEvent> existingLink =
+                telemetryLinkRepository.findByTelemetryEventIdAndTelemetryEventTime(
+                        event.getId(), event.getEventTime());
+        if (existingLink.isPresent()) {
+            return Optional.of(existingLink.get().getTicket());
+        }
+
         TelemetryFaultTicketMapper.Mapping fault = mapping.get();
         String faultType = (String) event.getPayload().get("fault_type");
-        MaintenanceTicket ticket = new MaintenanceTicket(
-                vehicle,
-                fault.type().code(),
+        MaintenanceTicket ticket = ticketRepository
+                .findFirstByVehicle_IdAndTypeAndStatusNotOrderByIdAsc(
+                        vehicle.getId(), fault.type().code(), MaintenanceTicketStatus.CLOSED)
+                .orElse(null);
+        boolean created = ticket == null;
+        if (created) {
+            ticket = new MaintenanceTicket(
+                    vehicle,
+                    fault.type().code(),
+                    fault.severity(),
+                    deadlineService.deadlineFor(vehicle.getMunicipality().getId(), fault.severity()),
+                    MaintenanceTicketSource.TELEMETRY);
+            ticket = ticketRepository.saveAndFlush(ticket);
+            historyService.record(
+                    ticket,
+                    MaintenanceTicketEventType.CREATED,
+                    null,
+                    null,
+                    MaintenanceTicketStatus.OPEN,
+                    null,
+                    null);
+            notifier.notifyOperators(ticket);
+        } else if (ticket.escalateSeverity(
                 fault.severity(),
-                deadlineService.deadlineFor(vehicle.getMunicipality().getId(), fault.severity()),
-                MaintenanceTicketSource.TELEMETRY);
-        MaintenanceTicket saved = ticketRepository.saveAndFlush(ticket);
-        historyService.record(
-                saved,
-                MaintenanceTicketEventType.CREATED,
-                null,
-                null,
-                MaintenanceTicketStatus.OPEN,
-                null,
-                null);
+                deadlineService.deadlineFor(vehicle.getMunicipality().getId(), fault.severity()))) {
+            ticket = ticketRepository.saveAndFlush(ticket);
+        }
         telemetryLinkRepository.saveAndFlush(new MaintenanceTicketTelemetryEvent(
-                saved, event.getId(), event.getEventTime(), faultType, fault.severity()));
-        notifier.notifyOperators(saved);
-        return Optional.of(saved);
+                ticket, event.getId(), event.getEventTime(), faultType, fault.severity()));
+        return Optional.of(ticket);
     }
 }

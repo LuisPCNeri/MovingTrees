@@ -20,16 +20,20 @@ import org.springframework.data.jpa.domain.Specification;
 import pt.ua.MovingTree.exceptions.InvalidPagingException;
 import pt.ua.MovingTree.repositories.MaintenanceTicketRepository;
 import pt.ua.MovingTree.repositories.MaintenanceTicketEventRepository;
+import pt.ua.MovingTree.repositories.MaintenanceTicketTelemetryEventRepository;
 import pt.ua.MovingTree.security.CallerGuard;
 
 @DisplayName("Maintenance ticket queries")
 class MaintenanceTicketQueryServiceTest {
     private final MaintenanceTicketRepository ticketRepository = mock(MaintenanceTicketRepository.class);
     private final MaintenanceTicketEventRepository eventRepository = mock(MaintenanceTicketEventRepository.class);
+    private final MaintenanceTicketTelemetryEventRepository telemetryEventRepository =
+            mock(MaintenanceTicketTelemetryEventRepository.class);
     private final CallerGuard callerGuard = mock(CallerGuard.class);
     private final Clock clock = Clock.fixed(Instant.parse("2030-01-01T10:00:00Z"), ZoneOffset.UTC);
     private final MaintenanceTicketQueryService service =
-            new MaintenanceTicketQueryService(ticketRepository, eventRepository, callerGuard, clock);
+            new MaintenanceTicketQueryService(
+                    ticketRepository, eventRepository, telemetryEventRepository, callerGuard, clock);
 
     @Test
     @DisplayName("Rejects invalid ticket list paging")
