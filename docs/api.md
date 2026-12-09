@@ -16,6 +16,48 @@ The generated OpenAPI documentation is available at:
 User, team, vehicle, vehicle-type, and hub endpoints require an authenticated
 HTTP session. User and team operations require the session role
 `MUNICIPAL_ADMINISTRATOR`. Vehicle, vehicle-type, and hub operations require the
+session role `FLEET_OPERATOR`. Reservation creation requires the `FIELD_WORKER`
+role and a user identity in the session. The session contains the caller's user
+ID, role, team ID, and municipality ID. Reservation creation also verifies the
+active user account and obtains the team from that account.
+
+`POST /auth/login` creates the authenticated session. Send the user's credentials
+as JSON:
+
+```http
+POST /auth/login
+Content-Type: application/json
+
+{
+  "username": "paulo@example.test",
+  "password": "example-password"
+}
+```
+
+On success, the endpoint returns the user profile and sets a `JSESSIONID` cookie:
+
+```http
+HTTP/1.1 200 OK
+Set-Cookie: JSESSIONID=<session-id>
+Content-Type: application/json
+```
+
+```json
+{
+  "id": 5,
+  "name": "Paulo Silva",
+  "username": "paulo@example.test",
+  "role": "FIELD_WORKER",
+  "status": "ACTIVE",
+  "municipalityId": 1,
+  "teamId": 2
+}
+```
+
+Invalid or inactive credentials return `401` with the same generic message.
+Missing or blank credentials return `400` with field validation errors.
+
+Use the returned session cookie on subsequent requests:
 session role `FLEET_OPERATOR`, except `GET /vehicle-types` and `GET /hubs`
 which also allow active `FIELD_WORKER` callers (session must include user
 identity) scoped to their municipality, and `GET /hubs/{hubId}/vehicles` which
@@ -28,6 +70,68 @@ Send the session cookie:
 
 ```http
 Cookie: JSESSIONID=<session-id>
+```
+
+`GET /auth/me` returns the profile associated with the authenticated session.
+It includes the session role, team, and municipality, plus permissions derived
+from the capabilities currently implemented for that role.
+
+```http
+GET /auth/me
+Cookie: JSESSIONID=<session-id>
+```
+
+Success (`200 OK`):
+
+```json
+{
+  "id": 5,
+  "name": "Paulo Silva",
+  "username": "paulo@example.test",
+  "role": "FIELD_WORKER",
+  "status": "ACTIVE",
+  "municipalityId": 1,
+  "teamId": 2,
+  "permissions": [
+    "VEHICLE_AVAILABILITY",
+    "RESERVATION_CREATE",
+    "RESERVATION_READ_OWN",
+    "VEHICLE_RECOMMENDATIONS"
+  ]
+}
+```
+
+Permissions are role-derived, not a separately configurable policy. Roles
+without currently implemented guarded operations return an empty `permissions`
+array. A missing or incomplete session returns `401 Unauthorized`:
+
+```json
+{
+  "message": "Authentication required",
+  "fieldErrors": {}
+}
+```
+
+For example, blank fields return `400`:
+
+```json
+{
+  "message": "Validation failed",
+  "fieldErrors": {
+    "username": "must not be blank",
+    "password": "must not be blank"
+  }
+}
+```
+
+Unknown usernames, incorrect passwords, and inactive accounts all return the
+same `401` body:
+
+```json
+{
+  "message": "Invalid credentials",
+  "fieldErrors": {}
+}
 ```
 
 The simulator endpoint uses a shared API key instead of a session:
@@ -51,8 +155,8 @@ Errors use this response body:
 
 | Status | Meaning |
 | --- | --- |
-| `400` | Invalid body, paging, filter, user update, or vehicle-type/hub/team assignment |
-| `401` | Missing or incorrect simulator API key |
+| `400` | Invalid body, paging, filter, user update, vehicle-type/hub/team assignment, or login credentials |
+| `401` | Missing/incomplete session for `/auth/me`, invalid login credentials, or missing/incorrect simulator API key |
 | `403` | Caller lacks the required role or has no municipality |
 | `404` | Resource not found in the caller's municipality |
 | `409` | Duplicate data, conflicting reservation interval, vehicle type still in use, vehicle actively in use, or a same-hub transfer |
@@ -62,6 +166,8 @@ Errors use this response body:
 
 | Method | Path | Description | Success |
 | --- | --- | --- | --- |
+| `POST` | `/auth/login` | Sign in and create an authenticated HTTP session | `200` |
+| `GET` | `/auth/me` | Read the current session's user profile and role-derived permissions | `200` |
 | `POST` | `/vehicle-types` | Create a vehicle type | `201` |
 | `GET` | `/vehicle-types` | List vehicle types in the caller's municipality (fleet operator or active field worker; team-restricted types are hidden for field workers) | `200` |
 | `PUT` | `/vehicle-types/{id}` | Update a vehicle type | `200` |

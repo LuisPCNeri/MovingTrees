@@ -18,8 +18,10 @@ import pt.ua.MovingTree.exceptions.ForbiddenOperationException;
 import pt.ua.MovingTree.exceptions.HubNotFoundException;
 import pt.ua.MovingTree.exceptions.InvalidCredentialsException;
 import pt.ua.MovingTree.exceptions.InvalidPagingException;
+import pt.ua.MovingTree.exceptions.InvalidTelemetryRangeException;
 import pt.ua.MovingTree.exceptions.InvalidUserUpdateException;
 import pt.ua.MovingTree.exceptions.TeamNotInMunicipalityException;
+import pt.ua.MovingTree.exceptions.UnauthenticatedException;
 import pt.ua.MovingTree.exceptions.UserNotFoundException;
 import pt.ua.MovingTree.exceptions.VehicleTypeNotFoundException;
 import pt.ua.MovingTree.exceptions.VehicleTypeInUseException;
@@ -66,6 +68,12 @@ public class ApiExceptionHandler {
         return ApiError.of(exception.getMessage());
     }
 
+    @ExceptionHandler(InvalidTelemetryRangeException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ApiError handleInvalidTelemetryRange(InvalidTelemetryRangeException exception) {
+        return ApiError.of(exception.getMessage());
+    }
+
     @ExceptionHandler(InvalidUserUpdateException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ApiError handleInvalidUserUpdate(InvalidUserUpdateException exception) {
@@ -87,6 +95,12 @@ public class ApiExceptionHandler {
     @ExceptionHandler(InvalidCredentialsException.class)
     @ResponseStatus(HttpStatus.UNAUTHORIZED)
     public ApiError handleInvalidCredentials(InvalidCredentialsException exception) {
+        return ApiError.of(exception.getMessage());
+    }
+
+    @ExceptionHandler(UnauthenticatedException.class)
+    @ResponseStatus(HttpStatus.UNAUTHORIZED)
+    public ApiError handleUnauthenticated(UnauthenticatedException exception) {
         return ApiError.of(exception.getMessage());
     }
 

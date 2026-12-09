@@ -34,7 +34,9 @@ class VehicleSchemaIT extends PostgresIntegrationTest {
         assertEquals(Set.of("id", "name", "battery_capacity", "max_load", "autonomy", "municipality_id"),
                 columns("vehicle_type"));
         assertEquals(Set.of("id", "unique_serial", "vehicle_type_id", "hub_id", "status", "deleted", "active",
-                        "battery_percent", "pending_maintenance", "municipality_id"),
+                        "battery_percent", "pending_maintenance", "municipality_id",
+                        "last_seen_at", "last_event_type", "gps_latitude", "gps_longitude", "gps_hub_id",
+                        "gps_moving", "locked", "last_fault_type", "last_fault_severity"),
                 columns("vehicle"));
         assertEquals("integer", jdbc.queryForObject("""
                 select data_type from information_schema.columns
