@@ -23,19 +23,21 @@ public class LiveFleetStreamService {
     private final Map<Long, List<LiveUpdateSink>> subscribers = new ConcurrentHashMap<>();
     private final Map<Long, Deque<BufferedUpdate>> buffer = new ConcurrentHashMap<>();
     private final AtomicLong sequence = new AtomicLong();
+    private final Object subscriptionLock = new Object();
 
     public void subscribe(Long municipalityId, Long lastEventId, LiveUpdateSink sink) {
-        subscribers.computeIfAbsent(municipalityId, ignored -> new CopyOnWriteArrayList<>()).add(sink);
-        if (lastEventId == null) {
-            return;
-        }
         List<BufferedUpdate> missed = new ArrayList<>();
-        synchronized (buffer) {
+        synchronized (subscriptionLock) {
+            if (lastEventId == null) {
+                subscribers.computeIfAbsent(municipalityId, ignored -> new CopyOnWriteArrayList<>()).add(sink);
+                return;
+            }
             for (BufferedUpdate update : buffer.getOrDefault(municipalityId, new ArrayDeque<>())) {
                 if (update.id() > lastEventId) {
                     missed.add(update);
                 }
             }
+            subscribers.computeIfAbsent(municipalityId, ignored -> new CopyOnWriteArrayList<>()).add(sink);
         }
         for (BufferedUpdate update : missed) {
             if (!sink.send(update.id(), update.vehicle())) {
@@ -62,16 +64,20 @@ public class LiveFleetStreamService {
     }
 
     public long publish(Long municipalityId, LiveVehicleResponse vehicle) {
-        long id = sequence.incrementAndGet();
-        synchronized (buffer) {
+        long id;
+        List<LiveUpdateSink> sinks;
+        synchronized (subscriptionLock) {
+            id = sequence.incrementAndGet();
             Deque<BufferedUpdate> updates =
                     buffer.computeIfAbsent(municipalityId, ignored -> new ArrayDeque<>());
             updates.addLast(new BufferedUpdate(id, vehicle));
             while (updates.size() > MAX_BUFFERED_UPDATES) {
                 updates.removeFirst();
             }
+            sinks = subscribers.get(municipalityId) == null
+                    ? List.of()
+                    : List.copyOf(subscribers.get(municipalityId));
         }
-        List<LiveUpdateSink> sinks = subscribers.get(municipalityId);
         if (sinks != null) {
             for (LiveUpdateSink sink : sinks) {
                 if (!sink.send(id, vehicle)) {

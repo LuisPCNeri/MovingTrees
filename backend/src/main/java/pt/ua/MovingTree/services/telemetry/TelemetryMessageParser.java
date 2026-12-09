@@ -58,6 +58,9 @@ public class TelemetryMessageParser {
             TelemetryEventType type = TelemetryEventType.valueOf(
                     event.path("event_type").asText().toUpperCase(java.util.Locale.ROOT));
             Instant eventTime = Instant.parse(event.path("timestamp").asText());
+            if (eventTime.isAfter(receivedTime)) {
+                return Optional.empty();
+            }
             Map<String, Object> data = parseData(type, event.path("data"));
             if (data == null) {
                 return Optional.empty();

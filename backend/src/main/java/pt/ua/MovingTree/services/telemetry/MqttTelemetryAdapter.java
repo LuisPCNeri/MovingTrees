@@ -95,10 +95,15 @@ public class MqttTelemetryAdapter implements TelemetrySource {
         if (currentSink == null) {
             return;
         }
-        parser.parse(topic, message.getPayload(), Instant.now())
-                .ifPresentOrElse(
-                        currentSink::onEvent,
-                        () -> LOGGER.debug("Discarding malformed telemetry message on {}", topic));
+        parser.parse(topic, message.getPayload(), Instant.now()).ifPresentOrElse(
+                event -> {
+                    try {
+                        currentSink.onEvent(event);
+                    } catch (RuntimeException exception) {
+                        LOGGER.warn("Unable to process telemetry message on {}", topic, exception);
+                    }
+                },
+                () -> LOGGER.debug("Discarding malformed or future-dated telemetry message on {}", topic));
     }
 
     private final class TelemetryCallback implements MqttCallbackExtended {

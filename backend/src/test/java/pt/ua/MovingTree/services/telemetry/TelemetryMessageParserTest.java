@@ -70,6 +70,9 @@ class TelemetryMessageParserTest {
                 ("{\"schema_version\": 2, \"event_type\": \"battery\", \"timestamp\": \"2026-01-01T00:00:00Z\", "
                         + "\"vehicle_id\": \"MT-1\", \"municipality\": \"Lisbon\", "
                         + "\"data\": {\"battery_level\": 42}}").getBytes(), RECEIVED_AT).isEmpty());
+        assertTrue(parser.parse("telemetry/Lisbon/MT-1",
+                payload("battery", "{\"battery_level\": 42}"),
+                RECEIVED_AT.minusSeconds(2)).isEmpty());
     }
 
     private byte[] payload(String type, String data) {
