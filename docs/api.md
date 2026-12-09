@@ -1255,6 +1255,18 @@ another municipality returns `400` with a `fieldErrors.hubId` entry.
 `GET /internal/simulator/fleet` returns the fleet and hub coordinates used by
 the telemetry simulator.
 
+To publish one requested fault for a registered vehicle and exit, run from the
+repository root:
+
+```sh
+python -m simulator --inject-fault MT-EB-07 motor_overheat critical
+```
+
+The command validates the fault type and severity against the shared telemetry
+schema and requires the simulator's normal registry and MQTT environment
+settings. It does not change the random fault behavior of a normal simulator
+run.
+
 ```json
 {
   "vehicles": [
