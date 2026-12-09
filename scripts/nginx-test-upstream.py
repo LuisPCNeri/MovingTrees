@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-import json
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -15,21 +14,17 @@ class StubHandler(BaseHTTPRequestHandler):
             self.send_header("Connection", "close")
             self.end_headers()
             try:
-                self.wfile.write(
-                    b"id: 1\nevent: vehicle-update\ndata: path=/fleet/live/stream\n\n"
-                )
+                self.wfile.write(b"id: 1\nevent: vehicle-update\ndata: ok\n\n")
                 self.wfile.flush()
                 time.sleep(5)
-                self.wfile.write(
-                    b"id: 2\nevent: vehicle-update\ndata: path=/fleet/live/stream\n\n"
-                )
+                self.wfile.write(b"id: 2\nevent: vehicle-update\ndata: ok\n\n")
                 self.wfile.flush()
             except BrokenPipeError:
                 pass
             return
 
-        if self.path.startswith("/fleet/"):
-            body = json.dumps({"path": self.path}).encode()
+        if self.path == "/fleet/summary":
+            body = b'{"ok": true}'
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))
@@ -45,4 +40,4 @@ class StubHandler(BaseHTTPRequestHandler):
         pass
 
 
-ThreadingHTTPServer(("0.0.0.0", 8080), StubHandler).serve_forever()
+ThreadingHTTPServer(("0.0.0.0", 8080), StubHandler).serve_forever()  # NOSONAR: local HTTP test stub only
