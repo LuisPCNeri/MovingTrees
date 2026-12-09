@@ -6,6 +6,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -19,26 +20,63 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 import pt.ua.MovingTree.dtos.UserResponse;
+import pt.ua.MovingTree.dtos.SessionProfileResponse;
 import pt.ua.MovingTree.enums.AppUserRole;
 import pt.ua.MovingTree.enums.AppUserStatus;
 import pt.ua.MovingTree.exceptions.InvalidCredentialsException;
+import pt.ua.MovingTree.exceptions.UnauthenticatedException;
 import pt.ua.MovingTree.security.HttpSessionCallerContext;
+import pt.ua.MovingTree.services.SessionProfileService;
 import pt.ua.MovingTree.services.UserSignInService;
 
 class AuthControllerTest {
     private UserSignInService userSignInService;
+    private SessionProfileService sessionProfileService;
     private MockMvc mockMvc;
     private LocalValidatorFactoryBean validator;
 
     @BeforeEach
     void setUp() {
         userSignInService = mock(UserSignInService.class);
+        sessionProfileService = mock(SessionProfileService.class);
         validator = new LocalValidatorFactoryBean();
         validator.afterPropertiesSet();
-        mockMvc = MockMvcBuilders.standaloneSetup(new AuthController(userSignInService))
+        mockMvc = MockMvcBuilders.standaloneSetup(new AuthController(userSignInService, sessionProfileService))
                 .setControllerAdvice(new ApiExceptionHandler())
                 .setValidator(validator)
                 .build();
+    }
+
+    @Test
+    void currentProfileReturnsProfileAndRolePermissions() throws Exception {
+        SessionProfileResponse profile = new SessionProfileResponse(
+                17L,
+                "Paulo Worker",
+                "paulo@example.test",
+                AppUserRole.FIELD_WORKER,
+                AppUserStatus.ACTIVE,
+                23L,
+                41L,
+                java.util.List.of("VEHICLE_AVAILABILITY", "RESERVATION_CREATE"));
+        when(sessionProfileService.currentProfile()).thenReturn(profile);
+
+        mockMvc.perform(get("/auth/me").session(sessionWithCallerIdentity()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(17))
+                .andExpect(jsonPath("$.role").value("FIELD_WORKER"))
+                .andExpect(jsonPath("$.municipalityId").value(23))
+                .andExpect(jsonPath("$.teamId").value(41))
+                .andExpect(jsonPath("$.permissions[0]").value("VEHICLE_AVAILABILITY"))
+                .andExpect(jsonPath("$.permissions[1]").value("RESERVATION_CREATE"));
+    }
+
+    @Test
+    void currentProfileWithoutAuthenticationReturnsUnauthorized() throws Exception {
+        when(sessionProfileService.currentProfile()).thenThrow(new UnauthenticatedException());
+
+        mockMvc.perform(get("/auth/me"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Authentication required"));
     }
 
     @Test
@@ -116,5 +154,14 @@ class AuthControllerTest {
                 .andExpect(status().isUnauthorized())
                 .andReturn();
         return result.getResponse().getContentAsString();
+    }
+
+    private MockHttpSession sessionWithCallerIdentity() {
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute(HttpSessionCallerContext.USER_ID_ATTRIBUTE, 17L);
+        session.setAttribute(HttpSessionCallerContext.ROLE_ATTRIBUTE, AppUserRole.FIELD_WORKER);
+        session.setAttribute(HttpSessionCallerContext.MUNICIPALITY_ID_ATTRIBUTE, 23L);
+        session.setAttribute(HttpSessionCallerContext.TEAM_ID_ATTRIBUTE, 41L);
+        return session;
     }
 }
