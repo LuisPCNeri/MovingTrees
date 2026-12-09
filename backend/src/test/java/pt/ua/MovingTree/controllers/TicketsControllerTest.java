@@ -1,0 +1,226 @@
+package pt.ua.MovingTree.controllers;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.Instant;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import pt.ua.MovingTree.dtos.CreateMaintenanceTicketRequest;
+import pt.ua.MovingTree.dtos.AssignMaintenanceTicketRequest;
+import pt.ua.MovingTree.dtos.AdvanceMaintenanceTicketStatusRequest;
+import pt.ua.MovingTree.dtos.MaintenanceTicketResponse;
+import pt.ua.MovingTree.dtos.MaintenanceTicketDetailsResponse;
+import pt.ua.MovingTree.dtos.MaintenanceTicketEventResponse;
+import pt.ua.MovingTree.dtos.PagedResponse;
+import pt.ua.MovingTree.enums.MaintenanceTicketEventType;
+import pt.ua.MovingTree.enums.MaintenanceTicketStatus;
+import pt.ua.MovingTree.exceptions.ForbiddenOperationException;
+import pt.ua.MovingTree.exceptions.MaintenanceTicketNotFoundException;
+import pt.ua.MovingTree.exceptions.MaintenanceTicketConflictException;
+import pt.ua.MovingTree.exceptions.TechnicianNotFoundException;
+import pt.ua.MovingTree.services.MaintenanceTicketCreationService;
+import pt.ua.MovingTree.services.MaintenanceTicketQueryService;
+import pt.ua.MovingTree.services.MaintenanceTicketAssignmentService;
+import pt.ua.MovingTree.services.MaintenanceTicketStatusService;
+
+@WebMvcTest(controllers = TicketsController.class)
+@Import(ApiExceptionHandler.class)
+@DisplayName("Tickets controller MockMvc tests")
+class TicketsControllerTest {
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockitoBean
+    private MaintenanceTicketCreationService creationService;
+    @MockitoBean
+    private MaintenanceTicketQueryService queryService;
+    @MockitoBean
+    private MaintenanceTicketAssignmentService assignmentService;
+    @MockitoBean
+    private MaintenanceTicketStatusService statusService;
+
+    @Test
+    @DisplayName("POST /tickets returns 201 Created for a valid ticket")
+    void createsTicketWith201() throws Exception {
+        Instant deadline = Instant.parse("2030-01-01T18:00:00Z");
+        when(creationService.create(any(CreateMaintenanceTicketRequest.class))).thenReturn(
+                new MaintenanceTicketResponse(
+                        42L, 10L, "MT-001", "brake_failure", "HIGH", deadline, null,
+                        MaintenanceTicketStatus.OPEN, "MANUAL", null, null, null, Instant.parse("2030-01-01T10:00:00Z")));
+
+        mockMvc.perform(post("/tickets")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"vehicleId":10,"type":"brake_failure","severity":"HIGH"}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", "http://localhost/tickets/42"))
+                .andExpect(jsonPath("$.id").value(42))
+                .andExpect(jsonPath("$.status").value("OPEN"))
+                .andExpect(jsonPath("$.deadline").value(deadline.toString()));
+    }
+
+    @Test
+    @DisplayName("POST /tickets returns 400 Bad Request for invalid ticket details")
+    void rejectsInvalidTicketRequest() throws Exception {
+        mockMvc.perform(post("/tickets")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"vehicleId":10,"type":"unknown_fault","severity":"HIGH"}
+                                """))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(creationService);
+    }
+
+    @Test
+    @DisplayName("POST /tickets returns 403 Forbidden for a caller without operator access")
+    void rejectsUnauthorizedCaller() throws Exception {
+        when(creationService.create(any(CreateMaintenanceTicketRequest.class)))
+                .thenThrow(new ForbiddenOperationException("Only fleet operators can access this operation"));
+
+        mockMvc.perform(post("/tickets")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"vehicleId":10,"type":"brake_failure","severity":"HIGH"}
+                                """))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("GET /tickets returns a paged result")
+    void listsTicketsWithPaging() throws Exception {
+        when(queryService.list(eq(1), eq(5), any(), any(), any(), any(), any()))
+                .thenReturn(new PagedResponse<>(java.util.List.of(), 1, 5, 0, 0));
+
+        mockMvc.perform(get("/tickets").param("page", "1").param("size", "5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page").value(1))
+                .andExpect(jsonPath("$.size").value(5))
+                .andExpect(jsonPath("$.content.length()").value(0));
+    }
+
+    @Test
+    @DisplayName("GET /tickets/{id} returns ticket details with complete history")
+    void returnsTicketDetailsWithHistory() throws Exception {
+        var ticket = new MaintenanceTicketResponse(
+                42L, 10L, "MT-001", "brake_failure", "HIGH", Instant.parse("2030-01-01T18:00:00Z"),
+                23L, MaintenanceTicketStatus.IN_PROGRESS, "MANUAL", Instant.parse("2030-01-01T11:00:00Z"),
+                null, null, Instant.parse("2030-01-01T10:00:00Z"));
+        var history = new MaintenanceTicketEventResponse(
+                51L, MaintenanceTicketEventType.CREATED, 17L, "André", null, MaintenanceTicketStatus.OPEN,
+                null, null, Instant.parse("2030-01-01T10:00:00Z"));
+        when(queryService.getById(42L)).thenReturn(new MaintenanceTicketDetailsResponse(ticket, java.util.List.of(history)));
+
+        mockMvc.perform(get("/tickets/42"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ticket.id").value(42))
+                .andExpect(jsonPath("$.ticket.status").value("IN_PROGRESS"))
+                .andExpect(jsonPath("$.history.length()").value(1))
+                .andExpect(jsonPath("$.history[0].eventType").value("CREATED"))
+                .andExpect(jsonPath("$.history[0].actorName").value("André"));
+    }
+
+    @Test
+    @DisplayName("GET /tickets/{id} returns 404 for a ticket outside the caller's municipality")
+    void returns404ForUnavailableTicket() throws Exception {
+        when(queryService.getById(42L)).thenThrow(new MaintenanceTicketNotFoundException(42L));
+
+        mockMvc.perform(get("/tickets/42"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("PATCH /tickets/{id}/assign returns 200 after assignment")
+    void assignsTicket() throws Exception {
+        when(assignmentService.assign(42L, new AssignMaintenanceTicketRequest(31L))).thenReturn(
+                new MaintenanceTicketResponse(
+                        42L, 10L, "MT-001", "brake_failure", "HIGH", Instant.parse("2030-01-01T18:00:00Z"),
+                        31L, MaintenanceTicketStatus.OPEN, "MANUAL", null, null, null,
+                        Instant.parse("2030-01-01T10:00:00Z")));
+
+        mockMvc.perform(patch("/tickets/42/assign")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"technicianId":31}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.assigneeId").value(31));
+    }
+
+    @Test
+    @DisplayName("PATCH /tickets/{id}/assign returns 404 for an unavailable technician")
+    void returns404ForMissingTechnician() throws Exception {
+        when(assignmentService.assign(42L, new AssignMaintenanceTicketRequest(31L)))
+                .thenThrow(new TechnicianNotFoundException(31L));
+
+        mockMvc.perform(patch("/tickets/42/assign")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"technicianId":31}
+                                """))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("PATCH /tickets/{id}/assign returns 409 for a closed ticket")
+    void returns409ForClosedTicket() throws Exception {
+        when(assignmentService.assign(42L, new AssignMaintenanceTicketRequest(31L)))
+                .thenThrow(new MaintenanceTicketConflictException("Closed maintenance tickets cannot be assigned"));
+
+        mockMvc.perform(patch("/tickets/42/assign")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"technicianId":31}
+                                """))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    @DisplayName("PATCH /tickets/{id}/status returns 200 after a valid transition")
+    void advancesTicketStatus() throws Exception {
+        when(statusService.advance(42L, new AdvanceMaintenanceTicketStatusRequest(MaintenanceTicketStatus.IN_PROGRESS)))
+                .thenReturn(new MaintenanceTicketResponse(
+                        42L, 10L, "MT-001", "brake_failure", "HIGH", Instant.parse("2030-01-01T18:00:00Z"),
+                        31L, MaintenanceTicketStatus.IN_PROGRESS, "MANUAL", Instant.parse("2030-01-01T11:00:00Z"),
+                        null, null, Instant.parse("2030-01-01T10:00:00Z")));
+
+        mockMvc.perform(patch("/tickets/42/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"status":"IN_PROGRESS"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("IN_PROGRESS"))
+                .andExpect(jsonPath("$.startedAt").isNotEmpty());
+    }
+
+    @Test
+    @DisplayName("PATCH /tickets/{id}/status returns 409 for an invalid transition")
+    void rejectsInvalidStatusTransition() throws Exception {
+        when(statusService.advance(42L, new AdvanceMaintenanceTicketStatusRequest(MaintenanceTicketStatus.CLOSED)))
+                .thenThrow(new MaintenanceTicketConflictException("Ticket cannot move from OPEN to CLOSED"));
+
+        mockMvc.perform(patch("/tickets/42/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"status":"CLOSED"}
+                                """))
+                .andExpect(status().isConflict());
+    }
+}
