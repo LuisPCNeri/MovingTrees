@@ -2,17 +2,22 @@ package pt.ua.MovingTree.controllers;
 
 import java.net.URI;
 import jakarta.validation.Valid;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import pt.ua.MovingTree.dtos.CreateMaintenanceTicketRequest;
+import pt.ua.MovingTree.dtos.FieldProblemReportRequest;
 import pt.ua.MovingTree.dtos.AssignMaintenanceTicketRequest;
 import pt.ua.MovingTree.dtos.AdvanceMaintenanceTicketStatusRequest;
 import pt.ua.MovingTree.dtos.MaintenanceTicketResponse;
@@ -24,6 +29,7 @@ import pt.ua.MovingTree.services.MaintenanceTicketCreationService;
 import pt.ua.MovingTree.services.MaintenanceTicketQueryService;
 import pt.ua.MovingTree.services.MaintenanceTicketAssignmentService;
 import pt.ua.MovingTree.services.MaintenanceTicketStatusService;
+import pt.ua.MovingTree.services.FieldProblemReportService;
 
 @RestController
 @RequestMapping("/tickets")
@@ -32,16 +38,19 @@ public class TicketsController {
     private final MaintenanceTicketQueryService queryService;
     private final MaintenanceTicketAssignmentService assignmentService;
     private final MaintenanceTicketStatusService statusService;
+    private final FieldProblemReportService reportService;
 
     public TicketsController(
             MaintenanceTicketCreationService creationService,
             MaintenanceTicketQueryService queryService,
             MaintenanceTicketAssignmentService assignmentService,
-            MaintenanceTicketStatusService statusService) {
+            MaintenanceTicketStatusService statusService,
+            FieldProblemReportService reportService) {
         this.creationService = creationService;
         this.queryService = queryService;
         this.assignmentService = assignmentService;
         this.statusService = statusService;
+        this.reportService = reportService;
     }
 
     @GetMapping
@@ -79,6 +88,19 @@ public class TicketsController {
         MaintenanceTicketResponse created = creationService.create(request);
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}")
+                .buildAndExpand(created.id())
+                .toUri();
+        return ResponseEntity.created(location).body(created);
+    }
+
+    @PostMapping(value = "/reports", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<MaintenanceTicketResponse> report(
+            @Valid @ModelAttribute FieldProblemReportRequest request,
+            @RequestPart(name = "photo", required = false) MultipartFile photo) {
+        MaintenanceTicketResponse created = reportService.submit(
+                request, photo == null || photo.isEmpty() ? null : photo);
+        URI location = ServletUriComponentsBuilder.fromCurrentContextPath()
+                .path("/tickets/{id}")
                 .buildAndExpand(created.id())
                 .toUri();
         return ResponseEntity.created(location).body(created);

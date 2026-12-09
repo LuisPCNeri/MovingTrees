@@ -27,8 +27,9 @@ class MaintenanceTicketSchemaIT extends PostgresIntegrationTest {
     @DisplayName("Migration creates maintenance tickets and ordered ticket history")
     void migrationCreatesTicketAndEventTables() {
         assertEquals(Set.of(
-                        "id", "municipality_id", "vehicle_id", "type", "severity", "deadline", "assignee_id", "status",
-                        "source", "started_at", "resolved_at", "closed_at", "created_at", "updated_at"),
+                "id", "municipality_id", "vehicle_id", "type", "severity", "deadline", "assignee_id", "status",
+                "source", "started_at", "resolved_at", "closed_at", "created_at", "updated_at", "description",
+                "reporter_id", "photo_key", "photo_content_type"),
                 columns("maintenance_ticket"));
         assertEquals(Set.of(
                         "id", "municipality_id", "ticket_id", "event_type", "actor_id", "previous_status",
@@ -64,6 +65,24 @@ class MaintenanceTicketSchemaIT extends PostgresIntegrationTest {
                 () -> insertTicket(first, "OPEN", "HIGH", second.vehicleId(), null));
         assertThrows(DataIntegrityViolationException.class,
                 () -> insertTicket(first, "OPEN", "HIGH", first.vehicleId(), second.technicianId()));
+    }
+
+    @Test
+    @DisplayName("Field report tickets require a description and reporter from the same municipality")
+    void enforcesFieldReportDetailsAndReporterMunicipality() {
+        Fixture first = fixture("report-first-municipality");
+        Fixture second = fixture("report-second-municipality");
+
+        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update("""
+                insert into maintenance_ticket (
+                    municipality_id, vehicle_id, type, severity, deadline, status, source, description, reporter_id
+                ) values (?, ?, 'other', 'MEDIUM', CURRENT_TIMESTAMP, 'OPEN', 'FIELD_REPORT', '', ?)
+                """, first.municipalityId(), first.vehicleId(), first.operatorId()));
+        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update("""
+                insert into maintenance_ticket (
+                    municipality_id, vehicle_id, type, severity, deadline, status, source, description, reporter_id
+                ) values (?, ?, 'other', 'MEDIUM', CURRENT_TIMESTAMP, 'OPEN', 'FIELD_REPORT', 'Broken', ?)
+                """, first.municipalityId(), first.vehicleId(), second.operatorId()));
     }
 
     @Test

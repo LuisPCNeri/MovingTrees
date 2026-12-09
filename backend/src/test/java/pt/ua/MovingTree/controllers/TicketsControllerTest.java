@@ -18,9 +18,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.dtos.CreateMaintenanceTicketRequest;
+import pt.ua.MovingTree.dtos.FieldProblemReportRequest;
 import pt.ua.MovingTree.dtos.AssignMaintenanceTicketRequest;
 import pt.ua.MovingTree.dtos.AdvanceMaintenanceTicketStatusRequest;
 import pt.ua.MovingTree.dtos.MaintenanceTicketResponse;
@@ -37,6 +40,7 @@ import pt.ua.MovingTree.services.MaintenanceTicketCreationService;
 import pt.ua.MovingTree.services.MaintenanceTicketQueryService;
 import pt.ua.MovingTree.services.MaintenanceTicketAssignmentService;
 import pt.ua.MovingTree.services.MaintenanceTicketStatusService;
+import pt.ua.MovingTree.services.FieldProblemReportService;
 
 @WebMvcTest(controllers = TicketsController.class)
 @Import(ApiExceptionHandler.class)
@@ -53,6 +57,8 @@ class TicketsControllerTest {
     private MaintenanceTicketAssignmentService assignmentService;
     @MockitoBean
     private MaintenanceTicketStatusService statusService;
+    @MockitoBean
+    private FieldProblemReportService reportService;
 
     @Test
     @DisplayName("POST /tickets returns 201 Created for a valid ticket")
@@ -86,6 +92,52 @@ class TicketsControllerTest {
                 .andExpect(status().isBadRequest());
 
         verifyNoInteractions(creationService);
+    }
+
+    @Test
+    @DisplayName("POST /tickets/reports accepts a multipart report")
+    void submitsMultipartReport() throws Exception {
+        when(reportService.submit(any(FieldProblemReportRequest.class), any())).thenReturn(
+                new MaintenanceTicketResponse(
+                        42L, 10L, "MT-001", "other", "MEDIUM", Instant.parse("2030-01-01T18:00:00Z"),
+                        null, MaintenanceTicketStatus.OPEN, "FIELD_REPORT", null, null, null,
+                        Instant.parse("2030-01-01T10:00:00Z"), "The rear brake is loose", 17L, "Paulo Worker"));
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .multipart("/tickets/reports")
+                        .file(new MockMultipartFile("photo", "brake.png", "image/png", new byte[] {1}))
+                        .param("vehicleId", "10")
+                        .param("description", "The rear brake is loose"))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", "http://localhost/tickets/42"))
+                .andExpect(jsonPath("$.source").value("FIELD_REPORT"))
+                .andExpect(jsonPath("$.reporterName").value("Paulo Worker"));
+    }
+
+    @Test
+    @DisplayName("Rejects a field report without a description and identifies the field")
+    @Requirement("MT-47")
+    void rejectsReportWithoutDescription() throws Exception {
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .multipart("/tickets/reports")
+                        .param("vehicleId", "10"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.description").exists());
+
+        verifyNoInteractions(reportService);
+    }
+
+    @Test
+    @DisplayName("POST /tickets/reports returns 403 to a caller without field-worker access")
+    void rejectsUnauthorizedFieldReport() throws Exception {
+        when(reportService.submit(any(FieldProblemReportRequest.class), any()))
+                .thenThrow(new ForbiddenOperationException("Only field workers can create reservations"));
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .multipart("/tickets/reports")
+                        .param("vehicleId", "10")
+                        .param("description", "The rear brake is loose"))
+                .andExpect(status().isForbidden());
     }
 
     @Test

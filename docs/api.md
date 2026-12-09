@@ -206,6 +206,7 @@ Errors use this response body:
 | `GET` | `/reservations/{id}/history` | View a reservation's status history | `200` |
 | `POST` | `/reservations/{id}/cancel` | Cancel a reservation that has not started | `200` |
 | `POST` | `/tickets` | Create a maintenance ticket for a vehicle in the operator's municipality | `201` |
+| `POST` | `/tickets/reports` | Submit a field problem report with an optional photo | `201` |
 | `GET` | `/tickets` | List maintenance tickets in the operator's municipality with optional filters and paging | `200` |
 | `GET` | `/tickets/{id}` | View ticket details and its chronological history | `200` |
 | `GET` | `/technicians` | List active technicians in the operator's municipality for assignment | `200` |
@@ -1390,6 +1391,17 @@ Severity is `LOW`, `MEDIUM`, `HIGH`, or `CRITICAL`. The response includes the
 severity-based deadline and the new ticket reference.
 Default repair windows are 72h, 24h, 8h, and 2h for those severities,
 respectively; a municipality's saved severity rule overrides its default.
+
+`POST /tickets/reports` accepts multipart form data from an active field worker.
+It requires `vehicleId` and a non-blank `description` of up to 2,000 characters;
+the optional `photo` must be JPEG, PNG, or WebP and no larger than 5 MiB. The
+report creates an open `other` ticket with `MEDIUM` severity, records the worker
+as reporter, and stores the source as `FIELD_REPORT`. The ticket response and
+operator queue include the description and reporter.
+
+Photos are stored under `TICKET_PHOTO_STORAGE_DIR`, defaulting to
+`/var/lib/movingtrees/ticket-photos`. The main Compose stack persists this
+directory in the `ticket_photos` volume.
 
 ```json
 {
