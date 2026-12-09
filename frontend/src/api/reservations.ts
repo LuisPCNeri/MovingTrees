@@ -1,4 +1,4 @@
-import { request, type Page } from './users'
+import { json, request, type Page } from './users'
 
 export type ReservationStatus = 'CONFIRMED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | 'EXPIRED'
 
@@ -56,6 +56,16 @@ export function listReservations(
   const params = new URLSearchParams({ page: String(query.page), size: '20' })
   if (query.status) params.set('status', query.status)
   return request(`/reservations?${params}`, { signal })
+}
+
+/** A reservation for a future period; 409 when it overlaps another, 422 (with fieldErrors.reason) when it breaks a rule. */
+export function createReservation(body: { vehicleId: number; startAt: string; endAt: string }): Promise<Reservation> {
+  return request('/reservations', json('POST', body))
+}
+
+/** A reservation that starts now, on the server's clock, for `durationMinutes`; same 409 and 422 as above. */
+export function startImmediateReservation(body: { vehicleId: number; durationMinutes: number }): Promise<Reservation> {
+  return request('/reservations/immediate', json('POST', body))
 }
 
 /** Only a CONFIRMED reservation can be cancelled; the backend answers 409 once the trip started or it ended. */

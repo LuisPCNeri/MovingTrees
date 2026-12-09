@@ -27,6 +27,13 @@ export interface Booking {
   endAt: string
 }
 
+/** GET /vehicles/{id}/availability: the reserved periods within [from, to), in order. */
+export async function listBookings(id: string, from: Date, to: Date, signal?: AbortSignal): Promise<Booking[]> {
+  const params = new URLSearchParams({ from: from.toISOString(), to: to.toISOString() })
+  const res = await request<{ bookedIntervals: Booking[] }>(`/vehicles/${encodeURIComponent(id)}/availability?${params}`, { signal })
+  return res.bookedIntervals
+}
+
 // Mirrors BookableVehicleResponse
 export interface BookableVehicle {
   id: number
