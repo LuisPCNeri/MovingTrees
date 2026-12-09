@@ -49,6 +49,7 @@ import pt.ua.MovingTree.exceptions.ForbiddenOperationException;
 import pt.ua.MovingTree.exceptions.InvalidPagingException;
 import pt.ua.MovingTree.exceptions.InvalidReservationPeriodException;
 import pt.ua.MovingTree.exceptions.ReservationConflictException;
+import pt.ua.MovingTree.exceptions.ReservationNotCancellableException;
 import pt.ua.MovingTree.exceptions.ReservationNotFoundException;
 import pt.ua.MovingTree.exceptions.ReservationRuleViolationException;
 import pt.ua.MovingTree.exceptions.VehicleNotFoundException;
@@ -62,6 +63,8 @@ import pt.ua.MovingTree.security.CallerGuard;
 @DisplayName("Reservation service tests")
 class ReservationServiceTest {
     private static final Instant NOW = Instant.parse("2030-01-01T10:00:00Z");
+    private static final Instant DEFAULT_FROM = Instant.EPOCH;
+    private static final Instant DEFAULT_TO = Instant.parse("9999-12-31T23:59:59Z");
     private static final Clock FIXED_CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
 
     @Mock
@@ -80,6 +83,8 @@ class ReservationServiceTest {
     private VehicleLifecycleService vehicleLifecycleService;
     @Mock
     private EntityManager entityManager;
+    @Mock
+    private ReservationStatusHistoryService statusHistoryService;
 
     private BatteryTelemetryStore batteryTelemetryStore;
     private ReservationService service;
@@ -98,6 +103,7 @@ class ReservationServiceTest {
                 vehicleLifecycleService,
                 entityManager,
                 batteryTelemetryStore,
+                statusHistoryService,
                 FIXED_CLOCK);
     }
 
@@ -130,6 +136,7 @@ class ReservationServiceTest {
         assertEquals(NOW.plus(Duration.ofMinutes(45)), response.endAt());
         assertEquals(NOW.plus(Duration.ofMinutes(15)), response.pickupDeadline());
         assertEquals(VehicleStatus.RESERVED, fixture.vehicle().getStatus());
+        verify(statusHistoryService).record(any(Reservation.class), eq(ReservationStatus.CONFIRMED));
         verify(vehicleLifecycleService)
                 .changeStatus(fixture.vehicle(), VehicleStatus.RESERVED, "Immediate use started");
         verify(lifecycleScheduler, never()).synchronize(any());
@@ -387,36 +394,234 @@ class ReservationServiceTest {
     }
 
     @Test
-    @DisplayName("Lists caller reservations with optional status filter")
-    void listsCallerReservationsWithAndWithoutStatusFilter() {
+    @DisplayName("Lists field worker reservations with status and period filters")
+    void listsFieldWorkerReservationsWithStatusAndPeriodFilters() {
         Reservation reservation = reservationEntity(42L, 5L, true);
-        when(callerGuard.requireFieldWorker()).thenReturn(1L);
-        when(callerGuard.requireCallerUserId()).thenReturn(5L);
-        when(reservationRepository.findAllByMunicipality_IdAndUser_IdOrderByStartAtDescIdDesc(
-                1L, 5L, PageRequest.of(0, 20)))
-                .thenReturn(new PageImpl<>(List.of(reservation), PageRequest.of(0, 20), 1));
-        when(reservationRepository.findAllByMunicipality_IdAndUser_IdAndStatusOrderByStartAtDescIdDesc(
-                1L, 5L, ReservationStatus.CONFIRMED, PageRequest.of(1, 10)))
-                .thenReturn(new PageImpl<>(List.of(reservation), PageRequest.of(1, 10), 11));
+        Instant from = NOW;
+        Instant to = NOW.plus(Duration.ofHours(2));
+        PageRequest pageRequest = PageRequest.of(1, 10);
+        when(callerGuard.requireReservationViewer())
+                .thenReturn(new CallerGuard.CallerIdentity(1L, AppUserRole.FIELD_WORKER, 5L));
+        when(reservationRepository.findOwnForCaller(
+                1L, 5L, List.of(ReservationStatus.CONFIRMED), from, to, pageRequest))
+                .thenReturn(new PageImpl<>(List.of(reservation), pageRequest, 11));
 
-        PagedResponse<ReservationResponse> all = service.listMine(null, 0, 20);
-        PagedResponse<ReservationResponse> confirmed = service.listMine(ReservationStatus.CONFIRMED, 1, 10);
+        PagedResponse<ReservationResponse> response =
+                service.listMine(ReservationStatus.CONFIRMED, from, to, 1, 10);
 
-        assertEquals(1, all.content().size());
-        assertEquals(42L, all.content().getFirst().id());
-        assertEquals(1, confirmed.content().size());
-        assertEquals(1, confirmed.page());
-        assertEquals(11, confirmed.totalElements());
+        assertEquals(1, response.content().size());
+        assertEquals(42L, response.content().getFirst().id());
+        assertEquals(1, response.page());
+        assertEquals(11, response.totalElements());
+    }
+
+    @Test
+    @DisplayName("Lists municipality reservations for fleet operators")
+    void listsMunicipalityReservationsForFleetOperators() {
+        Reservation reservation = reservationEntity(42L, 5L, true);
+        PageRequest pageRequest = PageRequest.of(0, 20);
+        List<ReservationStatus> allStatuses = List.of(ReservationStatus.values());
+        when(callerGuard.requireReservationViewer())
+                .thenReturn(new CallerGuard.CallerIdentity(1L, AppUserRole.FLEET_OPERATOR, null));
+        when(reservationRepository.findMunicipalityForCaller(
+                1L, allStatuses, DEFAULT_FROM, DEFAULT_TO, pageRequest))
+                .thenReturn(new PageImpl<>(List.of(reservation), pageRequest, 1));
+
+        PagedResponse<ReservationResponse> response = service.listMine(null, null, null, 0, 20);
+
+        assertEquals(1, response.content().size());
+        assertEquals(42L, response.content().getFirst().id());
+        verify(reservationRepository).findMunicipalityForCaller(
+                eq(1L), eq(allStatuses), eq(DEFAULT_FROM), eq(DEFAULT_TO), eq(pageRequest));
+    }
+
+    @Test
+    @DisplayName("Lists field worker reservations with open-ended period filters")
+    void listsFieldWorkerReservationsWithOpenEndedPeriodFilters() {
+        Reservation reservation = reservationEntity(42L, 5L, true);
+        PageRequest pageRequest = PageRequest.of(0, 20);
+        List<ReservationStatus> allStatuses = List.of(ReservationStatus.values());
+        when(callerGuard.requireReservationViewer())
+                .thenReturn(new CallerGuard.CallerIdentity(1L, AppUserRole.FIELD_WORKER, 5L));
+        when(reservationRepository.findOwnForCaller(
+                1L, 5L, allStatuses, NOW, DEFAULT_TO, pageRequest))
+                .thenReturn(new PageImpl<>(List.of(reservation), pageRequest, 1));
+        when(reservationRepository.findOwnForCaller(
+                1L, 5L, allStatuses, DEFAULT_FROM, NOW, pageRequest))
+                .thenReturn(new PageImpl<>(List.of(), pageRequest, 0));
+
+        PagedResponse<ReservationResponse> fromResponse = service.listMine(null, NOW, null, 0, 20);
+        PagedResponse<ReservationResponse> toResponse = service.listMine(null, null, NOW, 0, 20);
+
+        assertEquals(1, fromResponse.totalElements());
+        assertEquals(0, toResponse.totalElements());
+    }
+
+    @Test
+    @DisplayName("Rejects period filters whose from is not before to")
+    void rejectsInvalidPeriodFiltersOnListMine() {
+        assertThrows(InvalidReservationPeriodException.class,
+                () -> service.listMine(null, NOW, NOW, 0, 20));
+        assertThrows(InvalidReservationPeriodException.class,
+                () -> service.listMine(null, NOW.plusSeconds(1), NOW, 0, 20));
+
+        verifyNoInteractions(callerGuard, reservationRepository);
     }
 
     @Test
     @DisplayName("Rejects invalid paging parameters when listing caller reservations")
     void rejectsInvalidPagingOnListMine() {
-        assertThrows(InvalidPagingException.class, () -> service.listMine(null, -1, 20));
-        assertThrows(InvalidPagingException.class, () -> service.listMine(null, 0, 0));
-        assertThrows(InvalidPagingException.class, () -> service.listMine(null, 0, 101));
+        assertThrows(InvalidPagingException.class, () -> service.listMine(null, null, null, -1, 20));
+        assertThrows(InvalidPagingException.class, () -> service.listMine(null, null, null, 0, 0));
+        assertThrows(InvalidPagingException.class, () -> service.listMine(null, null, null, 0, 101));
 
         verifyNoInteractions(callerGuard, reservationRepository);
+    }
+
+    @Test
+    @DisplayName("Cancels a confirmed reservation before the trip starts and records its history")
+    void cancelsConfirmedReservationBeforeTripStarts() {
+        Reservation reservation = cancellationFixture(ReservationStatus.CONFIRMED, VehicleStatus.AVAILABLE);
+        when(reservationRepository.save(reservation)).thenReturn(reservation);
+
+        ReservationResponse response = service.cancel(42L);
+
+        assertEquals(ReservationStatus.CANCELLED, response.status());
+        assertEquals(ReservationStatus.CANCELLED, reservation.getStatus());
+        verify(reservationRepository).save(reservation);
+        verify(statusHistoryService).record(reservation, ReservationStatus.CANCELLED);
+    }
+
+    @Test
+    @DisplayName("Releases the reserved vehicle when nothing else blocks it")
+    void releasesReservedVehicleWhenNothingElseBlocksIt() {
+        Reservation reservation = cancellationFixture(ReservationStatus.CONFIRMED, VehicleStatus.RESERVED);
+        when(reservationRepository.existsActiveAtExcluding(eq(10L), eq(42L), eq(NOW), any()))
+                .thenReturn(false);
+        when(reservationRepository.save(reservation)).thenReturn(reservation);
+        doAnswer(invocation -> {
+            reservation.getVehicle().changeStatus(invocation.getArgument(1));
+            return null;
+        }).when(vehicleLifecycleService).changeStatus(any(Vehicle.class), any(VehicleStatus.class), any());
+
+        service.cancel(42L);
+
+        assertEquals(VehicleStatus.AVAILABLE, reservation.getVehicle().getStatus());
+        verify(vehicleLifecycleService).changeStatus(
+                reservation.getVehicle(), VehicleStatus.AVAILABLE, "Reservation cancelled");
+    }
+
+    @Test
+    @DisplayName("Keeps the vehicle reserved when another active reservation still occupies it")
+    void keepsVehicleReservedWhenAnotherReservationStillOccupiesIt() {
+        Reservation reservation = cancellationFixture(ReservationStatus.CONFIRMED, VehicleStatus.RESERVED);
+        when(reservationRepository.existsActiveAtExcluding(eq(10L), eq(42L), eq(NOW), any()))
+                .thenReturn(true);
+        when(reservationRepository.save(reservation)).thenReturn(reservation);
+
+        service.cancel(42L);
+
+        assertEquals(VehicleStatus.RESERVED, reservation.getVehicle().getStatus());
+        verify(vehicleLifecycleService, never()).changeStatus(any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("Keeps a vehicle blocked by maintenance when a reservation is cancelled")
+    void keepsVehicleBlockedByMaintenanceWhenCancelled() {
+        Reservation reservation = cancellationFixture(ReservationStatus.CONFIRMED, VehicleStatus.MAINTENANCE);
+        when(reservationRepository.save(reservation)).thenReturn(reservation);
+
+        service.cancel(42L);
+
+        assertEquals(VehicleStatus.MAINTENANCE, reservation.getVehicle().getStatus());
+        verify(vehicleLifecycleService, never()).changeStatus(any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("Rejects cancellation when a trip is already active")
+    void rejectsCancellationWhenTripIsActive() {
+        Reservation reservation = cancellationFixture(ReservationStatus.IN_PROGRESS, VehicleStatus.IN_USE);
+
+        ReservationNotCancellableException exception = assertThrows(
+                ReservationNotCancellableException.class, () -> service.cancel(42L));
+
+        assertEquals("Reservation cannot be cancelled after the trip has started", exception.getMessage());
+        verify(reservationRepository, never()).save(any());
+        verifyNoInteractions(statusHistoryService, vehicleLifecycleService);
+    }
+
+    @Test
+    @DisplayName("Rejects cancellation when the vehicle is in use even if the reservation is confirmed")
+    void rejectsCancellationWhenVehicleIsInUse() {
+        cancellationFixture(ReservationStatus.CONFIRMED, VehicleStatus.IN_USE);
+
+        assertThrows(ReservationNotCancellableException.class, () -> service.cancel(42L));
+
+        verify(reservationRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Rejects cancellation for an already finished reservation")
+    void rejectsCancellationForFinishedReservation() {
+        Reservation reservation = cancellationFixture(ReservationStatus.COMPLETED, VehicleStatus.AVAILABLE);
+
+        ReservationNotCancellableException exception = assertThrows(
+                ReservationNotCancellableException.class, () -> service.cancel(42L));
+
+        assertEquals("Reservation is not cancellable in status COMPLETED", exception.getMessage());
+        assertEquals(ReservationStatus.COMPLETED, reservation.getStatus());
+        verify(reservationRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Refuses another field worker cancelling someone else's reservation")
+    void refusesAnotherFieldWorkerCancellingReservation() {
+        Reservation reservation = reservationEntity(42L, 5L, true);
+        when(callerGuard.requireFieldWorker()).thenReturn(1L);
+        when(callerGuard.requireCallerUserId()).thenReturn(99L);
+        when(reservationRepository.findWithDetailsByIdAndMunicipality_Id(42L, 1L))
+                .thenReturn(Optional.of(reservation));
+
+        assertThrows(ForbiddenOperationException.class, () -> service.cancel(42L));
+
+        assertEquals(ReservationStatus.CONFIRMED, reservation.getStatus());
+        verifyNoInteractions(statusHistoryService, vehicleLifecycleService);
+    }
+
+    @Test
+    @DisplayName("Returns not found when cancelling a missing or foreign reservation")
+    void returnsNotFoundWhenCancellingMissingOrForeignReservation() {
+        when(callerGuard.requireFieldWorker()).thenReturn(1L);
+        when(callerGuard.requireCallerUserId()).thenReturn(5L);
+        when(reservationRepository.findWithDetailsByIdAndMunicipality_Id(42L, 1L))
+                .thenReturn(Optional.empty());
+
+        assertThrows(ReservationNotFoundException.class, () -> service.cancel(42L));
+
+        verify(reservationRepository, never()).save(any());
+        verifyNoInteractions(statusHistoryService, vehicleLifecycleService);
+    }
+
+    @Test
+    @DisplayName("Propagates forbidden access when the caller cannot cancel reservations")
+    void rejectsUnauthorizedCanceller() {
+        when(callerGuard.requireFieldWorker())
+                .thenThrow(new ForbiddenOperationException("Only field workers can create reservations"));
+
+        assertThrows(ForbiddenOperationException.class, () -> service.cancel(42L));
+
+        verifyNoInteractions(reservationRepository, statusHistoryService, vehicleLifecycleService);
+    }
+
+    private Reservation cancellationFixture(ReservationStatus status, VehicleStatus vehicleStatus) {
+        Reservation reservation = reservationEntity(42L, 5L, true);
+        reservation.getVehicle().changeStatus(vehicleStatus);
+        ReflectionTestUtils.setField(reservation, "status", status);
+        when(callerGuard.requireFieldWorker()).thenReturn(1L);
+        when(callerGuard.requireCallerUserId()).thenReturn(5L);
+        when(reservationRepository.findWithDetailsByIdAndMunicipality_Id(42L, 1L))
+                .thenReturn(Optional.of(reservation));
+        return reservation;
     }
 
     private Reservation reservationEntity(long reservationId, long ownerId, boolean withHub) {

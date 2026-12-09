@@ -17,6 +17,7 @@ import pt.ua.MovingTree.dtos.ReservationResponse;
 import pt.ua.MovingTree.dtos.StartImmediateReservationRequest;
 import pt.ua.MovingTree.entities.AppUser;
 import pt.ua.MovingTree.entities.Reservation;
+import pt.ua.MovingTree.entities.Vehicle;
 import pt.ua.MovingTree.enums.AppUserRole;
 import pt.ua.MovingTree.enums.AppUserStatus;
 import pt.ua.MovingTree.enums.ReservationStatus;
@@ -25,6 +26,7 @@ import pt.ua.MovingTree.exceptions.ForbiddenOperationException;
 import pt.ua.MovingTree.exceptions.InvalidPagingException;
 import pt.ua.MovingTree.exceptions.InvalidReservationPeriodException;
 import pt.ua.MovingTree.exceptions.ReservationConflictException;
+import pt.ua.MovingTree.exceptions.ReservationNotCancellableException;
 import pt.ua.MovingTree.exceptions.ReservationNotFoundException;
 import pt.ua.MovingTree.exceptions.VehicleNotFoundException;
 import pt.ua.MovingTree.repositories.AppUserRepository;
@@ -39,6 +41,8 @@ public class ReservationService {
     public static final int MAX_PAGE_SIZE = 100;
     private static final List<ReservationStatus> ACTIVE_STATUSES =
             List.of(ReservationStatus.CONFIRMED, ReservationStatus.IN_PROGRESS);
+    private static final Instant PERIOD_START = Instant.EPOCH;
+    private static final Instant PERIOD_END = Instant.parse("9999-12-31T23:59:59Z");
 
     private final ReservationRepository reservationRepository;
     private final VehicleRepository vehicleRepository;
@@ -50,6 +54,7 @@ public class ReservationService {
     private final VehicleLifecycleService vehicleLifecycleService;
     private final EntityManager entityManager;
     private final BatteryTelemetryStore batteryTelemetryStore;
+    private final ReservationStatusHistoryService statusHistoryService;
     private final Clock clock;
 
     public ReservationService(
@@ -63,6 +68,7 @@ public class ReservationService {
             VehicleLifecycleService vehicleLifecycleService,
             EntityManager entityManager,
             BatteryTelemetryStore batteryTelemetryStore,
+            ReservationStatusHistoryService statusHistoryService,
             Clock clock) {
         this.reservationRepository = reservationRepository;
         this.vehicleRepository = vehicleRepository;
@@ -74,6 +80,7 @@ public class ReservationService {
         this.vehicleLifecycleService = vehicleLifecycleService;
         this.entityManager = entityManager;
         this.batteryTelemetryStore = batteryTelemetryStore;
+        this.statusHistoryService = statusHistoryService;
         this.clock = clock;
     }
 
@@ -95,21 +102,28 @@ public class ReservationService {
     }
 
     @Transactional(readOnly = true)
-    public PagedResponse<ReservationResponse> listMine(ReservationStatus status, int page, int size) {
+    public PagedResponse<ReservationResponse> listMine(
+            ReservationStatus status, Instant from, Instant to, int page, int size) {
         if (page < 0) {
             throw new InvalidPagingException("page must be greater than or equal to 0");
         }
         if (size < 1 || size > MAX_PAGE_SIZE) {
             throw new InvalidPagingException("size must be between 1 and " + MAX_PAGE_SIZE);
         }
-        Long municipalityId = callerGuard.requireFieldWorker();
-        Long userId = callerGuard.requireCallerUserId();
+        if (from != null && to != null && !from.isBefore(to)) {
+            throw new InvalidReservationPeriodException("Reservation period from must be before to");
+        }
+        CallerGuard.CallerIdentity caller = callerGuard.requireReservationViewer();
+        List<ReservationStatus> statuses =
+                status == null ? List.of(ReservationStatus.values()) : List.of(status);
+        Instant effectiveFrom = from == null ? PERIOD_START : from;
+        Instant effectiveTo = to == null ? PERIOD_END : to;
         PageRequest pageRequest = PageRequest.of(page, size);
-        Page<Reservation> reservations = status == null
-                ? reservationRepository.findAllByMunicipality_IdAndUser_IdOrderByStartAtDescIdDesc(
-                        municipalityId, userId, pageRequest)
-                : reservationRepository.findAllByMunicipality_IdAndUser_IdAndStatusOrderByStartAtDescIdDesc(
-                        municipalityId, userId, status, pageRequest);
+        Page<Reservation> reservations = caller.role() == AppUserRole.FIELD_WORKER
+                ? reservationRepository.findOwnForCaller(
+                        caller.municipalityId(), caller.userId(), statuses, effectiveFrom, effectiveTo, pageRequest)
+                : reservationRepository.findMunicipalityForCaller(
+                        caller.municipalityId(), statuses, effectiveFrom, effectiveTo, pageRequest);
         return PagedResponse.from(reservations.map(ReservationResponse::from));
     }
 
@@ -123,6 +137,45 @@ public class ReservationService {
             throw new ForbiddenOperationException("You do not have permission to view this reservation");
         }
         return ReservationResponse.from(reservation);
+    }
+
+    public ReservationResponse cancel(Long id) {
+        Long municipalityId = callerGuard.requireFieldWorker();
+        Long userId = callerGuard.requireCallerUserId();
+        Reservation reservation = reservationRepository.findWithDetailsByIdAndMunicipality_Id(id, municipalityId)
+                .orElseThrow(() -> new ReservationNotFoundException(id));
+        if (!reservation.getUser().getId().equals(userId)) {
+            throw new ForbiddenOperationException("You do not have permission to cancel this reservation");
+        }
+        if (reservation.getStatus() != ReservationStatus.CONFIRMED
+                || reservation.getVehicle().getStatus() == VehicleStatus.IN_USE) {
+            throw new ReservationNotCancellableException(cancellationConflictMessage(reservation));
+        }
+        reservation.cancel();
+        reservationRepository.save(reservation);
+        statusHistoryService.record(reservation, ReservationStatus.CANCELLED);
+        releaseVehicleIfUnblocked(reservation);
+        return ReservationResponse.from(reservation);
+    }
+
+    private String cancellationConflictMessage(Reservation reservation) {
+        if (reservation.getStatus() == ReservationStatus.IN_PROGRESS
+                || reservation.getVehicle().getStatus() == VehicleStatus.IN_USE) {
+            return "Reservation cannot be cancelled after the trip has started";
+        }
+        return "Reservation is not cancellable in status " + reservation.getStatus();
+    }
+
+    private void releaseVehicleIfUnblocked(Reservation reservation) {
+        Vehicle vehicle = reservation.getVehicle();
+        if (vehicle.getStatus() != VehicleStatus.RESERVED) {
+            return;
+        }
+        boolean stillOccupied = reservationRepository.existsActiveAtExcluding(
+                vehicle.getId(), reservation.getId(), clock.instant(), ACTIVE_STATUSES);
+        if (!stillOccupied) {
+            vehicleLifecycleService.changeStatus(vehicle, VehicleStatus.AVAILABLE, "Reservation cancelled");
+        }
     }
 
     private ReservationResponse createReservation(
@@ -182,6 +235,7 @@ public class ReservationService {
         } catch (DataIntegrityViolationException exception) {
             throw new ReservationConflictException();
         }
+        statusHistoryService.record(saved, ReservationStatus.CONFIRMED);
         if (immediate) {
             vehicleLifecycleService.changeStatus(vehicle, VehicleStatus.RESERVED, "Immediate use started");
         } else {

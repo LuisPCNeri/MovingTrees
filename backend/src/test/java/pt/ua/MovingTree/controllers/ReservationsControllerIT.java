@@ -231,7 +231,7 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
 
         lifecycleScheduler.synchronize(end);
         assertEquals("AVAILABLE", vehicleStatus(fixture.vehicleId()));
-        assertEquals("COMPLETED", jdbc.queryForObject(
+        assertEquals("EXPIRED", jdbc.queryForObject(
                 "select status from reservation where vehicle_id = ?", String.class, fixture.vehicleId()));
     }
 
@@ -371,7 +371,7 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
 
         assertEquals("RESERVED", vehicleStatus(fixture.vehicleId()));
         assertEquals(1, jdbc.queryForObject(
-                "select count(*) from reservation where vehicle_id = ? and status = 'COMPLETED'",
+                "select count(*) from reservation where vehicle_id = ? and status = 'EXPIRED'",
                 Integer.class, fixture.vehicleId()));
         assertEquals(1, jdbc.queryForObject(
                 "select count(*) from reservation where vehicle_id = ? and status = 'CONFIRMED'",
@@ -581,8 +581,8 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
     }
 
     @Test
-    @DisplayName("Lists only the caller's reservations with status filtering and pagination")
-    void listsOnlyCallersOwnReservations() throws Exception {
+    @DisplayName("Lists reservations with A/B isolation, operator municipality scope, status and period filters")
+    void listsReservationsByScopeStatusAndPeriod() throws Exception {
         Fixture fixture = fixture("list-mine");
         Instant earlierStart = futureStart();
         Instant laterStart = earlierStart.plus(Duration.ofHours(3));
@@ -616,6 +616,11 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
                 OffsetDateTime.ofInstant(otherStart, ZoneOffset.UTC),
                 OffsetDateTime.ofInstant(otherStart.plus(Duration.ofHours(1)), ZoneOffset.UTC));
 
+        Fixture foreign = fixture("list-foreign");
+        Instant foreignStart = futureStart();
+        long foreignReservationId = insertReservation(
+                foreign, "CONFIRMED", foreignStart, foreignStart.plus(Duration.ofHours(1)));
+
         mockMvc.perform(get("/reservations")
                         .session(session(fixture, AppUserRole.FIELD_WORKER)))
                 .andExpect(status().isOk())
@@ -623,6 +628,33 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.totalElements").value(2))
                 .andExpect(jsonPath("$.content[0].startAt").value(laterStart.toString()))
                 .andExpect(jsonPath("$.content[1].startAt").value(earlierStart.toString()));
+
+        mockMvc.perform(get("/reservations")
+                        .session(session(fixture.municipalityId(), otherWorkerId, AppUserRole.FIELD_WORKER)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].startAt").value(otherStart.toString()))
+                .andExpect(jsonPath("$.content[0].userId").value(otherWorkerId));
+
+        mockMvc.perform(get("/reservations")
+                        .session(session(fixture, AppUserRole.FLEET_OPERATOR)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(3))
+                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.content[0].startAt").value(otherStart.toString()))
+                .andExpect(jsonPath("$.content[1].startAt").value(laterStart.toString()))
+                .andExpect(jsonPath("$.content[2].startAt").value(earlierStart.toString()));
+
+        mockMvc.perform(get("/reservations")
+                        .session(session(fixture, AppUserRole.FLEET_OPERATOR))
+                        .param("status", "CONFIRMED")
+                        .param("page", "0")
+                        .param("size", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.content[0].startAt").value(otherStart.toString()))
+                .andExpect(jsonPath("$.content[1].startAt").value(laterStart.toString()));
 
         mockMvc.perform(get("/reservations")
                         .session(session(fixture, AppUserRole.FIELD_WORKER))
@@ -636,12 +668,256 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
 
         mockMvc.perform(get("/reservations")
                         .session(session(fixture, AppUserRole.FIELD_WORKER))
+                        .param("from", earlierStart.toString())
+                        .param("to", laterStart.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].startAt").value(earlierStart.toString()))
+                .andExpect(jsonPath("$.content[0].status").value("CANCELLED"));
+
+        mockMvc.perform(get("/reservations")
+                        .session(session(fixture, AppUserRole.FIELD_WORKER))
+                        .param("from", earlierStart.plus(Duration.ofMinutes(30)).toString())
+                        .param("to", earlierStart.plus(Duration.ofMinutes(40)).toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].startAt").value(earlierStart.toString()));
+
+        mockMvc.perform(get("/reservations")
+                        .session(session(fixture, AppUserRole.FIELD_WORKER))
+                        .param("from", laterStart.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].startAt").value(laterStart.toString()));
+
+        mockMvc.perform(get("/reservations")
+                        .session(session(fixture, AppUserRole.FIELD_WORKER))
+                        .param("from", laterStart.toString())
+                        .param("to", earlierStart.toString()))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/reservations")
+                        .session(session(fixture, AppUserRole.FIELD_WORKER))
                         .param("page", "-1"))
                 .andExpect(status().isBadRequest());
 
         mockMvc.perform(get("/reservations")
+                        .session(session(foreign.municipalityId(), foreign.userId(), AppUserRole.FLEET_OPERATOR)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(foreignReservationId));
+    }
+
+    @Test
+    @DisplayName("Cancels a confirmed reservation and records the status history event")
+    @Requirement("MT-38")
+    void cancelsConfirmedReservationAndRecordsHistory() throws Exception {
+        Fixture fixture = fixture("cancel-ok");
+        Instant now = Instant.now();
+        long reservationId = insertReservation(
+                fixture, "CONFIRMED", now.minus(Duration.ofMinutes(5)), now.plus(Duration.ofMinutes(55)));
+        jdbc.update("update vehicle set status = 'RESERVED' where id = ?", fixture.vehicleId());
+
+        mockMvc.perform(post("/reservations/{id}/cancel", reservationId)
+                        .session(session(fixture, AppUserRole.FIELD_WORKER)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(reservationId))
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+
+        assertEquals("CANCELLED", jdbc.queryForObject(
+                "select status from reservation where id = ?", String.class, reservationId));
+        assertEquals(1, jdbc.queryForObject("""
+                select count(*) from reservation_event
+                where reservation_id = ? and status = 'CANCELLED' and occurred_at is not null
+                """, Integer.class, reservationId));
+        assertEquals("AVAILABLE", vehicleStatus(fixture.vehicleId()));
+    }
+
+    @Test
+    @DisplayName("Keeps a vehicle blocked by maintenance after a reservation is cancelled")
+    @Requirement("MT-38")
+    void keepsVehicleBlockedByMaintenanceOnCancellation() throws Exception {
+        Fixture fixture = fixture("cancel-maintenance");
+        Instant now = Instant.now();
+        long reservationId = insertReservation(
+                fixture, "CONFIRMED", now.minus(Duration.ofMinutes(5)), now.plus(Duration.ofMinutes(55)));
+        jdbc.update("update vehicle set status = 'MAINTENANCE' where id = ?", fixture.vehicleId());
+
+        mockMvc.perform(post("/reservations/{id}/cancel", reservationId)
+                        .session(session(fixture, AppUserRole.FIELD_WORKER)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+
+        assertEquals("MAINTENANCE", vehicleStatus(fixture.vehicleId()));
+    }
+
+    @Test
+    @DisplayName("Rejects cancelling a reservation whose trip is already active")
+    @Requirement("MT-38")
+    void rejectsCancellationWhenTripIsActive() throws Exception {
+        Fixture fixture = fixture("cancel-trip-active");
+        Instant now = Instant.now();
+        long reservationId = insertReservation(
+                fixture, "IN_PROGRESS", now.minus(Duration.ofMinutes(5)), now.plus(Duration.ofMinutes(55)));
+        jdbc.update("update vehicle set status = 'IN_USE' where id = ?", fixture.vehicleId());
+
+        mockMvc.perform(post("/reservations/{id}/cancel", reservationId)
+                        .session(session(fixture, AppUserRole.FIELD_WORKER)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message")
+                        .value("Reservation cannot be cancelled after the trip has started"));
+
+        assertEquals("IN_PROGRESS", jdbc.queryForObject(
+                "select status from reservation where id = ?", String.class, reservationId));
+        assertEquals(0, jdbc.queryForObject(
+                "select count(*) from reservation_event where reservation_id = ?",
+                Integer.class, reservationId));
+    }
+
+    @Test
+    @DisplayName("Rejects cancelling an already finished reservation")
+    void rejectsCancellingFinishedReservation() throws Exception {
+        Fixture fixture = fixture("cancel-finished");
+        Instant now = Instant.now();
+        long reservationId = insertReservation(
+                fixture, "COMPLETED", now.minus(Duration.ofHours(2)), now.minus(Duration.ofHours(1)));
+
+        mockMvc.perform(post("/reservations/{id}/cancel", reservationId)
+                        .session(session(fixture, AppUserRole.FIELD_WORKER)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message")
+                        .value("Reservation is not cancellable in status COMPLETED"));
+
+        assertEquals("COMPLETED", jdbc.queryForObject(
+                "select status from reservation where id = ?", String.class, reservationId));
+    }
+
+    @Test
+    @DisplayName("Returns forbidden when another field worker tries to cancel the reservation")
+    void returnsForbiddenWhenAnotherFieldWorkerCancels() throws Exception {
+        Fixture fixture = fixture("cancel-other-worker");
+        Instant now = Instant.now();
+        long reservationId = insertReservation(
+                fixture, "CONFIRMED", now.minus(Duration.ofMinutes(5)), now.plus(Duration.ofMinutes(55)));
+        long otherUserId = jdbc.queryForObject("""
+                insert into app_user (municipality_id, team_id, name, username, password_hash, role, status)
+                values (?, ?, 'Other Worker', ?, 'hash', 'FIELD_WORKER', 'ACTIVE') returning id
+                """, Long.class, fixture.municipalityId(), fixture.teamId(), "cancel-other-" + UUID.randomUUID());
+
+        mockMvc.perform(post("/reservations/{id}/cancel", reservationId)
+                        .session(session(fixture.municipalityId(), otherUserId, AppUserRole.FIELD_WORKER)))
+                .andExpect(status().isForbidden());
+
+        assertEquals("CONFIRMED", jdbc.queryForObject(
+                "select status from reservation where id = ?", String.class, reservationId));
+    }
+
+    @Test
+    @DisplayName("Returns forbidden when a fleet operator tries to cancel a reservation")
+    void returnsForbiddenWhenFleetOperatorCancels() throws Exception {
+        Fixture fixture = fixture("cancel-fleet-operator");
+        Instant now = Instant.now();
+        long reservationId = insertReservation(
+                fixture, "CONFIRMED", now.minus(Duration.ofMinutes(5)), now.plus(Duration.ofMinutes(55)));
+
+        mockMvc.perform(post("/reservations/{id}/cancel", reservationId)
                         .session(session(fixture, AppUserRole.FLEET_OPERATOR)))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("Returns not found for missing and foreign reservations")
+    void returnsNotFoundWhenCancellingMissingOrForeignReservation() throws Exception {
+        Fixture fixtureA = fixture("cancel-not-found-a");
+        Fixture fixtureB = fixture("cancel-not-found-b");
+        Instant now = Instant.now();
+        long foreignReservationId = insertReservation(
+                fixtureB, "CONFIRMED", now.minus(Duration.ofMinutes(5)), now.plus(Duration.ofMinutes(55)));
+
+        mockMvc.perform(post("/reservations/{id}/cancel", 999_999L)
+                        .session(session(fixtureA, AppUserRole.FIELD_WORKER)))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(post("/reservations/{id}/cancel", foreignReservationId)
+                        .session(session(fixtureA, AppUserRole.FIELD_WORKER)))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("Returns the reservation history after cancellation with its final status and timestamps")
+    @Requirement("MT-38")
+    void returnsHistoryAfterCancellation() throws Exception {
+        Fixture fixture = fixture("history-cancel");
+        Instant now = Instant.now();
+        long reservationId = insertReservation(
+                fixture, "CONFIRMED", now.minus(Duration.ofMinutes(5)), now.plus(Duration.ofMinutes(55)));
+        Instant confirmedAt = Instant.parse("2026-01-01T08:00:00Z");
+        insertEvent(reservationId, "CONFIRMED", confirmedAt);
+        jdbc.update("update vehicle set status = 'RESERVED' where id = ?", fixture.vehicleId());
+
+        mockMvc.perform(post("/reservations/{id}/cancel", reservationId)
+                        .session(session(fixture, AppUserRole.FIELD_WORKER)))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/reservations/{id}/history", reservationId)
+                        .session(session(fixture, AppUserRole.FIELD_WORKER)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.content[0].status").value("CONFIRMED"))
+                .andExpect(jsonPath("$.content[0].occurredAt").value(confirmedAt.toString()))
+                .andExpect(jsonPath("$.content[1].status").value("CANCELLED"))
+                .andExpect(jsonPath("$.content[1].occurredAt").isNotEmpty())
+                .andExpect(jsonPath("$.totalElements").value(2));
+
+        mockMvc.perform(get("/reservations/{id}/history", reservationId)
+                        .session(session(fixture, AppUserRole.FLEET_OPERATOR)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.content[1].status").value("CANCELLED"));
+    }
+
+    @Test
+    @DisplayName("Returns the reservation history after expiry with its final status and timestamps")
+    @Requirement("MT-38")
+    void returnsHistoryAfterExpiry() throws Exception {
+        Fixture fixture = fixture("history-expiry");
+        Instant now = Instant.now();
+        long reservationId = insertReservation(
+                fixture, "CONFIRMED", now.minus(Duration.ofMinutes(20)), now.plus(Duration.ofMinutes(40)));
+        Instant confirmedAt = Instant.parse("2026-01-01T08:00:00Z");
+        insertEvent(reservationId, "CONFIRMED", confirmedAt);
+        jdbc.update("update vehicle set status = 'RESERVED' where id = ?", fixture.vehicleId());
+
+        lifecycleScheduler.synchronize(now);
+
+        mockMvc.perform(get("/reservations/{id}/history", reservationId)
+                        .session(session(fixture, AppUserRole.FIELD_WORKER)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.content[0].status").value("CONFIRMED"))
+                .andExpect(jsonPath("$.content[0].occurredAt").value(confirmedAt.toString()))
+                .andExpect(jsonPath("$.content[1].status").value("EXPIRED"))
+                .andExpect(jsonPath("$.content[1].occurredAt").isNotEmpty())
+                .andExpect(jsonPath("$.totalElements").value(2));
+    }
+
+    private long insertReservation(Fixture fixture, String status, Instant start, Instant end) {
+        return jdbc.queryForObject("""
+                insert into reservation (
+                    municipality_id, vehicle_id, user_id, team_id, start_at, end_at,
+                    status, max_duration_minutes_snapshot, min_battery_percent_snapshot,
+                    pickup_window_minutes_snapshot)
+                values (?, ?, ?, ?, ?, ?, ?, 120, 25, 15) returning id
+                """, Long.class, fixture.municipalityId(), fixture.vehicleId(), fixture.userId(),
+                fixture.teamId(), OffsetDateTime.ofInstant(start, ZoneOffset.UTC),
+                OffsetDateTime.ofInstant(end, ZoneOffset.UTC), status);
+    }
+
+    private void insertEvent(long reservationId, String status, Instant occurredAt) {
+        jdbc.update("""
+                insert into reservation_event (reservation_id, status, occurred_at)
+                values (?, ?, ?)
+                """, reservationId, status, OffsetDateTime.ofInstant(occurredAt, ZoneOffset.UTC));
     }
 
     private void assertOneCreatedAndOneConflict(Fixture fixture, String path, String body) throws Exception {

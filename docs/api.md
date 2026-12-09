@@ -199,8 +199,10 @@ Errors use this response body:
 | `POST` | `/recommendations` | Recommend vehicles at a hub for a load and distance | `200` |
 | `POST` | `/reservations` | Create a scheduled reservation | `201` |
 | `POST` | `/reservations/immediate` | Start an immediate use reservation | `201` |
-| `GET` | `/reservations` | List the caller's reservations | `200` |
+| `GET` | `/reservations` | List reservations visible to the caller | `200` |
 | `GET` | `/reservations/{id}` | View reservation details | `200` |
+| `GET` | `/reservations/{id}/history` | View a reservation's status history | `200` |
+| `POST` | `/reservations/{id}/cancel` | Cancel a reservation that has not started | `200` |
 
 ## Hubs
 
@@ -993,10 +995,29 @@ with the same `ReservationResponse` body.
 ### List my reservations
 
 `GET /reservations` returns a paginated list (`PagedResponse<ReservationResponse>`)
-of the authenticated `FIELD_WORKER`'s reservations in their municipality,
-ordered by `startAt` descending. Supports optional `status` (`CONFIRMED`,
-`IN_PROGRESS`, `COMPLETED`, `CANCELLED`, `EXPIRED`), `page` (default `0`), and
-`size` (default `20`, max `100`) query parameters.
+of the reservations visible to the caller, ordered by `startAt` descending.
+A `FIELD_WORKER` sees only their own reservations, while a `FLEET_OPERATOR`
+sees every reservation in their municipality. Reservations from other
+municipalities are never returned.
+
+Supported query parameters:
+
+| Query parameter | Description |
+| --- | --- |
+| `status` | Optional status filter: `CONFIRMED`, `IN_PROGRESS`, `COMPLETED`, `CANCELLED`, or `EXPIRED` |
+| `from` | Optional start of the period filter (`[from, to)`, UTC ISO-8601); matches reservations whose `endAt` is after it |
+| `to` | Optional end of the period filter (`[from, to)`, UTC ISO-8601); matches reservations whose `startAt` is before it |
+| `page` | Page number, default `0` |
+| `size` | Page size, default `20`, max `100` |
+
+Both period bounds are optional and may be supplied on their own; when both are
+present, `from` must be before `to`, otherwise the request returns `400`. The
+period filter uses overlap semantics, so a reservation that starts before
+`from` but ends after it is still included. Unauthorized roles return `403`.
+
+```http
+GET /reservations?status=CONFIRMED&from=2030-01-01T08:00:00Z&to=2030-01-02T08:00:00Z&page=0&size=20
+```
 
 ### View reservation details
 
@@ -1005,6 +1026,73 @@ the caller's municipality. It is visible to the `FIELD_WORKER` who owns the
 reservation and to `FLEET_OPERATOR` callers in the same municipality. Requests
 from another field worker, unauthorized roles, or unauthenticated callers return
 `403`; missing or foreign-municipality reservations return `404`.
+
+### View a reservation's history
+
+`GET /reservations/{id}/history` returns the reservation's status history as a
+paginated `PagedResponse<ReservationStatusHistoryResponse>`, ordered by
+`occurredAt` ascending with insertion order as the tie-breaker. Each entry
+contains the event `id`, the resulting `status`, and its `occurredAt` timestamp,
+so the final entry reflects the reservation's final status (`CANCELLED`,
+`EXPIRED`, `COMPLETED`, and so on).
+
+The history is visible to the owning `FIELD_WORKER` and to `FLEET_OPERATOR`
+callers in the same municipality. Another field worker or an unauthorized role
+receives `403`; a missing or foreign-municipality reservation returns `404`.
+
+Supports `page` (default `0`) and `size` (default `20`, max `100`) query
+parameters.
+
+```http
+GET /reservations/42/history?page=0&size=20
+Cookie: JSESSIONID=<session-id>
+```
+
+### Cancel a reservation
+
+`POST /reservations/{id}/cancel` cancels a reservation that has not started a
+trip. It requires an active `FIELD_WORKER` session and the reservation must
+belong to that worker. The request has no body.
+
+```http
+POST /reservations/42/cancel
+Cookie: JSESSIONID=<session-id>
+```
+
+A `CONFIRMED` reservation is marked `CANCELLED`, a `CANCELLED` event with its
+timestamp is appended to the reservation history, and the vehicle returns to
+`AVAILABLE` when it is still `RESERVED` by this reservation and no other active
+reservation or vehicle state blocks it. Vehicles in `MAINTENANCE`,
+`OUT_OF_SERVICE`, or `IN_USE` keep their current status.
+
+Success (`200 OK`) returns the updated `ReservationResponse` with
+`status: "CANCELLED"`.
+
+Errors:
+- `403` when the caller is not an active field worker who owns the reservation.
+- `404` when the reservation does not exist or belongs to another municipality.
+- `409` when the reservation has already started a trip or is no longer
+  cancellable (for example `IN_PROGRESS`, `COMPLETED`, `CANCELLED`, or
+  `EXPIRED`).
+
+### Reservation expiry
+
+A background lifecycle job expires reservations that were not collected within
+their configured pickup window. It runs periodically (every 60 seconds by
+default, configurable with `reservation.scheduler.fixed-delay-ms`); there is no
+HTTP endpoint for expiry.
+
+For each `CONFIRMED` reservation whose pickup deadline
+(`startAt + pickupWindowMinutesSnapshot`) has passed, the job:
+
+1. Marks the reservation `EXPIRED`.
+2. Appends an `EXPIRED` event with its timestamp to the reservation history.
+3. Releases the vehicle to `AVAILABLE` when it is `RESERVED` and no other active
+   reservation or vehicle state blocks it.
+
+Reservations whose trip has already started (`IN_PROGRESS`) are never expired,
+and vehicles in `MAINTENANCE`, `OUT_OF_SERVICE`, or `IN_USE` keep their current
+status.
 
 ## Fleet summary
 

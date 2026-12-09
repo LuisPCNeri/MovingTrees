@@ -20,6 +20,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import pt.ua.MovingTree.dtos.PagedResponse;
 import pt.ua.MovingTree.dtos.ReservationResponse;
+import pt.ua.MovingTree.dtos.ReservationStatusHistoryResponse;
 import pt.ua.MovingTree.dtos.StartImmediateReservationRequest;
 import pt.ua.MovingTree.enums.ReservationStatus;
 import pt.ua.MovingTree.exceptions.ForbiddenOperationException;
@@ -30,6 +31,7 @@ import pt.ua.MovingTree.exceptions.ReservationNotFoundException;
 import pt.ua.MovingTree.exceptions.ReservationRuleViolationException;
 import pt.ua.MovingTree.exceptions.VehicleNotFoundException;
 import pt.ua.MovingTree.services.ReservationService;
+import pt.ua.MovingTree.services.ReservationStatusHistoryService;
 
 @WebMvcTest(controllers = ReservationsController.class)
 @Import(ApiExceptionHandler.class)
@@ -40,6 +42,8 @@ class ReservationsControllerTest {
 
     @MockitoBean
     private ReservationService reservationService;
+    @MockitoBean
+    private ReservationStatusHistoryService statusHistoryService;
 
     @Test
     @DisplayName("POST /reservations/immediate returns 201 Created when immediate use starts")
@@ -224,10 +228,12 @@ class ReservationsControllerTest {
     }
 
     @Test
-    @DisplayName("GET /reservations returns 200 with paged caller reservations")
+    @DisplayName("GET /reservations returns 200 with paged caller reservations and filters")
     void listMineReturns200() throws Exception {
         Instant startAt = Instant.parse("2030-01-01T10:00:00Z");
         Instant endAt = Instant.parse("2030-01-01T11:00:00Z");
+        Instant from = Instant.parse("2030-01-01T09:00:00Z");
+        Instant to = Instant.parse("2030-01-01T12:00:00Z");
         ReservationResponse item = new ReservationResponse(
                 42L,
                 ReservationStatus.CONFIRMED,
@@ -244,11 +250,13 @@ class ReservationsControllerTest {
                 25,
                 15,
                 startAt);
-        when(reservationService.listMine(ReservationStatus.CONFIRMED, 0, 10))
+        when(reservationService.listMine(ReservationStatus.CONFIRMED, from, to, 0, 10))
                 .thenReturn(new PagedResponse<>(List.of(item), 0, 10, 1, 1));
 
         mockMvc.perform(get("/reservations")
                         .param("status", "CONFIRMED")
+                        .param("from", from.toString())
+                        .param("to", to.toString())
                         .param("page", "0")
                         .param("size", "10"))
                 .andExpect(status().isOk())
@@ -262,7 +270,7 @@ class ReservationsControllerTest {
     @Test
     @DisplayName("GET /reservations returns 400 on invalid paging")
     void listMineReturns400OnInvalidPaging() throws Exception {
-        when(reservationService.listMine(null, -1, 20))
+        when(reservationService.listMine(null, null, null, -1, 20))
                 .thenThrow(new InvalidPagingException("page must be greater than or equal to 0"));
 
         mockMvc.perform(get("/reservations").param("page", "-1"))
@@ -271,10 +279,26 @@ class ReservationsControllerTest {
     }
 
     @Test
+    @DisplayName("GET /reservations returns 400 when the period filter is invalid")
+    void listMineReturns400OnInvalidPeriod() throws Exception {
+        Instant from = Instant.parse("2030-01-01T12:00:00Z");
+        Instant to = Instant.parse("2030-01-01T09:00:00Z");
+        when(reservationService.listMine(null, from, to, 0, 20))
+                .thenThrow(new InvalidReservationPeriodException("Reservation period from must be before to"));
+
+        mockMvc.perform(get("/reservations")
+                        .param("from", from.toString())
+                        .param("to", to.toString()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Reservation period from must be before to"));
+    }
+
+    @Test
     @DisplayName("GET /reservations returns 403 for unauthorized caller")
     void listMineReturns403() throws Exception {
-        when(reservationService.listMine(null, 0, 20))
-                .thenThrow(new ForbiddenOperationException("Only field workers can create reservations"));
+        when(reservationService.listMine(null, null, null, 0, 20))
+                .thenThrow(new ForbiddenOperationException(
+                        "Only reservation owners or fleet operators can view reservations"));
 
         mockMvc.perform(get("/reservations"))
                 .andExpect(status().isForbidden());
@@ -293,5 +317,58 @@ class ReservationsControllerTest {
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Reservation startAt cannot be in the past"));
+    }
+
+    @Test
+    @DisplayName("GET /reservations/{id}/history returns 200 with paged status events")
+    void historyReturns200() throws Exception {
+        Instant occurredAt = Instant.parse("2030-01-01T10:05:00Z");
+        ReservationStatusHistoryResponse event = new ReservationStatusHistoryResponse(
+                7L, ReservationStatus.CANCELLED, occurredAt);
+        when(statusHistoryService.list(42L, 0, 20))
+                .thenReturn(new PagedResponse<>(List.of(event), 0, 20, 1, 1));
+
+        mockMvc.perform(get("/reservations/{id}/history", 42L))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(7))
+                .andExpect(jsonPath("$.content[0].status").value("CANCELLED"))
+                .andExpect(jsonPath("$.content[0].occurredAt").value(occurredAt.toString()))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(20))
+                .andExpect(jsonPath("$.totalElements").value(1));
+    }
+
+    @Test
+    @DisplayName("GET /reservations/{id}/history returns 404 when the reservation is missing")
+    void historyReturns404() throws Exception {
+        when(statusHistoryService.list(99L, 0, 20))
+                .thenThrow(new ReservationNotFoundException(99L));
+
+        mockMvc.perform(get("/reservations/{id}/history", 99L))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Reservation not found: 99"));
+    }
+
+    @Test
+    @DisplayName("GET /reservations/{id}/history returns 403 for an unauthorized caller")
+    void historyReturns403() throws Exception {
+        when(statusHistoryService.list(42L, 0, 20))
+                .thenThrow(new ForbiddenOperationException(
+                        "Only reservation owners or fleet operators can view reservations"));
+
+        mockMvc.perform(get("/reservations/{id}/history", 42L))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("GET /reservations/{id}/history returns 400 on invalid paging")
+    void historyReturns400OnInvalidPaging() throws Exception {
+        when(statusHistoryService.list(42L, -1, 20))
+                .thenThrow(new InvalidPagingException("page must be greater than or equal to 0"));
+
+        mockMvc.perform(get("/reservations/{id}/history", 42L).param("page", "-1"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("page must be greater than or equal to 0"));
     }
 }
