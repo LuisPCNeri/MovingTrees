@@ -11,6 +11,7 @@ services:
     image: nginxinc/nginx-unprivileged:alpine
     volumes:
       - ../frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx-test-ui.html:/usr/share/nginx/html/index.html:ro
     ports:
       - "8080"
     depends_on:
