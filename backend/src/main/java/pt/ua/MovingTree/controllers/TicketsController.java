@@ -4,6 +4,7 @@ import java.net.URI;
 import jakarta.validation.Valid;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpHeaders;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,6 +19,7 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import pt.ua.MovingTree.dtos.CreateMaintenanceTicketRequest;
 import pt.ua.MovingTree.dtos.FieldProblemReportRequest;
+import pt.ua.MovingTree.dtos.TicketPhotoContent;
 import pt.ua.MovingTree.dtos.AssignMaintenanceTicketRequest;
 import pt.ua.MovingTree.dtos.AdvanceMaintenanceTicketStatusRequest;
 import pt.ua.MovingTree.dtos.MaintenanceTicketResponse;
@@ -30,6 +32,7 @@ import pt.ua.MovingTree.services.MaintenanceTicketQueryService;
 import pt.ua.MovingTree.services.MaintenanceTicketAssignmentService;
 import pt.ua.MovingTree.services.MaintenanceTicketStatusService;
 import pt.ua.MovingTree.services.FieldProblemReportService;
+import pt.ua.MovingTree.services.MaintenanceTicketPhotoQueryService;
 
 @RestController
 @RequestMapping("/tickets")
@@ -39,18 +42,21 @@ public class TicketsController {
     private final MaintenanceTicketAssignmentService assignmentService;
     private final MaintenanceTicketStatusService statusService;
     private final FieldProblemReportService reportService;
+    private final MaintenanceTicketPhotoQueryService photoQueryService;
 
     public TicketsController(
             MaintenanceTicketCreationService creationService,
             MaintenanceTicketQueryService queryService,
             MaintenanceTicketAssignmentService assignmentService,
             MaintenanceTicketStatusService statusService,
-            FieldProblemReportService reportService) {
+            FieldProblemReportService reportService,
+            MaintenanceTicketPhotoQueryService photoQueryService) {
         this.creationService = creationService;
         this.queryService = queryService;
         this.assignmentService = assignmentService;
         this.statusService = statusService;
         this.reportService = reportService;
+        this.photoQueryService = photoQueryService;
     }
 
     @GetMapping
@@ -104,5 +110,15 @@ public class TicketsController {
                 .buildAndExpand(created.id())
                 .toUri();
         return ResponseEntity.created(location).body(created);
+    }
+
+    @GetMapping("/{id}/photo")
+    public ResponseEntity<byte[]> photo(@PathVariable Long id) {
+        TicketPhotoContent photo = photoQueryService.getPhoto(id);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(photo.contentType()))
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline")
+                .header("X-Content-Type-Options", "nosniff")
+                .body(photo.content());
     }
 }

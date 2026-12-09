@@ -31,8 +31,7 @@ import pt.ua.MovingTree.support.PostgresIntegrationTest;
 @AutoConfigureMockMvc
 @TestPropertySource(properties = {
     "reservation.scheduler.fixed-delay-ms=3600000",
-    "telemetry.stream.heartbeat-ms=3600000",
-    "ticket.photo.storage-dir=target/test-ticket-photos"
+    "telemetry.stream.heartbeat-ms=3600000"
 })
 @DisplayName("Field problem report integration tests")
 class FieldProblemReportIT extends PostgresIntegrationTest {

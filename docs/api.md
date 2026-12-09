@@ -209,6 +209,7 @@ Errors use this response body:
 | `POST` | `/tickets/reports` | Submit a field problem report with an optional photo | `201` |
 | `GET` | `/tickets` | List maintenance tickets in the operator's municipality with optional filters and paging | `200` |
 | `GET` | `/tickets/{id}` | View ticket details and its chronological history | `200` |
+| `GET` | `/tickets/{id}/photo` | View a ticket photo as an operator or assigned technician | `200` |
 | `GET` | `/technicians` | List active technicians in the operator's municipality for assignment | `200` |
 | `PATCH` | `/tickets/{id}/assign` | Assign an open ticket to an active technician in the same municipality | `200` |
 | `PATCH` | `/tickets/{id}/status` | Advance a ticket to the next status in the repair workflow | `200` |
@@ -1419,6 +1420,12 @@ tickets whose deadline has not passed and closed tickets.
 
 `GET /tickets/{id}` returns the ticket and its complete chronological history.
 A ticket outside the caller's municipality is returned as `404 Not Found`.
+
+`GET /tickets/{id}/photo` returns the stored image bytes with their validated
+content type. It is available to active fleet operators in the ticket's
+municipality and to the active technician assigned to that ticket. A ticket
+outside the caller's municipality, or a ticket without an available photo,
+returns `404 Not Found`.
 
 `GET /technicians` is available to fleet operators and returns active
 `FIELD_TECHNICIAN` users from their municipality, ordered by name.

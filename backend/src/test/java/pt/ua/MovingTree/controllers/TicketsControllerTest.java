@@ -24,6 +24,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.dtos.CreateMaintenanceTicketRequest;
 import pt.ua.MovingTree.dtos.FieldProblemReportRequest;
+import pt.ua.MovingTree.dtos.TicketPhotoContent;
 import pt.ua.MovingTree.dtos.AssignMaintenanceTicketRequest;
 import pt.ua.MovingTree.dtos.AdvanceMaintenanceTicketStatusRequest;
 import pt.ua.MovingTree.dtos.MaintenanceTicketResponse;
@@ -33,6 +34,7 @@ import pt.ua.MovingTree.dtos.PagedResponse;
 import pt.ua.MovingTree.enums.MaintenanceTicketEventType;
 import pt.ua.MovingTree.enums.MaintenanceTicketStatus;
 import pt.ua.MovingTree.exceptions.ForbiddenOperationException;
+import pt.ua.MovingTree.exceptions.TicketPhotoNotFoundException;
 import pt.ua.MovingTree.exceptions.MaintenanceTicketNotFoundException;
 import pt.ua.MovingTree.exceptions.MaintenanceTicketConflictException;
 import pt.ua.MovingTree.exceptions.TechnicianNotFoundException;
@@ -41,6 +43,7 @@ import pt.ua.MovingTree.services.MaintenanceTicketQueryService;
 import pt.ua.MovingTree.services.MaintenanceTicketAssignmentService;
 import pt.ua.MovingTree.services.MaintenanceTicketStatusService;
 import pt.ua.MovingTree.services.FieldProblemReportService;
+import pt.ua.MovingTree.services.MaintenanceTicketPhotoQueryService;
 
 @WebMvcTest(controllers = TicketsController.class)
 @Import(ApiExceptionHandler.class)
@@ -59,6 +62,8 @@ class TicketsControllerTest {
     private MaintenanceTicketStatusService statusService;
     @MockitoBean
     private FieldProblemReportService reportService;
+    @MockitoBean
+    private MaintenanceTicketPhotoQueryService photoQueryService;
 
     @Test
     @DisplayName("POST /tickets returns 201 Created for a valid ticket")
@@ -137,6 +142,41 @@ class TicketsControllerTest {
                         .multipart("/tickets/reports")
                         .param("vehicleId", "10")
                         .param("description", "The rear brake is loose"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("GET /tickets/{id}/photo returns the stored photo")
+    void returnsTicketPhoto() throws Exception {
+        when(photoQueryService.getPhoto(42L)).thenReturn(new TicketPhotoContent(
+                new byte[] {1, 2, 3}, "image/png"));
+
+        mockMvc.perform(get("/tickets/42/photo"))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .content().contentType("image/png"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .content().bytes(new byte[] {1, 2, 3}))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .header().string("X-Content-Type-Options", "nosniff"));
+    }
+
+    @Test
+    @DisplayName("GET /tickets/{id}/photo returns 404 when no photo is available")
+    void returns404WhenPhotoIsMissing() throws Exception {
+        when(photoQueryService.getPhoto(42L)).thenThrow(new TicketPhotoNotFoundException(42L));
+
+        mockMvc.perform(get("/tickets/42/photo"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("GET /tickets/{id}/photo returns 403 to an unauthorized caller")
+    void rejectsUnauthorizedPhotoViewer() throws Exception {
+        when(photoQueryService.getPhoto(42L))
+                .thenThrow(new ForbiddenOperationException("Only ticket staff can view ticket photos"));
+
+        mockMvc.perform(get("/tickets/42/photo"))
                 .andExpect(status().isForbidden());
     }
 
