@@ -120,4 +120,15 @@ describe('VehicleLifecycle', () => {
     expect(screen.getByRole('button', { name: 'Deactivate vehicle' })).toBeTruthy()
     expect(screen.queryByRole('list')).toBeNull()
   })
+
+  it('opens the telemetry of the vehicle', async () => {
+    const fetch = mockApi(() => [200, { aggregated: false, bucketSize: null, events: pageOf([]) }])
+    render(<VehicleLifecycle vehicle={vehicle()} onChange={vi.fn()} />)
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Telemetry' }))
+
+    expect(within(screen.getByRole('tabpanel')).getByLabelText('Time range')).toBeTruthy()
+    expect(await screen.findByText('No telemetry in this period.')).toBeTruthy()
+    expect(fetch.mock.calls[0][0]).toMatch(/^\/api\/vehicles\/1\/telemetry\?/)
+  })
 })
