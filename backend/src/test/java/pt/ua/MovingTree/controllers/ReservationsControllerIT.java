@@ -151,8 +151,8 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
     @DisplayName("Returns an unprocessable entity with the minimum battery rule reason")
     @Requirement({"MT-37", "MT-45", "MT-50"})
     void returnsRuleViolationReason() throws Exception {
-        Fixture fixture = fixture("battery");
-        sendBatteryLevel(fixture, 24.0, Instant.now().plusSeconds(2));
+        Fixture fixture = fixture("battery", false);
+        sendBatteryLevel(fixture, 24.0, Instant.now().minusSeconds(1));
         Instant start = futureStart();
 
         mockMvc.perform(post("/reservations")
@@ -168,8 +168,8 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
     @DisplayName("Uses the newest simulator battery reading and ignores older readings")
     @Requirement({"MT-37", "MT-45"})
     void keepsNewestSimulatorBatteryReading() {
-        Fixture fixture = fixture("battery-order");
-        Instant newest = Instant.now().plusSeconds(2).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        Fixture fixture = fixture("battery-order", false);
+        Instant newest = Instant.now().minusSeconds(1).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
         sendBatteryLevel(fixture, 24.75, newest);
         sendBatteryLevel(fixture, 92.0, newest.minusSeconds(1));
 
