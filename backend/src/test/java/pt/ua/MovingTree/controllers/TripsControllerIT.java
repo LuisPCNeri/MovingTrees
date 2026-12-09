@@ -1,0 +1,131 @@
+package pt.ua.MovingTree.controllers;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.web.servlet.MockMvc;
+import pt.ua.MovingTree.security.HttpSessionCallerContext;
+import pt.ua.MovingTree.support.PostgresIntegrationTest;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@DisplayName("Trips controller integration tests")
+class TripsControllerIT extends PostgresIntegrationTest {
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Test
+    @DisplayName("Returns only the caller's trips with status, hub, period, and page filters")
+    void listsOnlyCallersTripsAndAppliesFilters() throws Exception {
+        Fixture fixture = fixture();
+        long activeTripId = trip(fixture, fixture.callerId(), fixture.firstVehicleId(),
+                "IN_PROGRESS", "2030-01-08T10:00:00Z");
+        long pastTripId = trip(fixture, fixture.callerId(), fixture.secondVehicleId(),
+                "COMPLETED", "2030-01-05T10:00:00Z");
+        trip(fixture, fixture.otherUserId(), fixture.secondVehicleId(), "COMPLETED", "2030-01-06T10:00:00Z");
+
+        MockHttpSession session = session(fixture);
+        mockMvc.perform(get("/trips").session(session).param("page", "0").param("size", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(activeTripId))
+                .andExpect(jsonPath("$.content[0].status").value("ACTIVE"))
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.totalPages").value(2));
+
+        mockMvc.perform(get("/trips").session(session)
+                        .param("status", "PAST")
+                        .param("from", "2030-01-01T00:00:00Z")
+                        .param("to", "2030-01-07T00:00:00Z")
+                        .param("hubId", Long.toString(fixture.secondHubId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(pastTripId))
+                .andExpect(jsonPath("$.content[0].status").value("PAST"))
+                .andExpect(jsonPath("$.content[0].hubId").value(fixture.secondHubId()))
+                .andExpect(jsonPath("$.totalElements").value(1));
+    }
+
+    private Fixture fixture() {
+        String suffix = "trip-list-" + UUID.randomUUID();
+        long municipalityId = jdbc.queryForObject(
+                "insert into municipality (name) values (?) returning id", Long.class, suffix);
+        long teamId = jdbc.queryForObject(
+                "insert into team (municipality_id, name) values (?, ?) returning id", Long.class,
+                municipalityId, suffix);
+        long typeId = jdbc.queryForObject("""
+                insert into vehicle_type (name, battery_capacity, max_load, autonomy, municipality_id)
+                values (?, 500, 100, 50, ?) returning id
+                """, Long.class, suffix, municipalityId);
+        long callerId = user(municipalityId, teamId, suffix + "-caller");
+        long otherUserId = user(municipalityId, teamId, suffix + "-other");
+        long firstHubId = hub(municipalityId, suffix + "-hub-a");
+        long secondHubId = hub(municipalityId, suffix + "-hub-b");
+        long firstVehicleId = vehicle(municipalityId, typeId, firstHubId, suffix + "-vehicle-a");
+        long secondVehicleId = vehicle(municipalityId, typeId, secondHubId, suffix + "-vehicle-b");
+        return new Fixture(municipalityId, teamId, callerId, otherUserId,
+                firstHubId, secondHubId, firstVehicleId, secondVehicleId);
+    }
+
+    private long user(long municipalityId, long teamId, String username) {
+        return jdbc.queryForObject("""
+                insert into app_user (municipality_id, team_id, name, username, password_hash, role, status)
+                values (?, ?, ?, ?, 'hash', 'FIELD_WORKER', 'ACTIVE') returning id
+                """, Long.class, municipalityId, teamId, username, username);
+    }
+
+    private long hub(long municipalityId, String name) {
+        return jdbc.queryForObject("""
+                insert into hub (municipality_id, name, latitude, longitude) values (?, ?, 0, 0) returning id
+                """, Long.class, municipalityId, name);
+    }
+
+    private long vehicle(long municipalityId, long typeId, long hubId, String serial) {
+        return jdbc.queryForObject("""
+                insert into vehicle (unique_serial, vehicle_type_id, hub_id, status, municipality_id)
+                values (?, ?, ?, 'AVAILABLE', ?) returning id
+                """, Long.class, serial, typeId, hubId, municipalityId);
+    }
+
+    private long trip(Fixture fixture, long userId, long vehicleId, String status, String startAt) {
+        Instant start = Instant.parse(startAt);
+        return jdbc.queryForObject("""
+                insert into reservation (
+                    municipality_id, vehicle_id, user_id, team_id, start_at, end_at, status,
+                    max_duration_minutes_snapshot, min_battery_percent_snapshot,
+                    pickup_window_minutes_snapshot
+                ) values (?, ?, ?, ?, ?, ?, ?, 120, 25, 15) returning id
+                """, Long.class,
+                fixture.municipalityId(), vehicleId, userId, fixture.teamId(),
+                OffsetDateTime.ofInstant(start, ZoneOffset.UTC),
+                OffsetDateTime.ofInstant(start.plusSeconds(3_600), ZoneOffset.UTC), status);
+    }
+
+    private MockHttpSession session(Fixture fixture) {
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute(HttpSessionCallerContext.ROLE_ATTRIBUTE, "FIELD_WORKER");
+        session.setAttribute(HttpSessionCallerContext.MUNICIPALITY_ID_ATTRIBUTE, fixture.municipalityId());
+        session.setAttribute(HttpSessionCallerContext.USER_ID_ATTRIBUTE, fixture.callerId());
+        session.setAttribute(HttpSessionCallerContext.TEAM_ID_ATTRIBUTE, fixture.teamId());
+        return session;
+    }
+
+    private record Fixture(long municipalityId, long teamId, long callerId, long otherUserId,
+            long firstHubId, long secondHubId, long firstVehicleId, long secondVehicleId) {
+    }
+}
