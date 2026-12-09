@@ -61,7 +61,7 @@ class MaintenanceTicketQueryIT extends PostgresIntegrationTest {
         Instant past = Instant.now().minusSeconds(3_600);
         Instant future = Instant.now().plusSeconds(86_400);
         insertTicket(fixture, fixture.vehicleId(), "HIGH", "OPEN", past, fixture.technicianId());
-        insertTicket(fixture, fixture.vehicleId(), "LOW", "OPEN", future, null);
+        insertTicket(fixture, fixture.vehicleId(), "battery_failure", "LOW", "OPEN", future, null);
         insertTicket(fixture, fixture.otherVehicleId(), "HIGH", "OPEN", past, fixture.technicianId());
         insertTicket(fixture, fixture.vehicleId(), "HIGH", "CLOSED", past, null);
 
@@ -154,12 +154,23 @@ class MaintenanceTicketQueryIT extends PostgresIntegrationTest {
 
     private long insertTicket(
             Fixture fixture, long vehicleId, String severity, String status, Instant deadline, Long assigneeId) {
+        return insertTicket(fixture, vehicleId, "brake_failure", severity, status, deadline, assigneeId);
+    }
+
+    private long insertTicket(
+            Fixture fixture,
+            long vehicleId,
+            String type,
+            String severity,
+            String status,
+            Instant deadline,
+            Long assigneeId) {
         Instant now = Instant.now().minusSeconds(7_200);
         return jdbc.queryForObject("""
                 insert into maintenance_ticket (
                     municipality_id, vehicle_id, type, severity, deadline, assignee_id, status, source,
                     started_at, resolved_at, closed_at
-                ) values (?, ?, 'brake_failure', ?, ?, ?, ?, 'MANUAL',
+                ) values (?, ?, ?, ?, ?, ?, ?, 'MANUAL',
                           case when ? in ('IN_PROGRESS', 'RESOLVED', 'CLOSED') then ? else null end,
                           case when ? in ('RESOLVED', 'CLOSED') then ? else null end,
                           case when ? = 'CLOSED' then ? else null end)
@@ -167,6 +178,7 @@ class MaintenanceTicketQueryIT extends PostgresIntegrationTest {
                 """, Long.class,
                 fixture.municipalityId(),
                 vehicleId,
+                type,
                 severity,
                 OffsetDateTime.ofInstant(deadline, ZoneOffset.UTC),
                 assigneeId,
