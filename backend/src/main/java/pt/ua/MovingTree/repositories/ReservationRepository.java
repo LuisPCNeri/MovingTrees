@@ -44,6 +44,13 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
     @EntityGraph(attributePaths = "vehicle")
     @Query("""
             select r from Reservation r
+            where r.status = 'CONFIRMED' and r.startAt <= :now
+            """)
+    List<Reservation> findConfirmedStartedAtOrBefore(@Param("now") Instant now);
+
+    @EntityGraph(attributePaths = "vehicle")
+    @Query("""
+            select r from Reservation r
             where r.status = 'CONFIRMED' and r.startAt <= :now and r.endAt > :now
             """)
     List<Reservation> findConfirmedInProgressAt(@Param("now") Instant now);
