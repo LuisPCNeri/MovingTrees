@@ -39,6 +39,7 @@ import pt.ua.MovingTree.exceptions.ReservationConflictException;
 import pt.ua.MovingTree.exceptions.ReservationNotCancellableException;
 import pt.ua.MovingTree.exceptions.ReservationNotFoundException;
 import pt.ua.MovingTree.exceptions.ReservationRuleViolationException;
+import pt.ua.MovingTree.exceptions.TripNotFoundException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
@@ -116,7 +117,8 @@ public class ApiExceptionHandler {
         VehicleTypeNotFoundException.class,
         VehicleNotFoundException.class,
         HubNotFoundException.class,
-        ReservationNotFoundException.class
+        ReservationNotFoundException.class,
+        TripNotFoundException.class
     })
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public ApiError handleNotFound(RuntimeException exception) {

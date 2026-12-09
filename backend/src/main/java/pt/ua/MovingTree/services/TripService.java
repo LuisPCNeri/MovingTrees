@@ -8,12 +8,16 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pt.ua.MovingTree.dtos.PagedResponse;
+import pt.ua.MovingTree.dtos.TripChargesResponse;
 import pt.ua.MovingTree.dtos.TripResponse;
+import pt.ua.MovingTree.entities.Reservation;
 import pt.ua.MovingTree.enums.ReservationStatus;
 import pt.ua.MovingTree.enums.TripStatus;
 import pt.ua.MovingTree.exceptions.InvalidPagingException;
 import pt.ua.MovingTree.exceptions.InvalidReservationPeriodException;
 import pt.ua.MovingTree.exceptions.InvalidTripFilterException;
+import pt.ua.MovingTree.exceptions.ForbiddenOperationException;
+import pt.ua.MovingTree.exceptions.TripNotFoundException;
 import pt.ua.MovingTree.repositories.ReservationRepository;
 import pt.ua.MovingTree.security.CallerGuard;
 
@@ -66,5 +70,19 @@ public class TripService {
                         pageRequest)
                 .map(TripResponse::from);
         return PagedResponse.from(trips);
+    }
+
+    public TripChargesResponse getCharges(Long tripId) {
+        CallerGuard.CallerIdentity caller = callerGuard.requireFieldWorkerTripViewer();
+        Reservation trip = reservationRepository
+                .findWithDetailsByIdAndMunicipality_Id(tripId, caller.municipalityId())
+                .orElseThrow(() -> new TripNotFoundException(tripId));
+        if (!trip.getUser().getId().equals(caller.userId())) {
+            throw new ForbiddenOperationException("You do not have permission to view this trip");
+        }
+        if (trip.getStatus() != ReservationStatus.IN_PROGRESS && trip.getStatus() != ReservationStatus.COMPLETED) {
+            throw new TripNotFoundException(tripId);
+        }
+        return TripChargesResponse.from(trip);
     }
 }
