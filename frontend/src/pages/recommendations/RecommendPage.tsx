@@ -1,9 +1,9 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { ArrowRight, Check } from 'lucide-react'
+import { Check } from 'lucide-react'
 import { FieldWorkerLayout } from '../../components/AdminLayout'
-import { Banner, Field } from '../../components/form'
-import { BUTTON_PRIMARY, FIELD } from '../../components/styles'
-import { VehicleCard } from '../../components/VehicleCard'
+import { Banner, UnitField } from '../../components/form'
+import { BUTTON_PRIMARY } from '../../components/styles'
+import { ReserveLink, VehicleCard } from '../../components/VehicleCard'
 import type { Vehicle } from '../../api/vehicles'
 
 const CARD = 'rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6'
@@ -118,13 +118,7 @@ export function RecommendPage({ onSearch }: { onSearch?: (task: TaskRequirements
                     </span>
                   }
                 >
-                  <a
-                    href={`/vehicles/${v.id}/reserve`}
-                    className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:underline"
-                  >
-                    {i === 0 ? 'Reserve recommendation' : `Reserve ${v.code}`}
-                    <ArrowRight className="size-4" aria-hidden />
-                  </a>
+                  <ReserveLink vehicleId={v.id}>{i === 0 ? 'Reserve recommendation' : `Reserve ${v.code}`}</ReserveLink>
                 </VehicleCard>
               </li>
             ))}
@@ -151,24 +145,5 @@ function NoMatch({ search: { task, unmet }, onAdjust }: { search: Search; onAdju
         Adjust load and distance
       </button>
     </section>
-  )
-}
-
-function UnitField({ label, name, unit, error }: { label: string; name: string; unit: string; error?: string }) {
-  return (
-    <Field label={label} error={error}>
-      <span className="relative block">
-        <input
-          name={name}
-          type="number"
-          inputMode="decimal"
-          min="0"
-          step="any"
-          aria-invalid={!!error}
-          className={`pr-10 pl-3 ${FIELD} aria-invalid:border-red-400 aria-invalid:bg-red-50`}
-        />
-        <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-slate-500">{unit}</span>
-      </span>
-    </Field>
   )
 }
