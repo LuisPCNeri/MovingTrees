@@ -33,6 +33,7 @@ import pt.ua.MovingTree.exceptions.VehicleNotFoundException;
 import pt.ua.MovingTree.exceptions.VehicleInUseException;
 import pt.ua.MovingTree.exceptions.InvalidReservationPeriodException;
 import pt.ua.MovingTree.exceptions.ReservationConflictException;
+import pt.ua.MovingTree.exceptions.ReservationNotCancellableException;
 import pt.ua.MovingTree.exceptions.ReservationNotFoundException;
 import pt.ua.MovingTree.exceptions.ReservationRuleViolationException;
 
@@ -173,6 +174,12 @@ public class ApiExceptionHandler {
     @ExceptionHandler(ReservationConflictException.class)
     @ResponseStatus(HttpStatus.CONFLICT)
     public ApiError handleReservationConflict(ReservationConflictException exception) {
+        return ApiError.of(exception.getMessage());
+    }
+
+    @ExceptionHandler(ReservationNotCancellableException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ApiError handleReservationNotCancellable(ReservationNotCancellableException exception) {
         return ApiError.of(exception.getMessage());
     }
 

@@ -88,4 +88,8 @@ public class Reservation {
     public void complete() {
         this.status = ReservationStatus.COMPLETED;
     }
+
+    public void cancel() {
+        this.status = ReservationStatus.CANCELLED;
+    }
 }

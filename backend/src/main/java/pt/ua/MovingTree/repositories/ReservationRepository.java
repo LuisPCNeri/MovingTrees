@@ -27,6 +27,20 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
             @Param("endAt") Instant endAt,
             @Param("statuses") List<ReservationStatus> statuses);
 
+    @Query("""
+            select count(r) > 0 from Reservation r
+            where r.vehicle.id = :vehicleId
+              and r.id <> :reservationId
+              and r.status in :statuses
+              and r.startAt <= :now
+              and r.endAt > :now
+            """)
+    boolean existsActiveAtExcluding(
+            @Param("vehicleId") Long vehicleId,
+            @Param("reservationId") Long reservationId,
+            @Param("now") Instant now,
+            @Param("statuses") List<ReservationStatus> statuses);
+
     @EntityGraph(attributePaths = "vehicle")
     @Query("""
             select r from Reservation r

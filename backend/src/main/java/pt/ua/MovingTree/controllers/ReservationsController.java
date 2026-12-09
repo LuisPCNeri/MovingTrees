@@ -50,4 +50,9 @@ public class ReservationsController {
     public ReservationResponse getById(@PathVariable Long id) {
         return reservationService.getById(id);
     }
+
+    @PostMapping("/{id}/cancel")
+    public ReservationResponse cancel(@PathVariable Long id) {
+        return reservationService.cancel(id);
+    }
 }
