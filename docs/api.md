@@ -200,6 +200,7 @@ Errors use this response body:
 | `POST` | `/reservations` | Create a scheduled reservation | `201` |
 | `POST` | `/reservations/immediate` | Start an immediate use reservation | `201` |
 | `GET` | `/reservations` | List reservations visible to the caller | `200` |
+| `GET` | `/trips` | List the signed-in field worker's active and past trips | `200` |
 | `GET` | `/reservations/{id}` | View reservation details | `200` |
 | `GET` | `/reservations/{id}/history` | View a reservation's status history | `200` |
 | `POST` | `/reservations/{id}/cancel` | Cancel a reservation that has not started | `200` |
@@ -1017,6 +1018,65 @@ period filter uses overlap semantics, so a reservation that starts before
 
 ```http
 GET /reservations?status=CONFIRMED&from=2030-01-01T08:00:00Z&to=2030-01-02T08:00:00Z&page=0&size=20
+```
+
+### List my trips
+
+`GET /trips` returns a paginated `PagedResponse<TripResponse>` containing only
+the signed-in field worker's trips. `IN_PROGRESS` reservations are exposed as
+`ACTIVE` trips and `COMPLETED` reservations as `PAST` trips; other reservation
+statuses are excluded. Results are ordered by `startAt` descending, then `id`
+descending.
+
+Supported query parameters:
+
+| Query parameter | Description |
+| --- | --- |
+| `status` | Optional trip status: `ACTIVE` or `PAST`; omitted returns both |
+| `from` | Optional start of the period filter (`[from, to)`, UTC ISO-8601); matches trips whose `endAt` is after it |
+| `to` | Optional end of the period filter (`[from, to)`, UTC ISO-8601); matches trips whose `startAt` is before it |
+| `hubId` | Optional positive hub identifier; matches the vehicle's current hub |
+| `page` | Page number, default `0` |
+| `size` | Page size, default `20`, max `100` |
+
+Each period bound can be supplied independently. If both are supplied,
+`from` must be before `to`; malformed dates, a reversed period, invalid status,
+non-positive `hubId`, and invalid paging values return `400`. A hub from another
+municipality simply produces no matching trips. The endpoint requires a
+`FIELD_WORKER` session; caller identity is taken from that session, and trips
+belonging to other users are never returned. Charge amounts are returned when
+available from the trip record.
+
+```http
+GET /trips?status=PAST&from=2030-01-01T08:00:00Z&to=2030-01-08T08:00:00Z&hubId=4&page=0&size=20
+Cookie: JSESSIONID=<session-id>
+```
+
+Example response:
+
+```json
+{
+  "content": [
+    {
+      "id": 42,
+      "status": "PAST",
+      "vehicleId": 10,
+      "vehicleName": "Cargo Bike",
+      "vehicleCode": "MT-CB-01",
+      "hubId": 4,
+      "hubName": "Parque Central",
+      "startAt": "2030-01-05T10:00:00Z",
+      "endAt": "2030-01-05T11:00:00Z",
+      "depositCharge": 12.5,
+      "overtimeCharge": 7.25,
+      "totalCharge": 19.75
+    }
+  ],
+  "page": 0,
+  "size": 20,
+  "totalElements": 1,
+  "totalPages": 1
+}
 ```
 
 ### View reservation details
