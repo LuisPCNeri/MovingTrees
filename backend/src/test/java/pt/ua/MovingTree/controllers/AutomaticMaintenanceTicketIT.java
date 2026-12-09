@@ -3,6 +3,9 @@ package pt.ua.MovingTree.controllers;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
@@ -20,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.TestPropertySource;
@@ -31,6 +35,7 @@ import pt.ua.MovingTree.domain.TelemetryEvent;
 import pt.ua.MovingTree.enums.AppUserRole;
 import pt.ua.MovingTree.enums.TelemetryEventType;
 import pt.ua.MovingTree.security.HttpSessionCallerContext;
+import pt.ua.MovingTree.services.BatteryTelemetryStore;
 import pt.ua.MovingTree.services.telemetry.TelemetryEventProcessor;
 import pt.ua.MovingTree.support.PostgresIntegrationTest;
 
@@ -50,6 +55,8 @@ class AutomaticMaintenanceTicketIT extends PostgresIntegrationTest {
     private JdbcTemplate jdbc;
     @Autowired
     private ObjectMapper objectMapper;
+    @Autowired
+    private BatteryTelemetryStore batteryTelemetryStore;
 
     @Test
     @DisplayName("Links repeated faults to one open ticket and creates a ticket for a different fault")
@@ -93,6 +100,18 @@ class AutomaticMaintenanceTicketIT extends PostgresIntegrationTest {
         assertEquals("FAULT", linkedEvents.getFirst().path("telemetryEventType").asString());
         assertEquals("motor_overheat", linkedEvents.getFirst().path("faultType").asString());
         assertEquals("critical", linkedEvents.getLast().path("faultSeverity").asString());
+
+        MvcResult summaries = mockMvc.perform(get("/tickets").session(operatorSession(fixture)))
+                .andExpect(status().isOk())
+                .andReturn();
+        boolean sourceVisibleInList = false;
+        for (JsonNode ticket : objectMapper.readTree(summaries.getResponse().getContentAsString()).path("content")) {
+            if (ticket.path("id").asLong() == motorTicketId) {
+                assertEquals("TELEMETRY", ticket.path("source").asString());
+                sourceVisibleInList = true;
+            }
+        }
+        assertTrue(sourceVisibleInList);
     }
 
     @Test
@@ -132,6 +151,63 @@ class AutomaticMaintenanceTicketIT extends PostgresIntegrationTest {
         }
     }
 
+    @Test
+    @DisplayName("Blocks reservations while an automatic ticket is open and allows them after it is closed")
+    @Requirement("MT-49")
+    void blocksReservationsUntilAutomaticTicketIsClosed() throws Exception {
+        Fixture fixture = fixture("automatic-ticket-blocker");
+        batteryTelemetryStore.update(
+                fixture.municipalityName(), fixture.serial(), 80.0, Instant.now().minusSeconds(1));
+        long ticketId = createFaultTicket(fixture, "brake_failure", "critical", Instant.now().minusSeconds(2));
+        Instant start = Instant.now().plusSeconds(7_200).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        String reservationRequest = """
+                {"vehicleId":%d,"startAt":"%s","endAt":"%s"}
+                """.formatted(fixture.vehicleId(), start, start.plusSeconds(3_600));
+
+        mockMvc.perform(post("/reservations")
+                        .session(fieldWorkerSession(fixture))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(reservationRequest))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.fieldErrors.reason")
+                        .value("Maintenance rule violated: vehicle has an open maintenance ticket"));
+
+        advanceTicket(fixture, ticketId, "IN_PROGRESS");
+        advanceTicket(fixture, ticketId, "RESOLVED");
+        advanceTicket(fixture, ticketId, "CLOSED");
+
+        mockMvc.perform(post("/reservations")
+                        .session(fieldWorkerSession(fixture))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(reservationRequest))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("CONFIRMED"));
+    }
+
+    @Test
+    @DisplayName("Restricts automatic ticket management to operators in the vehicle's municipality")
+    @Requirement("MT-49")
+    void restrictsTicketManagementToItsMunicipality() throws Exception {
+        Fixture owner = fixture("automatic-ticket-owner");
+        Fixture foreignOperator = fixture("automatic-ticket-foreign");
+        long ticketId = createFaultTicket(owner, "motor_overheat", "critical", Instant.now().minusSeconds(2));
+
+        mockMvc.perform(get("/tickets/{id}", ticketId).session(operatorSession(foreignOperator)))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(patch("/tickets/{id}/status", ticketId)
+                        .session(operatorSession(foreignOperator))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"IN_PROGRESS\"}"))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(patch("/tickets/{id}/status", ticketId)
+                        .session(operatorSession(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"IN_PROGRESS\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("IN_PROGRESS"));
+    }
+
     private boolean acceptWhenReleased(
             TelemetryEvent event, CountDownLatch ready, CountDownLatch start) throws Exception {
         ready.countDown();
@@ -139,6 +215,21 @@ class AutomaticMaintenanceTicketIT extends PostgresIntegrationTest {
             throw new IllegalStateException("Start signal was not released");
         }
         return processor.accept(event);
+    }
+
+    private long createFaultTicket(Fixture fixture, String type, String severity, Instant eventTime) {
+        assertTrue(processor.accept(fault(fixture, type, severity, eventTime)));
+        return jdbc.queryForObject("""
+                select id from maintenance_ticket where vehicle_id = ? and type = ?
+                """, Long.class, fixture.vehicleId(), type);
+    }
+
+    private void advanceTicket(Fixture fixture, long ticketId, String status) throws Exception {
+        mockMvc.perform(patch("/tickets/{id}/status", ticketId)
+                        .session(operatorSession(fixture))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"" + status + "\"}"))
+                .andExpect(status().isOk());
     }
 
     private TelemetryEvent fault(Fixture fixture, String type, String severity, Instant eventTime) {
@@ -174,7 +265,11 @@ class AutomaticMaintenanceTicketIT extends PostgresIntegrationTest {
                 insert into app_user (municipality_id, team_id, name, username, password_hash, role, status)
                 values (?, ?, ?, ?, 'hash', 'FLEET_OPERATOR', 'ACTIVE') returning id
                 """, Long.class, municipalityId, teamId, "Operator " + suffix, suffix);
-        return new Fixture(municipalityId, suffix, serial, vehicleId, operatorId);
+        long workerId = jdbc.queryForObject("""
+                insert into app_user (municipality_id, team_id, name, username, password_hash, role, status)
+                values (?, ?, ?, ?, 'hash', 'FIELD_WORKER', 'ACTIVE') returning id
+                """, Long.class, municipalityId, teamId, "Worker " + suffix, suffix + "-worker");
+        return new Fixture(municipalityId, suffix, serial, vehicleId, operatorId, workerId);
     }
 
     private MockHttpSession operatorSession(Fixture fixture) {
@@ -185,7 +280,20 @@ class AutomaticMaintenanceTicketIT extends PostgresIntegrationTest {
         return session;
     }
 
+    private MockHttpSession fieldWorkerSession(Fixture fixture) {
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute(HttpSessionCallerContext.MUNICIPALITY_ID_ATTRIBUTE, fixture.municipalityId());
+        session.setAttribute(HttpSessionCallerContext.USER_ID_ATTRIBUTE, fixture.workerId());
+        session.setAttribute(HttpSessionCallerContext.ROLE_ATTRIBUTE, AppUserRole.FIELD_WORKER);
+        return session;
+    }
+
     private record Fixture(
-            long municipalityId, String municipalityName, String serial, long vehicleId, long operatorId) {
+            long municipalityId,
+            String municipalityName,
+            String serial,
+            long vehicleId,
+            long operatorId,
+            long workerId) {
     }
 }

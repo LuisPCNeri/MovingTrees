@@ -20,6 +20,7 @@ import pt.ua.MovingTree.entities.Reservation;
 import pt.ua.MovingTree.entities.Vehicle;
 import pt.ua.MovingTree.enums.AppUserRole;
 import pt.ua.MovingTree.enums.AppUserStatus;
+import pt.ua.MovingTree.enums.MaintenanceTicketStatus;
 import pt.ua.MovingTree.enums.ReservationStatus;
 import pt.ua.MovingTree.enums.VehicleStatus;
 import pt.ua.MovingTree.exceptions.ForbiddenOperationException;
@@ -28,8 +29,10 @@ import pt.ua.MovingTree.exceptions.InvalidReservationPeriodException;
 import pt.ua.MovingTree.exceptions.ReservationConflictException;
 import pt.ua.MovingTree.exceptions.ReservationNotCancellableException;
 import pt.ua.MovingTree.exceptions.ReservationNotFoundException;
+import pt.ua.MovingTree.exceptions.ReservationRuleViolationException;
 import pt.ua.MovingTree.exceptions.VehicleNotFoundException;
 import pt.ua.MovingTree.repositories.AppUserRepository;
+import pt.ua.MovingTree.repositories.MaintenanceTicketRepository;
 import pt.ua.MovingTree.repositories.ReservationRepository;
 import pt.ua.MovingTree.repositories.TeamVehicleTypeRestrictionRepository;
 import pt.ua.MovingTree.repositories.VehicleRepository;
@@ -47,6 +50,7 @@ public class ReservationService {
     private final ReservationRepository reservationRepository;
     private final VehicleRepository vehicleRepository;
     private final AppUserRepository userRepository;
+    private final MaintenanceTicketRepository maintenanceTicketRepository;
     private final TeamVehicleTypeRestrictionRepository restrictionRepository;
     private final CallerGuard callerGuard;
     private final ReservationValidator reservationValidator;
@@ -61,6 +65,7 @@ public class ReservationService {
             ReservationRepository reservationRepository,
             VehicleRepository vehicleRepository,
             AppUserRepository userRepository,
+            MaintenanceTicketRepository maintenanceTicketRepository,
             TeamVehicleTypeRestrictionRepository restrictionRepository,
             CallerGuard callerGuard,
             ReservationValidator reservationValidator,
@@ -73,6 +78,7 @@ public class ReservationService {
         this.reservationRepository = reservationRepository;
         this.vehicleRepository = vehicleRepository;
         this.userRepository = userRepository;
+        this.maintenanceTicketRepository = maintenanceTicketRepository;
         this.restrictionRepository = restrictionRepository;
         this.callerGuard = callerGuard;
         this.reservationValidator = reservationValidator;
@@ -212,6 +218,12 @@ public class ReservationService {
                 period,
                 maxDurationMinutes,
                 minBatteryPercent);
+
+        if (maintenanceTicketRepository.existsByVehicle_IdAndStatusNot(
+                vehicle.getId(), MaintenanceTicketStatus.CLOSED)) {
+            throw new ReservationRuleViolationException(
+                    "Maintenance", "vehicle has an open maintenance ticket");
+        }
 
         if (reservationRepository.existsOverlapping(
                 vehicle.getId(), period.startAt(), period.endAt(), ACTIVE_STATUSES)) {

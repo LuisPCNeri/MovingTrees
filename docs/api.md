@@ -1406,6 +1406,17 @@ directory in the `ticket_photos` volume. The backend accepts request bodies up
 to 6 MiB to allow multipart overhead; the NGINX proxy returns `413 Payload Too
 Large` with a JSON error for requests exceeding that limit.
 
+Telemetry `FAULT` events automatically create tickets with source `TELEMETRY`.
+Fault codes map to the matching ticket type, the event severity is preserved,
+and the deadline uses the municipality's SLA for that severity. Repeated events
+for an open vehicle/fault ticket are linked to its history; a higher severity
+promotes the ticket without extending its existing deadline. A different fault
+creates a separate ticket.
+
+Any maintenance ticket whose status is not `CLOSED` blocks new reservations for
+its vehicle. Closing the ticket removes that blocker; the remaining reservation
+rules still apply.
+
 ```json
 {
   "vehicleId": 10,
