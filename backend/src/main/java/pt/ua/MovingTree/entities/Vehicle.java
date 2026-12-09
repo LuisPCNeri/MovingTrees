@@ -11,6 +11,8 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import java.time.Instant;
+import pt.ua.MovingTree.enums.TelemetryEventType;
 import pt.ua.MovingTree.enums.VehicleStatus;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -57,6 +59,34 @@ public class Vehicle {
     @JoinColumn(name = "municipality_id", nullable = false, updatable = false)
     private Municipality municipality;
 
+    @Column(name = "last_seen_at")
+    private Instant lastSeenAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "last_event_type", length = 20)
+    private TelemetryEventType lastEventType;
+
+    @Column(name = "gps_latitude")
+    private Double gpsLatitude;
+
+    @Column(name = "gps_longitude")
+    private Double gpsLongitude;
+
+    @Column(name = "gps_hub_id", length = 100)
+    private String gpsHubId;
+
+    @Column(name = "gps_moving")
+    private Boolean gpsMoving;
+
+    @Column(name = "locked")
+    private Boolean locked;
+
+    @Column(name = "last_fault_type", length = 50)
+    private String lastFaultType;
+
+    @Column(name = "last_fault_severity", length = 20)
+    private String lastFaultSeverity;
+
     public Vehicle(String uniqueSerial, VehicleType vehicleType, Hub hub, VehicleStatus status, Municipality municipality) {
         this.uniqueSerial = uniqueSerial;
         this.vehicleType = vehicleType;
@@ -101,5 +131,31 @@ public class Vehicle {
 
     public void changeStatus(VehicleStatus status) {
         this.status = status;
+    }
+
+    public void markTelemetrySeen(Instant seenAt, TelemetryEventType eventType) {
+        this.lastSeenAt = seenAt;
+        this.lastEventType = eventType;
+    }
+
+    public void updateTelemetryBattery(double batteryPercent) {
+        this.batteryPercent = batteryPercent;
+    }
+
+    public void updateTelemetryLocation(
+            double latitude, double longitude, String hubId, boolean moving) {
+        this.gpsLatitude = latitude;
+        this.gpsLongitude = longitude;
+        this.gpsHubId = hubId;
+        this.gpsMoving = moving;
+    }
+
+    public void updateTelemetryLock(boolean locked) {
+        this.locked = locked;
+    }
+
+    public void updateTelemetryFault(String faultType, String severity) {
+        this.lastFaultType = faultType;
+        this.lastFaultSeverity = severity;
     }
 }
