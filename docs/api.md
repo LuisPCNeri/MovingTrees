@@ -206,6 +206,7 @@ Errors use this response body:
 | `POST` | `/tickets` | Create a maintenance ticket for a vehicle in the operator's municipality | `201` |
 | `GET` | `/tickets` | List maintenance tickets in the operator's municipality with optional filters and paging | `200` |
 | `GET` | `/tickets/{id}` | View ticket details and its chronological history | `200` |
+| `GET` | `/technicians` | List active technicians in the operator's municipality for assignment | `200` |
 
 ## Hubs
 
@@ -1306,3 +1307,6 @@ tickets whose deadline has not passed and closed tickets.
 
 `GET /tickets/{id}` returns the ticket and its complete chronological history.
 A ticket outside the caller's municipality is returned as `404 Not Found`.
+
+`GET /technicians` is available to fleet operators and returns active
+`FIELD_TECHNICIAN` users from their municipality, ordered by name.
