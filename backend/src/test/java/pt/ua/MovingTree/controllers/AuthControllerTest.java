@@ -70,6 +70,8 @@ class AuthControllerTest {
         assertEquals(17L, session.getAttribute(HttpSessionCallerContext.USER_ID_ATTRIBUTE));
         assertEquals(AppUserRole.FIELD_WORKER, session.getAttribute(HttpSessionCallerContext.ROLE_ATTRIBUTE));
         assertEquals(23L, session.getAttribute(HttpSessionCallerContext.MUNICIPALITY_ID_ATTRIBUTE));
+        assertEquals(41L, session.getAttribute(HttpSessionCallerContext.TEAM_ID_ATTRIBUTE));
+        assertEquals(41L, new HttpSessionCallerContext(result.getRequest()).teamId());
         verify(userSignInService).signIn("paulo@example.test", "correct-password");
     }
 

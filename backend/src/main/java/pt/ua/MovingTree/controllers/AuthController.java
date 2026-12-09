@@ -34,6 +34,7 @@ public class AuthController {
         session.setAttribute(HttpSessionCallerContext.USER_ID_ATTRIBUTE, uRep.id());
         session.setAttribute(HttpSessionCallerContext.ROLE_ATTRIBUTE, uRep.role());
         session.setAttribute(HttpSessionCallerContext.MUNICIPALITY_ID_ATTRIBUTE, uRep.municipalityId());
+        session.setAttribute(HttpSessionCallerContext.TEAM_ID_ATTRIBUTE, uRep.teamId());
 
         return ResponseEntity.ok(uRep);
     }
