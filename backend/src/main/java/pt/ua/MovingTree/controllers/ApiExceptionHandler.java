@@ -34,6 +34,7 @@ import pt.ua.MovingTree.exceptions.SameHubTransferException;
 import pt.ua.MovingTree.exceptions.VehicleNotFoundException;
 import pt.ua.MovingTree.exceptions.VehicleInUseException;
 import pt.ua.MovingTree.exceptions.InvalidReservationPeriodException;
+import pt.ua.MovingTree.exceptions.InvalidTripFilterException;
 import pt.ua.MovingTree.exceptions.ReservationConflictException;
 import pt.ua.MovingTree.exceptions.ReservationNotCancellableException;
 import pt.ua.MovingTree.exceptions.ReservationNotFoundException;
@@ -65,6 +66,12 @@ public class ApiExceptionHandler {
     @ExceptionHandler(InvalidPagingException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ApiError handleInvalidPaging(InvalidPagingException exception) {
+        return ApiError.of(exception.getMessage());
+    }
+
+    @ExceptionHandler(InvalidTripFilterException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ApiError handleInvalidTripFilter(InvalidTripFilterException exception) {
         return ApiError.of(exception.getMessage());
     }
 

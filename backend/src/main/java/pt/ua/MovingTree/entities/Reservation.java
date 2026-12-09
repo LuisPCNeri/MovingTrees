@@ -11,6 +11,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
+import java.math.BigDecimal;
 import java.time.Instant;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -67,6 +68,12 @@ public class Reservation {
 
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private Instant createdAt;
+
+    @Column(name = "deposit_charge", nullable = false)
+    private BigDecimal depositCharge;
+
+    @Column(name = "overtime_charge", nullable = false)
+    private BigDecimal overtimeCharge;
 
     public Reservation(
             Municipality municipality,

@@ -42,6 +42,15 @@ public class CallerGuard {
         return callerContext.municipalityId();
     }
 
+    public CallerIdentity requireFieldWorkerTripViewer() {
+        Long municipalityId = callerContext.municipalityId();
+        Long userId = callerContext.userId();
+        if (callerContext.role() != AppUserRole.FIELD_WORKER || municipalityId == null || userId == null) {
+            throw new ForbiddenOperationException("Only field workers can view their trips");
+        }
+        return new CallerIdentity(municipalityId, AppUserRole.FIELD_WORKER, userId);
+    }
+
     public Long requireCallerUserId() {
         Long userId = callerContext.userId();
         if (userId == null) {
