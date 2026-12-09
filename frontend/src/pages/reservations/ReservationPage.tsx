@@ -1,29 +1,47 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { FieldWorkerLayout } from '../../components/AdminLayout'
+import { Breadcrumb } from '../../components/Details'
+import { ReservationStatusBadge } from '../../components/ReservationStatusBadge'
 import { ReservationSummary } from '../../components/ReservationSummary'
-import { RESERVATION_OUTCOMES, type Reservation } from '../../api/reservations'
+import { StatusHistory } from '../../components/StatusHistory'
+import { useLoad } from '../../components/useLoad'
+import { RESERVATION_OUTCOMES, getReservation, listReservationHistory, type Reservation } from '../../api/reservations'
 import { dateTime, time } from '../../format'
 
 const CARD = 'mt-6 max-w-2xl rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6'
 
-// TODO: load the reservation with GET /reservations/{id} once the backend has it
-export function ReservationPage({ id, reservation }: { id: string; reservation?: Reservation }) {
+export function ReservationPage({ id }: { id: string }) {
+  const { data: reservation, error } = useLoad(useCallback((signal: AbortSignal) => getReservation(id, signal), [id]))
+  // 400 = id is not a number, 404 = missing or from another municipality
+  const notFound = error?.status === 404 || error?.status === 400
+
   return (
     <FieldWorkerLayout active="My reservations" breadcrumb="Field worker / My reservations">
-      <h1 className="text-3xl font-bold tracking-tight">Reservation</h1>
-      <nav aria-label="Breadcrumb" className="mt-3 text-sm text-slate-600">
-        My reservations <span aria-hidden>/</span> <span aria-current="page">{reservation?.vehicleCode ?? id}</span>
-      </nav>
+      <h1 className="text-3xl font-bold tracking-tight">{notFound ? 'Reservation not found' : 'Reservation'}</h1>
+      <Breadcrumb href="/reservations" parent="My reservations" current={reservation?.vehicleCode ?? id} />
 
       {reservation ? (
-        <ReservationCard reservation={reservation} />
+        <>
+          <ReservationCard reservation={reservation} />
+          <section aria-labelledby="history" className={CARD}>
+            <h2 id="history" className="text-lg font-semibold">
+              History
+            </h2>
+            <ReservationHistory reservationId={reservation.id} />
+          </section>
+        </>
       ) : (
-        <p role="status" className={`${CARD} text-sm text-slate-600`}>
-          Reservation details are not available yet.
+        <p role={error ? 'alert' : 'status'} className={`${CARD} text-sm text-slate-600`}>
+          {notFound ? 'This reservation does not exist or is not yours.' : (error?.message ?? 'Loading…')}
         </p>
       )}
     </FieldWorkerLayout>
   )
+}
+
+function ReservationHistory({ reservationId }: { reservationId: number }) {
+  const load = useCallback((page: number, signal: AbortSignal) => listReservationHistory(reservationId, page, signal), [reservationId])
+  return <StatusHistory load={load} entry={(change) => <ReservationStatusBadge status={change.status} />} />
 }
 
 function ReservationCard({ reservation: r }: { reservation: Reservation }) {
