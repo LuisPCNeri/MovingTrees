@@ -1,6 +1,7 @@
 package pt.ua.MovingTree.controllers;
 
 import jakarta.validation.Valid;
+import java.time.Instant;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -41,9 +42,11 @@ public class ReservationsController {
     @GetMapping
     public PagedResponse<ReservationResponse> listMine(
             @RequestParam(required = false) ReservationStatus status,
+            @RequestParam(required = false) Instant from,
+            @RequestParam(required = false) Instant to,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return reservationService.listMine(status, page, size);
+        return reservationService.listMine(status, from, to, page, size);
     }
 
     @GetMapping("/{id}")

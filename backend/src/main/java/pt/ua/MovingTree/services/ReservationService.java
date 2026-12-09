@@ -41,6 +41,8 @@ public class ReservationService {
     public static final int MAX_PAGE_SIZE = 100;
     private static final List<ReservationStatus> ACTIVE_STATUSES =
             List.of(ReservationStatus.CONFIRMED, ReservationStatus.IN_PROGRESS);
+    private static final Instant PERIOD_START = Instant.EPOCH;
+    private static final Instant PERIOD_END = Instant.parse("9999-12-31T23:59:59Z");
 
     private final ReservationRepository reservationRepository;
     private final VehicleRepository vehicleRepository;
@@ -100,21 +102,28 @@ public class ReservationService {
     }
 
     @Transactional(readOnly = true)
-    public PagedResponse<ReservationResponse> listMine(ReservationStatus status, int page, int size) {
+    public PagedResponse<ReservationResponse> listMine(
+            ReservationStatus status, Instant from, Instant to, int page, int size) {
         if (page < 0) {
             throw new InvalidPagingException("page must be greater than or equal to 0");
         }
         if (size < 1 || size > MAX_PAGE_SIZE) {
             throw new InvalidPagingException("size must be between 1 and " + MAX_PAGE_SIZE);
         }
-        Long municipalityId = callerGuard.requireFieldWorker();
-        Long userId = callerGuard.requireCallerUserId();
+        if (from != null && to != null && !from.isBefore(to)) {
+            throw new InvalidReservationPeriodException("Reservation period from must be before to");
+        }
+        CallerGuard.CallerIdentity caller = callerGuard.requireReservationViewer();
+        List<ReservationStatus> statuses =
+                status == null ? List.of(ReservationStatus.values()) : List.of(status);
+        Instant effectiveFrom = from == null ? PERIOD_START : from;
+        Instant effectiveTo = to == null ? PERIOD_END : to;
         PageRequest pageRequest = PageRequest.of(page, size);
-        Page<Reservation> reservations = status == null
-                ? reservationRepository.findAllByMunicipality_IdAndUser_IdOrderByStartAtDescIdDesc(
-                        municipalityId, userId, pageRequest)
-                : reservationRepository.findAllByMunicipality_IdAndUser_IdAndStatusOrderByStartAtDescIdDesc(
-                        municipalityId, userId, status, pageRequest);
+        Page<Reservation> reservations = caller.role() == AppUserRole.FIELD_WORKER
+                ? reservationRepository.findOwnForCaller(
+                        caller.municipalityId(), caller.userId(), statuses, effectiveFrom, effectiveTo, pageRequest)
+                : reservationRepository.findMunicipalityForCaller(
+                        caller.municipalityId(), statuses, effectiveFrom, effectiveTo, pageRequest);
         return PagedResponse.from(reservations.map(ReservationResponse::from));
     }
 

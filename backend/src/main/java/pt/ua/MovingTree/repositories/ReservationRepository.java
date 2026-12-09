@@ -66,12 +66,38 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
     Optional<Reservation> findWithDetailsByIdAndMunicipality_Id(Long id, Long municipalityId);
 
     @EntityGraph(attributePaths = {"vehicle", "vehicle.vehicleType", "vehicle.hub", "user", "team"})
-    Page<Reservation> findAllByMunicipality_IdAndUser_IdOrderByStartAtDescIdDesc(
-            Long municipalityId, Long userId, Pageable pageable);
+    @Query("""
+            select r from Reservation r
+            where r.municipality.id = :municipalityId
+              and r.user.id = :userId
+              and r.status in :statuses
+              and r.endAt > :from
+              and r.startAt < :to
+            order by r.startAt desc, r.id desc
+            """)
+    Page<Reservation> findOwnForCaller(
+            @Param("municipalityId") Long municipalityId,
+            @Param("userId") Long userId,
+            @Param("statuses") List<ReservationStatus> statuses,
+            @Param("from") Instant from,
+            @Param("to") Instant to,
+            Pageable pageable);
 
     @EntityGraph(attributePaths = {"vehicle", "vehicle.vehicleType", "vehicle.hub", "user", "team"})
-    Page<Reservation> findAllByMunicipality_IdAndUser_IdAndStatusOrderByStartAtDescIdDesc(
-            Long municipalityId, Long userId, ReservationStatus status, Pageable pageable);
+    @Query("""
+            select r from Reservation r
+            where r.municipality.id = :municipalityId
+              and r.status in :statuses
+              and r.endAt > :from
+              and r.startAt < :to
+            order by r.startAt desc, r.id desc
+            """)
+    Page<Reservation> findMunicipalityForCaller(
+            @Param("municipalityId") Long municipalityId,
+            @Param("statuses") List<ReservationStatus> statuses,
+            @Param("from") Instant from,
+            @Param("to") Instant to,
+            Pageable pageable);
 
     @Query("""
             select new pt.ua.MovingTree.domain.ReservationPeriod(r.startAt, r.endAt)
