@@ -45,7 +45,11 @@ describe('ReservationPage', () => {
     render(<ReservationPage id="42" />)
     expect(screen.getByText('Field worker').tagName).toBe('P')
     expect(screen.getByText('My reservations', { selector: '[aria-current="page"]' })).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'My reservations' }).getAttribute('href')).toBe('/reservations')
+    expect(
+      within(screen.getByRole('navigation', { name: 'Breadcrumb' }))
+        .getByRole('link', { name: 'My reservations' })
+        .getAttribute('href'),
+    ).toBe('/reservations')
     await screen.findByRole('article')
     expect(fetch.mock.calls[0][0]).toBe('/api/reservations/42')
   })

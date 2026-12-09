@@ -1,6 +1,5 @@
 import { Leaf } from 'lucide-react'
 
-// shortcut: there is no login page yet, point non-administrators to it once it exists
 export function ForbiddenPage() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-canvas p-4 text-slate-900">
@@ -10,7 +9,10 @@ export function ForbiddenPage() {
           MovingTrees
         </p>
         <h1 className="mt-6 text-2xl font-bold tracking-tight">Access restricted</h1>
-        <p className="mt-3 text-sm text-slate-600">This area is only available to municipal administrators.</p>
+        <p className="mt-3 text-sm text-slate-600">Your account can't open this page, or your session has ended.</p>
+        <a href="/" className="mt-6 inline-block text-sm font-semibold text-brand hover:underline">
+          Sign in with another account
+        </a>
       </div>
     </main>
   )

@@ -1,6 +1,8 @@
 import { useState, type ComponentProps, type FormEvent } from 'react'
 import { ArrowRight, Bike, CalendarDays, Eye, EyeOff, Leaf, Lock, Mail, MapPin, ShieldCheck, type LucideIcon } from 'lucide-react'
-import { Field } from '../components/form'
+import { Banner, Field } from '../components/form'
+import { HOME, logIn } from '../api/auth'
+import type { ApiError } from '../api/users'
 
 const STEPS: [LucideIcon, string, string][] = [
   [CalendarDays, 'Reserve', 'Book a cargo bike or scooter before your shift.'],
@@ -20,19 +22,32 @@ const RINGS = [
 ]
 
 export function LoginPage() {
-  const [submitted, setSubmitted] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
 
-  function onSubmit(e: FormEvent) {
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    // shortcut: no sign-in endpoint yet, call it here once the backend has one
-    setSubmitted(true)
+    const form = new FormData(e.currentTarget)
+    setBusy(true)
+    try {
+      const session = await logIn(String(form.get('email')).trim(), String(form.get('password')))
+      const home = HOME[session.role]
+      if (home) location.assign(home)
+      else setNotice(`Signed in as ${session.name}. There are no pages for your role here yet.`)
+    } catch (err) {
+      // 401 covers a wrong email or password and an inactive account alike, so say no more than that
+      const { status, message } = err as ApiError
+      setError(status === 401 ? 'Wrong email or password, or the account is not active.' : message)
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
     <div className="grid min-h-screen bg-canvas text-slate-900 lg:grid-cols-[1.15fr_1fr]">
       <Hero />
-
 
       <main className="flex items-center justify-center px-5 py-12 sm:px-10">
         <div className="w-full max-w-md rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgb(15_23_42/0.04),0_12px_32px_-12px_rgb(27_94_52/0.18)] sm:p-9">
@@ -43,7 +58,14 @@ export function LoginPage() {
           <h2 className="mt-5 text-3xl font-bold tracking-tight">Sign in</h2>
           <p className="mt-2 text-sm text-slate-600">Use the work email your municipality registered for you.</p>
 
-          <form onSubmit={onSubmit} onChange={() => setSubmitted(false)} className="mt-8 grid gap-5">
+          <form
+            onSubmit={(e) => void onSubmit(e)}
+            onChange={() => {
+              setError(null)
+              setNotice(null)
+            }}
+            className="mt-8 grid gap-5"
+          >
             <Field label="Work email">
               <IconInput icon={Mail} name="email" type="email" required autoComplete="username" placeholder="name@municipality.pt" />
             </Field>
@@ -61,25 +83,26 @@ export function LoginPage() {
               </IconInput>
             </Field>
 
-            {submitted && (
+            {error && <Banner tone="error">{error}</Banner>}
+            {notice && (
               <p role="status" className="flex gap-2.5 rounded-xl border border-brand/20 bg-mint/20 px-4 py-3 text-sm text-forest">
                 <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
-                Sign-in is not available yet. Your municipality will let you know when access opens.
+                {notice}
               </p>
             )}
 
             <button
               type="submit"
-              className="group mt-2 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand text-sm font-semibold text-white shadow-sm transition-colors hover:bg-forest focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:ring-offset-2 focus-visible:outline-none"
+              disabled={busy}
+              className="group mt-2 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand text-sm font-semibold text-white shadow-sm transition-colors hover:bg-forest focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-wait disabled:opacity-60"
             >
-              Sign in
+              {busy ? 'Signing in…' : 'Sign in'}
               <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
             </button>
           </form>
 
           <p className="mt-8 rounded-xl bg-slate-50 px-4 py-3 text-xs leading-relaxed text-slate-600">
-            <span className="font-medium text-slate-800">No account?</span> Access is created by your municipality&apos;s
-            administrators.
+            <span className="font-medium text-slate-800">No account?</span> Access is created by your municipality&apos;s administrators.
           </p>
         </div>
       </main>

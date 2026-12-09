@@ -1,9 +1,8 @@
 import { AdminLayout } from '../../components/AdminLayout'
-import { VehicleForm, type Hub } from '../../components/VehicleForm'
+import { VehicleForm } from '../../components/VehicleForm'
 import { createVehicle } from '../../api/fleetVehicles'
 
-// TODO: load the hubs from GET /hubs once the backend has it
-export function NewVehiclePage({ hubs }: { hubs?: Hub[] }) {
+export function NewVehiclePage() {
   return (
     <AdminLayout active="Vehicles" breadcrumb="Municipality / Vehicles">
       <h1 className="text-3xl font-bold tracking-tight">Register vehicle</h1>
@@ -16,7 +15,6 @@ export function NewVehiclePage({ hubs }: { hubs?: Hub[] }) {
       </nav>
 
       <VehicleForm
-        hubs={hubs}
         onSave={async (fields) => {
           await createVehicle(fields)
           location.assign('/fleet/vehicles')

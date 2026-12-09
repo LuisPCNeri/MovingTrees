@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { mockApi } from '../../test/mockApi'
 import type { Booking, ReservationRules, Vehicle } from '../../api/vehicles'
 import { ReserveVehiclePage } from './ReserveVehiclePage'
 
@@ -27,15 +28,43 @@ const bookedSoon = (): Booking => ({
   startAt: new Date(Date.now() + 30 * 60_000).toISOString(),
   endAt: new Date(Date.now() + 60 * 60_000).toISOString(),
 })
-const tricycle: Vehicle = { ...vehicle, id: 9, code: 'MT-027', name: 'Electric tricycle', type: 'Tricycle', batteryPercent: 68, rangeKm: 30 }
+const tricycle: Vehicle = {
+  ...vehicle,
+  id: 9,
+  code: 'MT-027',
+  name: 'Electric tricycle',
+  type: 'Tricycle',
+  batteryPercent: 68,
+  rangeKm: 30,
+}
 
-afterEach(cleanup)
+// GET /vehicles/7/availability answers `bookings`; POST /reservations(/immediate) answers `reply`
+const mockReserve = (bookings: Booking[] = [], reply: [number, unknown] = [201, { id: 42 }]) =>
+  mockApi((_, init) => (init?.method === 'POST' ? reply : [200, { vehicleId: 7, from: '', to: '', bookedIntervals: bookings }]))
+const posted = (fetch: ReturnType<typeof mockApi>) =>
+  fetch.mock.calls.filter(([, init]) => init?.method === 'POST').map(([url, init]) => [url, JSON.parse(String(init?.body))])
+
+/** Renders the page and waits for the booked periods to arrive. */
+async function open(props: Partial<Parameters<typeof ReserveVehiclePage>[0]>, bookings: Booking[] = [], reply?: [number, unknown]) {
+  const fetch = mockReserve(bookings, reply)
+  render(<ReserveVehiclePage id="7" vehicle={vehicle} rules={rules} {...props} />)
+  await waitFor(() => expect(fetch).toHaveBeenCalled())
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+  return fetch
+}
+
+beforeEach(() => {
+  mockReserve()
+})
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 const modeButton = (name: string) => screen.getByRole('button', { name })
 const input = (label: string | RegExp) => screen.getByLabelText(label) as HTMLInputElement
 const submit = () => screen.getByRole('button', { name: /reservation/i }) as HTMLButtonElement
-const option = (label: string, value: string) =>
-  [...(input(label) as unknown as HTMLSelectElement).options].find((o) => o.value === value)!
+const option = (label: string, value: string) => [...(input(label) as unknown as HTMLSelectElement).options].find((o) => o.value === value)!
 const change = (label: string | RegExp, value: string) => fireEvent.change(input(label), { target: { value } })
 
 // sets the immediate return a number of minutes after the collection time
@@ -55,7 +84,14 @@ describe('ReserveVehiclePage', () => {
   it('says the vehicle details are not available while there is no vehicle to show', () => {
     render(<ReserveVehiclePage id="7" />)
     expect(screen.getByRole('status').textContent).toBe('Vehicle details are not available yet.')
-    expect(submit().disabled).toBe(true)
+  })
+
+  it('asks for the booked periods of the next 30 days', async () => {
+    const fetch = await open({})
+    const url = new URL(String(fetch.mock.calls[0][0]), 'http://x')
+    expect(url.pathname).toBe('/api/vehicles/7/availability')
+    const days = (Date.parse(url.searchParams.get('to')!) - Date.parse(url.searchParams.get('from')!)) / 86_400_000
+    expect(days).toBe(30)
   })
 
   it('starts as an immediate reservation collected now', () => {
@@ -118,8 +154,8 @@ describe('ReserveVehiclePage', () => {
     expect(submit().disabled).toBe(true)
   })
 
-  it('disables the booked slots and lists the booked periods of the day', { meta: { requirements: ['MT-37'] } }, () => {
-    render(<ReserveVehiclePage id="7" vehicle={vehicle} rules={rules} booked={booked} />)
+  it('disables the booked slots and lists the booked periods of the day', { meta: { requirements: ['MT-37'] } }, async () => {
+    await open({}, booked)
     fireEvent.click(modeButton('Scheduled'))
     change('Collection date', '2030-11-23')
 
@@ -135,8 +171,8 @@ describe('ReserveVehiclePage', () => {
     expect(option('End time', '08:30')).toBeUndefined()
   })
 
-  it('does not list bookings from other days', () => {
-    render(<ReserveVehiclePage id="7" vehicle={vehicle} rules={rules} booked={booked} />)
+  it('does not list bookings from other days', async () => {
+    await open({}, booked)
     fireEvent.click(modeButton('Scheduled'))
     change('Collection date', '2030-11-24')
 
@@ -144,8 +180,8 @@ describe('ReserveVehiclePage', () => {
     expect(option('Start time', '10:00').disabled).toBe(false)
   })
 
-  it('explains why an immediate return that runs into a booking is unavailable', { meta: { requirements: ['MT-37'] } }, () => {
-    render(<ReserveVehiclePage id="7" vehicle={vehicle} rules={rules} booked={[bookedSoon()]} />)
+  it('explains why an immediate return that runs into a booking is unavailable', { meta: { requirements: ['MT-37'] } }, async () => {
+    await open({}, [bookedSoon()])
     returnAfter(90)
 
     const alert = screen.getByRole('alert')
@@ -154,19 +190,44 @@ describe('ReserveVehiclePage', () => {
     expect(submit().disabled).toBe(true)
   })
 
-  it('sends the chosen period and confirms the reservation', { meta: { requirements: ['MT-37'] } }, async () => {
-    const onReserve = vi.fn().mockResolvedValue({})
-    render(<ReserveVehiclePage id="7" vehicle={vehicle} rules={rules} onReserve={onReserve} />)
+  it('sends the scheduled period and opens the new reservation', { meta: { requirements: ['MT-37'] } }, async () => {
+    const assign = vi.fn()
+    vi.stubGlobal('location', { assign })
+    const fetch = await open({})
     schedule('09:45', '11:00')
     fireEvent.click(submit())
 
-    expect(await screen.findByText('Reservation confirmed.')).toBeTruthy()
-    expect(onReserve).toHaveBeenCalledWith(booking('09:45', '11:00'))
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('/reservations/42'))
+    expect(posted(fetch)).toEqual([['/api/reservations', { vehicleId: 7, ...booking('09:45', '11:00') }]])
   })
 
-  it('shows why the server rejected the reservation and offers an alternative', { meta: { requirements: ['MT-37'] } }, async () => {
-    const onReserve = vi.fn().mockRejectedValue(new Error('Tricycles are not available to your team.'))
-    render(<ReserveVehiclePage id="7" vehicle={vehicle} rules={rules} alternative={tricycle} onReserve={onReserve} />)
+  it('starts an immediate reservation for the chosen duration', { meta: { requirements: ['MT-37'] } }, async () => {
+    const assign = vi.fn()
+    vi.stubGlobal('location', { assign })
+    const fetch = await open({})
+    returnAfter(45)
+    fireEvent.click(submit())
+
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('/reservations/42'))
+    expect(posted(fetch)).toEqual([['/api/reservations/immediate', { vehicleId: 7, durationMinutes: 45 }]])
+  })
+
+  it('explains a period that was booked by someone else meanwhile', async () => {
+    await open({}, [], [409, { message: 'Reservation overlaps an existing reservation', fieldErrors: {} }])
+    schedule('09:45', '11:00')
+    fireEvent.click(submit())
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Reservation rejectedThe vehicle was reserved for part of this time in the meantime. Choose another time.',
+    )
+  })
+
+  it('shows the rule the server says was broken and offers an alternative', { meta: { requirements: ['MT-37'] } }, async () => {
+    await open(
+      { alternative: tricycle },
+      [],
+      [422, { message: 'Reservation violates a municipal rule', fieldErrors: { reason: 'Tricycles are not available to your team.' } }],
+    )
     expect(screen.queryByText('An alternative for you')).toBeNull()
 
     schedule('09:45', '11:00')
@@ -178,8 +239,7 @@ describe('ReserveVehiclePage', () => {
   })
 
   it('clears the rejection once the period changes', async () => {
-    const onReserve = vi.fn().mockRejectedValue(new Error('MT-024 was just reserved by someone else.'))
-    render(<ReserveVehiclePage id="7" vehicle={vehicle} rules={rules} onReserve={onReserve} />)
+    await open({}, [], [422, { message: 'Reservation violates a municipal rule', fieldErrors: { reason: 'Battery too low.' } }])
     schedule('09:45', '11:00')
     fireEvent.click(submit())
     await screen.findByRole('alert')
@@ -188,8 +248,8 @@ describe('ReserveVehiclePage', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
-  it('offers the alternative when the period runs into a booking', () => {
-    render(<ReserveVehiclePage id="7" vehicle={vehicle} rules={rules} booked={[bookedSoon()]} alternative={tricycle} />)
+  it('offers the alternative when the period runs into a booking', async () => {
+    await open({ alternative: tricycle }, [bookedSoon()])
     returnAfter(15)
     expect(screen.queryByText('An alternative for you')).toBeNull()
 
@@ -197,10 +257,12 @@ describe('ReserveVehiclePage', () => {
     expect(screen.getByText('An alternative for you')).toBeTruthy()
   })
 
-  it('says reservations cannot be sent while there is no way to send them', () => {
+  it('can still send a reservation when the booked periods could not be checked', async () => {
+    mockApi((_, init) => (init?.method === 'POST' ? [201, { id: 42 }] : [500, { message: 'Server error' }]))
     render(<ReserveVehiclePage id="7" vehicle={vehicle} rules={rules} />)
+
+    expect(await screen.findByText(/Could not check when the vehicle is booked/)).toBeTruthy()
     schedule('09:45', '11:00')
-    fireEvent.click(submit())
-    expect(screen.getByRole('status').textContent).toBe('Reservations cannot be sent yet.')
+    expect(submit().disabled).toBe(false)
   })
 })

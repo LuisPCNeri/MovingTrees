@@ -16,11 +16,17 @@ const bike = {
 }
 
 const cargo = { id: 3, name: 'Cargo Bike', batteryCapacity: 500, maxLoad: 80, autonomy: 50, municipalityId: 1 }
+const HUBS = [
+  { id: 1, name: 'parque-central' },
+  { id: 2, name: 'jardim-botanico' },
+]
 
 type Reply = [number, unknown]
-// GET /vehicle-types answers the type options, GET /vehicles/7 answers `vehicle`, a PUT or DELETE answers `done`
+// GET /vehicle-types and GET /hubs answer the options, GET /vehicles/7 answers `vehicle`, a PUT or DELETE answers `done`
 const mockVehicle = (vehicle: Reply, done: Reply = [200, {}]) =>
-  mockApi((url, init) => (url === '/api/vehicle-types' ? [200, [cargo]] : init?.method ? done : vehicle))
+  mockApi((url, init) =>
+    url === '/api/vehicle-types' ? [200, [cargo]] : url === '/api/hubs' ? [200, HUBS] : init?.method ? done : vehicle,
+  )
 const save = () => userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
 afterEach(() => {
@@ -46,12 +52,28 @@ describe('VehiclePage', () => {
     expect(fetch.mock.calls[0][0]).toBe('/api/vehicles/7')
   })
 
-  it('shows and keeps a vehicle without a hub', async () => {
+  it('shows a vehicle without a hub and offers the hubs to place it', async () => {
     mockVehicle([200, { ...bike, hub: null }])
     render(<VehiclePage id="7" />)
 
     expect(await screen.findByText('No hub')).toBeTruthy()
-    expect(screen.getByRole('option', { name: 'Hubs are not available yet' })).toBeTruthy()
+    const hub = screen.getByLabelText(/^Hub/) as HTMLSelectElement
+    expect(await within(hub).findByRole('option', { name: 'jardim-botanico' })).toBeTruthy()
+    expect(hub.value).toBe('')
+  })
+
+  it('lets an edited vehicle move to another hub', async () => {
+    const fetch = mockVehicle([200, bike], [200, { ...bike, hub: HUBS[1] }])
+    render(<VehiclePage id="7" />)
+    const hub = await screen.findByLabelText(/^Hub/)
+    await within(hub).findByRole('option', { name: 'jardim-botanico' })
+
+    await userEvent.selectOptions(hub, 'jardim-botanico')
+    await save()
+
+    const put = fetch.mock.calls.find(([, init]) => init?.method === 'PUT')!
+    expect(JSON.parse(String(put[1]!.body))).toMatchObject({ hubId: 2 })
+    expect(await screen.findByText('Changes saved.')).toBeTruthy()
   })
 
   it('marks a deactivated vehicle next to its status', async () => {
@@ -130,7 +152,7 @@ describe('VehiclePage', () => {
     const fetch = mockApi((url, init) =>
       init?.method === 'DELETE'
         ? Promise.resolve(new Response(null, { status: 204 }))
-        : [200, url === '/api/vehicle-types' ? [cargo] : bike],
+        : [200, url === '/api/vehicle-types' ? [cargo] : url === '/api/hubs' ? HUBS : bike],
     )
     render(<VehiclePage id="7" />)
 

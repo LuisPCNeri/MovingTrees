@@ -1,16 +1,45 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
-test('opens on the sign-in page and does not call the API yet', async ({ page }) => {
-  const apiCalls: string[] = []
-  page.on('request', (r) => new URL(r.url()).pathname.startsWith('/api/') && apiCalls.push(r.url()))
+const FLEET_OPERATOR = { id: 5, name: 'Paulo Silva', username: 'paulo@cm-aveiro.pt', role: 'FLEET_OPERATOR', status: 'ACTIVE' }
 
+// POST /auth/login accepts only paulo@cm-aveiro.pt / password123, like a seeded account
+async function mockLogin(page: Page) {
+  await page.route('**/api/auth/login', (route) => {
+    const { username, password } = route.request().postDataJSON()
+    return username === FLEET_OPERATOR.username && password === 'password123'
+      ? route.fulfill({ json: FLEET_OPERATOR })
+      : route.fulfill({ status: 401, json: { message: 'Invalid credentials', fieldErrors: {} } })
+  })
+}
+
+async function signIn(page: Page, password: string) {
+  await page.getByLabel('Work email').fill(FLEET_OPERATOR.username)
+  await page.getByLabel('Password', { exact: true }).fill(password)
+  await page.getByRole('button', { name: 'Sign in' }).click()
+}
+
+test('signs in and opens the start page of the role', async ({ page }) => {
+  await mockLogin(page)
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
 
-  await page.getByLabel('Work email').fill('ana.silva@cm-aveiro.pt')
-  await page.getByLabel('Password', { exact: true }).fill('password123')
-  await page.getByRole('button', { name: 'Sign in' }).click()
+  await signIn(page, 'password123')
 
-  await expect(page.getByRole('status')).toContainText('Sign-in is not available yet')
-  expect(apiCalls).toEqual([])
+  await expect(page).toHaveURL(/\/fleet\/dashboard$/)
+})
+
+test('refuses wrong credentials and stays on the sign-in page', async ({ page }) => {
+  await mockLogin(page)
+  await page.goto('/')
+
+  await signIn(page, 'wrong-password')
+
+  await expect(page.getByRole('alert')).toHaveText('Wrong email or password, or the account is not active.')
+  await expect(page).toHaveURL(/\/$/)
+})
+
+test('offers to sign in again from the restricted page', async ({ page }) => {
+  await page.goto('/forbidden')
+  await page.getByRole('link', { name: 'Sign in with another account' }).click()
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
 })
