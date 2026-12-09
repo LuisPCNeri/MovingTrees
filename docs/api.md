@@ -928,6 +928,25 @@ Errors:
   cancellable (for example `IN_PROGRESS`, `COMPLETED`, `CANCELLED`, or
   `EXPIRED`).
 
+### Reservation expiry
+
+A background lifecycle job expires reservations that were not collected within
+their configured pickup window. It runs periodically (every 60 seconds by
+default, configurable with `reservation.scheduler.fixed-delay-ms`); there is no
+HTTP endpoint for expiry.
+
+For each `CONFIRMED` reservation whose pickup deadline
+(`startAt + pickupWindowMinutesSnapshot`) has passed, the job:
+
+1. Marks the reservation `EXPIRED`.
+2. Appends an `EXPIRED` event with its timestamp to the reservation history.
+3. Releases the vehicle to `AVAILABLE` when it is `RESERVED` and no other active
+   reservation or vehicle state blocks it.
+
+Reservations whose trip has already started (`IN_PROGRESS`) are never expired,
+and vehicles in `MAINTENANCE`, `OUT_OF_SERVICE`, or `IN_USE` keep their current
+status.
+
 ## Fleet summary
 
 `GET /fleet/summary` returns the caller municipality's vehicle counts grouped by
