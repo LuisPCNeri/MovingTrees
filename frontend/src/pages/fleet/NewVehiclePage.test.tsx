@@ -8,8 +8,13 @@ import { NewVehiclePage } from './NewVehiclePage'
 const cargo = { id: 3, name: 'Urban Cargo 500', batteryCapacity: 500, maxLoad: 80, autonomy: 50, municipalityId: 1 }
 const HUBS = [{ id: 1, name: 'parque-central' }]
 
-// GET /vehicle-types answers the type options, the POST /vehicles reply comes from `saved`
-const mockRegister = (saved: [number, unknown]) => mockApi((_, init) => (init?.method === 'POST' ? saved : [200, [cargo]]))
+// GET /hubs and GET /vehicle-types answer the options, the POST /vehicles reply comes from `saved`
+const mockRegister = (saved: [number, unknown] = [201, {}], lists: { types?: [number, unknown]; hubs?: [number, unknown] } = {}) =>
+  mockApi((url) => {
+    if (url === '/api/hubs') return lists.hubs ?? [200, HUBS]
+    if (url === '/api/vehicle-types') return lists.types ?? [200, [cargo]]
+    return saved
+  })
 
 async function fillAndSave() {
   await userEvent.type(screen.getByLabelText(/^Serial number/), ' MT-049 ')
@@ -25,17 +30,17 @@ afterEach(() => {
 })
 
 describe('NewVehiclePage', () => {
-  it('offers the municipality types and the given hubs', async () => {
-    mockApi(() => [200, [cargo]])
-    render(<NewVehiclePage hubs={HUBS} />)
+  it('offers the municipality types and hubs', async () => {
+    mockRegister()
+    render(<NewVehiclePage />)
 
     await screen.findByRole('option', { name: 'Urban Cargo 500' })
-    expect(within(screen.getByLabelText(/^Initial hub/)).getByRole('option', { name: 'parque-central' })).toBeTruthy()
+    expect(await within(screen.getByLabelText(/^Initial hub/)).findByRole('option', { name: 'parque-central' })).toBeTruthy()
   })
 
   it('flags every empty required field', async () => {
-    mockApi(() => [200, [cargo]])
-    render(<NewVehiclePage hubs={HUBS} />)
+    mockRegister()
+    render(<NewVehiclePage />)
 
     await userEvent.type(screen.getByLabelText(/^Serial number/), '   ')
     await userEvent.click(screen.getByRole('button', { name: 'Save vehicle' }))
@@ -49,8 +54,8 @@ describe('NewVehiclePage', () => {
   })
 
   it('clears the error of a field once it is changed', async () => {
-    mockApi(() => [200, [cargo]])
-    render(<NewVehiclePage hubs={HUBS} />)
+    mockRegister()
+    render(<NewVehiclePage />)
     await userEvent.click(screen.getByRole('button', { name: 'Save vehicle' }))
 
     await userEvent.selectOptions(screen.getByLabelText(/^Initial hub/), 'parque-central')
@@ -60,15 +65,23 @@ describe('NewVehiclePage', () => {
     expect(screen.getAllByText('Enter the serial number.')).toHaveLength(2)
   })
 
-  it('says when hubs are not available yet', () => {
-    mockApi(() => [200, [cargo]])
+  it('offers the municipality hubs once they load', async () => {
+    const fetch = mockRegister()
     render(<NewVehiclePage />)
-    expect(screen.getByRole('option', { name: 'Hubs are not available yet' })).toBeTruthy()
+    expect(screen.getByRole('option', { name: 'Loading hubs…' })).toBeTruthy()
+    expect(await screen.findByRole('option', { name: 'Select a hub' })).toBeTruthy()
+    expect(fetch.mock.calls.map(([url]) => url)).toContain('/api/hubs')
+  })
+
+  it('says when the hubs cannot load', async () => {
+    mockRegister(undefined, { hubs: [500, {}] })
+    render(<NewVehiclePage />)
+    expect(await screen.findByText('Could not load hubs.')).toBeTruthy()
   })
 
   it('says when the types cannot load', async () => {
-    mockApi(() => [500, {}])
-    render(<NewVehiclePage hubs={HUBS} />)
+    mockRegister(undefined, { types: [500, {}] })
+    render(<NewVehiclePage />)
     expect(await screen.findByText('Could not load vehicle types.')).toBeTruthy()
   })
 
@@ -76,7 +89,7 @@ describe('NewVehiclePage', () => {
     const assign = vi.fn()
     vi.stubGlobal('location', { assign })
     const fetch = mockRegister([201, {}])
-    render(<NewVehiclePage hubs={HUBS} />)
+    render(<NewVehiclePage />)
     await fillAndSave()
 
     await vi.waitFor(() => expect(assign).toHaveBeenCalledWith('/fleet/vehicles'))
@@ -87,7 +100,7 @@ describe('NewVehiclePage', () => {
 
   it('names a duplicate serial number on the field and in the summary', async () => {
     mockRegister([409, { message: 'Vehicle serial already exists: MT-049', fieldErrors: { uniqueSerial: 'must be unique' } }])
-    render(<NewVehiclePage hubs={HUBS} />)
+    render(<NewVehiclePage />)
     await fillAndSave()
 
     const summary = await screen.findByRole('alert')
@@ -106,7 +119,7 @@ describe('NewVehiclePage', () => {
         fieldErrors: { hubId: "Hub must belong to the operator's municipality" },
       },
     ])
-    render(<NewVehiclePage hubs={HUBS} />)
+    render(<NewVehiclePage />)
     await fillAndSave()
 
     expect(await screen.findAllByText("Hub must belong to the operator's municipality")).toHaveLength(2)
@@ -115,7 +128,7 @@ describe('NewVehiclePage', () => {
 
   it('shows other failures without highlighting fields', async () => {
     mockRegister([500, { message: 'Server error' }])
-    render(<NewVehiclePage hubs={HUBS} />)
+    render(<NewVehiclePage />)
     await fillAndSave()
 
     expect((await screen.findByRole('alert')).textContent).toBe('Server error')

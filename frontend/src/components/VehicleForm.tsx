@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react'
 import { Banner, Field, NotSaved, Select } from './form'
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, FIELD } from './styles'
+import { useHubs } from '../api/hubs'
 import { useVehicleTypes } from '../api/useVehicleTypes'
 import { VEHICLE_STATUS_LABELS, type FleetVehicle, type VehicleStatus } from '../api/fleetVehicles'
 import { useFormErrors } from './useFormErrors'
 
-export type Hub = NonNullable<FleetVehicle['hub']>
 export interface VehicleFields {
   uniqueSerial: string
   vehicleTypeId: number
@@ -31,23 +31,23 @@ function validate(form: FormData): Errors {
 interface Props {
   /** the vehicle being edited; without it the form registers a new one */
   vehicle?: FleetVehicle
-  hubs?: Hub[]
   /** blocks every field, e.g. while the vehicle is on a trip */
   locked?: boolean
   onSave: (fields: VehicleFields) => Promise<void>
 }
 
 /** Vehicle details form with per-field errors and a "Vehicle not saved" summary. */
-export function VehicleForm({ vehicle, hubs, locked, onSave }: Props) {
+export function VehicleForm({ vehicle, locked, onSave }: Props) {
   const types = useVehicleTypes()
+  const hubs = useHubs()
   const [typeId, setTypeId] = useState(vehicle ? String(vehicle.type.id) : '')
   const [hubId, setHubId] = useState(vehicle?.hub ? String(vehicle.hub.id) : '')
   const [status, setStatus] = useState<string>(vehicle?.status ?? '')
   // a 409 on the serial means it is taken; a 409 without field errors is a vehicle on a trip
   const { errors, error, saving, onSubmit, clearError } = useFormErrors(validate, ['uniqueSerial', 'This serial number is already in use.'])
   const form = useRef<HTMLFormElement>(null)
-  // until GET /hubs exists an edited vehicle can at least stay at its current hub
-  const hubOptions = (hubs ?? (vehicle?.hub ? [vehicle.hub] : [])).map((h) => [String(h.id), h.name] as [string, string])
+  // while the hubs load, an edited vehicle still shows its current hub
+  const hubOptions: [string, string][] = hubs.list ? hubs.options : vehicle?.hub ? [[String(vehicle.hub.id), vehicle.hub.name]] : []
 
   const save = onSubmit((data) =>
     onSave({
@@ -102,7 +102,7 @@ export function VehicleForm({ vehicle, hubs, locked, onSave }: Props) {
               </option>
             </Select>
           </Field>
-          <Field label={vehicle ? 'Hub' : 'Initial hub'} required error={errors.hubId}>
+          <Field label={vehicle ? 'Hub' : 'Initial hub'} required error={errors.hubId ?? hubs.error}>
             <Select
               options={hubOptions}
               name="hubId"
@@ -112,7 +112,7 @@ export function VehicleForm({ vehicle, hubs, locked, onSave }: Props) {
               className={hubId ? '' : 'text-slate-500'}
             >
               <option value="" disabled>
-                {hubOptions.length ? 'Select a hub' : 'Hubs are not available yet'}
+                {hubs.list ? 'Select a hub' : 'Loading hubs…'}
               </option>
             </Select>
           </Field>

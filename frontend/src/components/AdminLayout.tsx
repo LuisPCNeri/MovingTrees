@@ -17,23 +17,24 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 
-type Nav = [string, LucideIcon][]
+// sections without an href have no page yet and show as plain text
+type Nav = [label: string, icon: LucideIcon, href?: string][]
 
 const ADMIN_NAV: Nav = [
-  ['Overview', LayoutGrid],
-  ['Vehicles', Bike],
-  ['Hubs', MapPin],
+  ['Overview', LayoutGrid, '/fleet/dashboard'],
+  ['Vehicles', Bike, '/fleet/vehicles'],
+  ['Hubs', MapPin, '/hubs'],
   ['Maintenance', Wrench],
-  ['Users', Users],
+  ['Users', Users, '/admin/users'],
   ['Rules and rates', SlidersVertical],
   ['Payments', Wallet],
   ['Analytics', ChartColumn],
 ]
 
 const FIELD_WORKER_NAV: Nav = [
-  ['Vehicles', Leaf],
-  ['Recommendations', Sparkles],
-  ['My reservations', CalendarDays],
+  ['Vehicles', Leaf, '/vehicles'],
+  ['Recommendations', Sparkles, '/recommend'],
+  ['My reservations', CalendarDays, '/reservations'],
   ['Active trip', Navigation],
   ['Trip history', ClockArrowLeft],
   ['Report a problem', TriangleExclamationPoint],
@@ -62,21 +63,22 @@ function Shell({ nav, area, active, breadcrumb, children }: Props & { nav: Nav; 
           MovingTrees
         </p>
         <p className="mt-10 px-3 text-xs font-medium tracking-wide uppercase">{area}</p>
-        <nav className="mt-5 flex flex-col gap-1.5">
-          {nav.map(([item, Icon]) => {
+        <nav aria-label="Sections" className="mt-5 flex flex-col gap-1.5">
+          {nav.map(([item, Icon, href]) => {
             const current = item === active
+            const Item = href ? 'a' : 'span'
             return (
-              // shortcut: other sections are not built yet, turn into links when their routes exist
-              <span
+              <Item
                 key={item}
+                href={href}
                 aria-current={current ? 'page' : undefined}
                 className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm ${
                   current ? 'bg-mint font-medium text-forest' : 'text-white/90'
-                }`}
+                } ${href && !current ? 'hover:bg-white/10' : ''}`}
               >
                 <Icon className="size-4" aria-hidden />
                 {item}
-              </span>
+              </Item>
             )
           })}
         </nav>
