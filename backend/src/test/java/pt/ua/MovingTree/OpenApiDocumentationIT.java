@@ -34,6 +34,7 @@ class OpenApiDocumentationIT extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.paths['/teams']").exists())
                 .andExpect(jsonPath("$.paths['/fleet/summary']").exists())
                 .andExpect(jsonPath("$.paths['/vehicles/{id}/status-history']").exists())
+                .andExpect(jsonPath("$.paths['/recommendations']").exists())
                 .andExpect(jsonPath("$.paths['/alerts']").exists());
     }
 

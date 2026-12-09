@@ -14,6 +14,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.dtos.CreateVehicleTypeRequest;
 import pt.ua.MovingTree.dtos.VehicleTypeResponse;
 import pt.ua.MovingTree.entities.Municipality;
@@ -22,7 +23,9 @@ import pt.ua.MovingTree.exceptions.DuplicateVehicleTypeNameException;
 import pt.ua.MovingTree.exceptions.ForbiddenOperationException;
 import pt.ua.MovingTree.exceptions.VehicleTypeInUseException;
 import pt.ua.MovingTree.exceptions.VehicleTypeNotFoundException;
+import pt.ua.MovingTree.repositories.AppUserRepository;
 import pt.ua.MovingTree.repositories.MunicipalityRepository;
+import pt.ua.MovingTree.repositories.TeamVehicleTypeRestrictionRepository;
 import pt.ua.MovingTree.repositories.VehicleRepository;
 import pt.ua.MovingTree.repositories.VehicleTypeRepository;
 import pt.ua.MovingTree.security.CallerGuard;
@@ -36,12 +39,17 @@ class VehicleTypeServiceTest {
     @Mock
     private VehicleRepository vehicleRepository;
     @Mock
+    private AppUserRepository userRepository;
+    @Mock
+    private TeamVehicleTypeRestrictionRepository restrictionRepository;
+    @Mock
     private CallerGuard callerGuard;
     @InjectMocks
     private VehicleTypeService service;
 
     @Test
     @DisplayName("Creates a vehicle type in the caller's municipality")
+    @Requirement("MT-31")
     void createsTypeInCallersMunicipality() {
         Municipality municipality = new Municipality("Operator municipality");
         ReflectionTestUtils.setField(municipality, "id", 42L);
@@ -62,6 +70,7 @@ class VehicleTypeServiceTest {
 
     @Test
     @DisplayName("Rejects creating a vehicle type with a duplicate name")
+    @Requirement("MT-31")
     void rejectsDuplicateNameOnCreate() {
         when(callerGuard.requireFleetOperator()).thenReturn(42L);
         when(vehicleTypeRepository.existsByName("E-Scooter")).thenReturn(true);
@@ -83,6 +92,7 @@ class VehicleTypeServiceTest {
 
     @Test
     @DisplayName("Updates a vehicle type and returns its new characteristics")
+    @Requirement("MT-31")
     void updatesTypeAndReturnsItsNewCharacteristics() {
         Municipality municipality = new Municipality("Operator municipality");
         ReflectionTestUtils.setField(municipality, "id", 42L);
@@ -114,7 +124,87 @@ class VehicleTypeServiceTest {
     }
 
     @Test
+    @DisplayName("Lists vehicle types for fleet operator in municipality")
+    void listsTypesForFleetOperator() {
+        when(callerGuard.requireFleetOperatorOrFieldWorker())
+                .thenReturn(new CallerGuard.CallerIdentity(42L, pt.ua.MovingTree.enums.AppUserRole.FLEET_OPERATOR, null));
+        Municipality municipality = new Municipality("M");
+        ReflectionTestUtils.setField(municipality, "id", 42L);
+        VehicleType eBike = new VehicleType("E-Bike", 500, 15, 40, municipality);
+        ReflectionTestUtils.setField(eBike, "id", 1L);
+        when(vehicleTypeRepository.findAllByMunicipality_IdOrderByNameAsc(42L)).thenReturn(java.util.List.of(eBike));
+
+        var result = service.list();
+
+        assertEquals(1, result.size());
+        assertEquals("E-Bike", result.get(0).name());
+        verifyNoInteractions(userRepository, restrictionRepository);
+    }
+
+    @Test
+    @DisplayName("Lists vehicle types for active field worker and removes team-restricted types")
+    void listsTypesForFieldWorkerFilteringRestrictedTypes() {
+        when(callerGuard.requireFleetOperatorOrFieldWorker())
+                .thenReturn(new CallerGuard.CallerIdentity(42L, pt.ua.MovingTree.enums.AppUserRole.FIELD_WORKER, 10L));
+        Municipality municipality = new Municipality("M");
+        ReflectionTestUtils.setField(municipality, "id", 42L);
+        pt.ua.MovingTree.entities.Team team = new pt.ua.MovingTree.entities.Team(municipality, "Team");
+        ReflectionTestUtils.setField(team, "id", 20L);
+        pt.ua.MovingTree.entities.AppUser user = new pt.ua.MovingTree.entities.AppUser(
+                municipality, team, "Paulo", "paulo", "hash", pt.ua.MovingTree.enums.AppUserRole.FIELD_WORKER);
+        user.changeStatus(pt.ua.MovingTree.enums.AppUserStatus.ACTIVE);
+        ReflectionTestUtils.setField(user, "id", 10L);
+        VehicleType eBike = new VehicleType("E-Bike", 500, 15, 40, municipality);
+        ReflectionTestUtils.setField(eBike, "id", 1L);
+        VehicleType cargo = new VehicleType("Cargo", 700, 60, 50, municipality);
+        ReflectionTestUtils.setField(cargo, "id", 2L);
+        when(userRepository.findByMunicipality_IdAndId(42L, 10L)).thenReturn(java.util.Optional.of(user));
+        when(vehicleTypeRepository.findAllByMunicipality_IdOrderByNameAsc(42L)).thenReturn(java.util.List.of(cargo, eBike));
+        when(restrictionRepository.findRestrictedVehicleTypeIds(42L, 20L)).thenReturn(java.util.Set.of(2L));
+
+        var result = service.list();
+
+        assertEquals(1, result.size());
+        assertEquals("E-Bike", result.get(0).name());
+    }
+
+    @Test
+    @DisplayName("Rejects field worker listing when caller user is missing, inactive or wrong role")
+    void rejectsInvalidFieldWorkerOnList() {
+        when(callerGuard.requireFleetOperatorOrFieldWorker())
+                .thenReturn(new CallerGuard.CallerIdentity(42L, pt.ua.MovingTree.enums.AppUserRole.FIELD_WORKER, 10L));
+        Municipality municipality = new Municipality("M");
+        ReflectionTestUtils.setField(municipality, "id", 42L);
+        pt.ua.MovingTree.entities.Team team = new pt.ua.MovingTree.entities.Team(municipality, "Team");
+        ReflectionTestUtils.setField(team, "id", 20L);
+        when(vehicleTypeRepository.findAllByMunicipality_IdOrderByNameAsc(42L)).thenReturn(java.util.List.of());
+        when(userRepository.findByMunicipality_IdAndId(42L, 10L)).thenReturn(java.util.Optional.empty());
+        assertThrows(ForbiddenOperationException.class, () -> service.list());
+
+        pt.ua.MovingTree.entities.AppUser inactive = new pt.ua.MovingTree.entities.AppUser(
+                municipality, team, "Paulo", "paulo2", "hash", pt.ua.MovingTree.enums.AppUserRole.FIELD_WORKER);
+        when(userRepository.findByMunicipality_IdAndId(42L, 10L)).thenReturn(java.util.Optional.of(inactive));
+        assertThrows(ForbiddenOperationException.class, () -> service.list());
+
+        pt.ua.MovingTree.entities.AppUser wrongRole = new pt.ua.MovingTree.entities.AppUser(
+                municipality, team, "Op", "op", "hash", pt.ua.MovingTree.enums.AppUserRole.FLEET_OPERATOR);
+        wrongRole.changeStatus(pt.ua.MovingTree.enums.AppUserStatus.ACTIVE);
+        when(userRepository.findByMunicipality_IdAndId(42L, 10L)).thenReturn(java.util.Optional.of(wrongRole));
+        assertThrows(ForbiddenOperationException.class, () -> service.list());
+    }
+
+    @Test
+    @DisplayName("Rejects unauthorized caller on vehicle type list")
+    void rejectsUnauthorizedCallerOnList() {
+        when(callerGuard.requireFleetOperatorOrFieldWorker())
+                .thenThrow(new ForbiddenOperationException("Forbidden"));
+        assertThrows(ForbiddenOperationException.class, () -> service.list());
+        verifyNoInteractions(vehicleTypeRepository);
+    }
+
+    @Test
     @DisplayName("Rejects renaming a vehicle type to an existing name")
+    @Requirement("MT-31")
     void rejectsDuplicateNameOnUpdate() {
         Municipality municipality = new Municipality("Operator municipality");
         VehicleType vehicleType = new VehicleType("Old", 400, 100, 60, municipality);
@@ -131,6 +221,7 @@ class VehicleTypeServiceTest {
 
     @Test
     @DisplayName("Allows a vehicle type to keep its own name on update")
+    @Requirement("MT-31")
     void allowsKeepingOwnNameOnUpdate() {
         Municipality municipality = new Municipality("Operator municipality");
         VehicleType vehicleType = new VehicleType("Same", 400, 100, 60, municipality);
@@ -149,6 +240,7 @@ class VehicleTypeServiceTest {
 
     @Test
     @DisplayName("Blocks deleting a vehicle type referenced by vehicles")
+    @Requirement("MT-31")
     void blocksDeletingTypeWhenVehiclesReferenceIt() {
         Municipality municipality = new Municipality("Operator municipality");
         VehicleType vehicleType = new VehicleType("Used", 400, 100, 60, municipality);
@@ -164,6 +256,7 @@ class VehicleTypeServiceTest {
 
     @Test
     @DisplayName("Deletes an unused vehicle type")
+    @Requirement("MT-31")
     void deletesUnusedType() {
         Municipality municipality = new Municipality("Operator municipality");
         VehicleType vehicleType = new VehicleType("Unused", 400, 100, 60, municipality);

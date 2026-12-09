@@ -3,6 +3,7 @@ package pt.ua.MovingTree.repositories;
 import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
@@ -36,6 +37,7 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Long>, JpaSpec
     boolean existsByUniqueSerial(String uniqueSerial);
     boolean existsByUniqueSerialAndIdNot(String uniqueSerial, Long id);
     boolean existsByIdAndMunicipality_Id(Long id, Long municipalityId);
+    boolean existsByIdAndMunicipality_IdAndDeletedFalse(Long id, Long municipalityId);
     Optional<Vehicle> findByIdAndMunicipality_IdAndDeletedFalse(Long id, Long municipalityId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -47,4 +49,10 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Long>, JpaSpec
             """)
     Optional<Vehicle> findForReservation(
             @Param("id") Long id, @Param("municipalityId") Long municipalityId);
+
+    default List<Vehicle> findBookable(BookableVehicleFilter filter) {
+        return findAll(
+                VehicleSpecifications.bookableInMunicipality(filter),
+                Sort.by("uniqueSerial").ascending());
+    }
 }

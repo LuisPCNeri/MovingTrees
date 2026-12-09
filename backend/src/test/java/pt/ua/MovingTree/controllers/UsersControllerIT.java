@@ -33,6 +33,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.enums.AppUserRole;
 import pt.ua.MovingTree.enums.AppUserStatus;
 import pt.ua.MovingTree.security.HttpSessionCallerContext;
@@ -53,6 +54,7 @@ class UsersControllerIT extends PostgresIntegrationTest {
 
     //POST /users cria a linha com INACTIVE, team e município da sessão, password hashed e Location
     @Test
+    @Requirement("MT-29")
     void createsUserWithSessionMunicipalityAndPersistsRow() throws Exception {
         long municipalityId = municipality(jdbc, "api-register-a");
         long teamId = team(jdbc, municipalityId, "parks-api");
@@ -86,6 +88,7 @@ class UsersControllerIT extends PostgresIntegrationTest {
     //falha, cada campo obrigatório inválido deve devolver 400
     @ParameterizedTest(name = "{0}")
     @MethodSource("invalidPayloads")
+    @Requirement("MT-29")
     void rejectsInvalidFields(String description, String payload) throws Exception {
         mockMvc.perform(post("/users")
                 .session(session(AppUserRole.MUNICIPAL_ADMINISTRATOR, 1L))
@@ -96,6 +99,7 @@ class UsersControllerIT extends PostgresIntegrationTest {
 
     //falha, sessão sem role de administrador municipal deve receber 403
     @Test
+    @Requirement("MT-29")
     void rejectsNonAdministrator() throws Exception {
         mockMvc.perform(post("/users")
                 .session(session(AppUserRole.FIELD_WORKER, 1L))
@@ -106,6 +110,7 @@ class UsersControllerIT extends PostgresIntegrationTest {
 
     //falha porque username já existente deve receber 409
     @Test
+    @Requirement("MT-29")
     void rejectsDuplicateUsername() throws Exception {
         long municipalityId = municipality(jdbc, "api-duplicate-a");
         long teamId = team(jdbc, municipalityId, "parks-duplicate-api");
@@ -120,6 +125,7 @@ class UsersControllerIT extends PostgresIntegrationTest {
 
     //GET /users devolve página 200 com os utilizadores do município da sessão
     @Test
+    @Requirement("MT-29")
     void listsUsersWithDefaultPaging() throws Exception {
         long municipalityId = municipality(jdbc, "api-list-a");
         long teamId = team(jdbc, municipalityId, "parks-api-list");
@@ -158,6 +164,7 @@ class UsersControllerIT extends PostgresIntegrationTest {
 
     //falha, sessão sem role de administrador municipal deve receber 403
     @Test
+    @Requirement("MT-29")
     void rejectsListForNonAdministrator() throws Exception {
         mockMvc.perform(get("/users")
                 .session(session(AppUserRole.FIELD_WORKER, 1L)))
@@ -166,6 +173,7 @@ class UsersControllerIT extends PostgresIntegrationTest {
 
     //GET /users/{id} devolve os detalhes de um utilizador do município da sessão
     @Test
+    @Requirement("MT-29")
     void returnsUserDetailFromCallerMunicipality() throws Exception {
         long municipalityId = municipality(jdbc, "api-detail-a");
         long teamId = team(jdbc, municipalityId, "parks-api-detail");
@@ -182,6 +190,7 @@ class UsersControllerIT extends PostgresIntegrationTest {
 
     //falha, id de outro município e id inexistente devolvem 404 com corpo idêntico
     @Test
+    @Requirement("MT-29")
     void foreignAndUnknownIdsReturnIdenticalNotFoundBody() throws Exception {
         long municipalityA = municipality(jdbc, "api-detail-404-a");
         long municipalityB = municipality(jdbc, "api-detail-404-b");
@@ -212,6 +221,7 @@ class UsersControllerIT extends PostgresIntegrationTest {
 
     //PUT /users/{id} altera role e team e devolve o utilizador atualizado
     @Test
+    @Requirement("MT-29")
     void updatesRoleAndTeam() throws Exception {
         long municipalityId = municipality(jdbc, "api-update-a");
         long oldTeamId = team(jdbc, municipalityId, "parks-api-update-old");
@@ -230,6 +240,7 @@ class UsersControllerIT extends PostgresIntegrationTest {
 
     //falha, team de outro município deve devolver 400
     @Test
+    @Requirement("MT-29")
     void rejectsUpdateWithTeamFromAnotherMunicipality() throws Exception {
         long municipalityId = municipality(jdbc, "api-update-400-a");
         long teamA = team(jdbc, municipalityId, "parks-api-update-400-a");
@@ -255,6 +266,7 @@ class UsersControllerIT extends PostgresIntegrationTest {
 
     //falha, sessão sem role de administrador municipal deve receber 403
     @Test
+    @Requirement("MT-29")
     void rejectsUpdateForNonAdministrator() throws Exception {
         mockMvc.perform(put("/users/{id}", 1L)
                 .session(session(AppUserRole.FIELD_WORKER, 1L))
@@ -276,6 +288,7 @@ class UsersControllerIT extends PostgresIntegrationTest {
     //PATCH /users/{id}/status ativa e desativa a conta com 200
     @ParameterizedTest(name = "{0} -> {1}")
     @MethodSource("statusTransitions")
+    @Requirement("MT-29")
     void changesStatus(AppUserStatus from, AppUserStatus to) throws Exception {
         String suffix = from.name().toLowerCase() + "-" + to.name().toLowerCase();
         long municipalityId = municipality(jdbc, "api-status-" + suffix);
@@ -293,6 +306,7 @@ class UsersControllerIT extends PostgresIntegrationTest {
 
     //falha, sessão sem role de administrador municipal deve receber 403
     @Test
+    @Requirement("MT-29")
     void rejectsStatusChangeForNonAdministrator() throws Exception {
         mockMvc.perform(patch("/users/{id}/status", 1L)
                 .session(session(AppUserRole.FIELD_WORKER, 1L))

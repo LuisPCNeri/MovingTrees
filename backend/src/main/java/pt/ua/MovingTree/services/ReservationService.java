@@ -1,23 +1,31 @@
 package pt.ua.MovingTree.services;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import jakarta.persistence.EntityManager;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pt.ua.MovingTree.domain.ReservationPeriod;
 import pt.ua.MovingTree.domain.ReservationValidator;
 import pt.ua.MovingTree.dtos.CreateReservationRequest;
+import pt.ua.MovingTree.dtos.PagedResponse;
 import pt.ua.MovingTree.dtos.ReservationResponse;
+import pt.ua.MovingTree.dtos.StartImmediateReservationRequest;
 import pt.ua.MovingTree.entities.AppUser;
 import pt.ua.MovingTree.entities.Reservation;
 import pt.ua.MovingTree.enums.AppUserRole;
 import pt.ua.MovingTree.enums.AppUserStatus;
 import pt.ua.MovingTree.enums.ReservationStatus;
+import pt.ua.MovingTree.enums.VehicleStatus;
 import pt.ua.MovingTree.exceptions.ForbiddenOperationException;
+import pt.ua.MovingTree.exceptions.InvalidPagingException;
 import pt.ua.MovingTree.exceptions.InvalidReservationPeriodException;
 import pt.ua.MovingTree.exceptions.ReservationConflictException;
+import pt.ua.MovingTree.exceptions.ReservationNotFoundException;
 import pt.ua.MovingTree.exceptions.VehicleNotFoundException;
 import pt.ua.MovingTree.repositories.AppUserRepository;
 import pt.ua.MovingTree.repositories.ReservationRepository;
@@ -28,6 +36,7 @@ import pt.ua.MovingTree.security.CallerGuard;
 @Service
 @Transactional
 public class ReservationService {
+    public static final int MAX_PAGE_SIZE = 100;
     private static final List<ReservationStatus> ACTIVE_STATUSES =
             List.of(ReservationStatus.CONFIRMED, ReservationStatus.IN_PROGRESS);
 
@@ -38,8 +47,10 @@ public class ReservationService {
     private final CallerGuard callerGuard;
     private final ReservationValidator reservationValidator;
     private final ReservationLifecycleScheduler lifecycleScheduler;
+    private final VehicleLifecycleService vehicleLifecycleService;
     private final EntityManager entityManager;
     private final BatteryTelemetryStore batteryTelemetryStore;
+    private final Clock clock;
 
     public ReservationService(
             ReservationRepository reservationRepository,
@@ -49,20 +60,73 @@ public class ReservationService {
             CallerGuard callerGuard,
             ReservationValidator reservationValidator,
             ReservationLifecycleScheduler lifecycleScheduler,
+            VehicleLifecycleService vehicleLifecycleService,
             EntityManager entityManager,
-            BatteryTelemetryStore batteryTelemetryStore) {
+            BatteryTelemetryStore batteryTelemetryStore,
+            Clock clock) {
         this.reservationRepository = reservationRepository;
         this.vehicleRepository = vehicleRepository;
         this.userRepository = userRepository;
         this.restrictionRepository = restrictionRepository;
         this.callerGuard = callerGuard;
-        this.lifecycleScheduler = lifecycleScheduler;
         this.reservationValidator = reservationValidator;
+        this.lifecycleScheduler = lifecycleScheduler;
+        this.vehicleLifecycleService = vehicleLifecycleService;
         this.entityManager = entityManager;
         this.batteryTelemetryStore = batteryTelemetryStore;
+        this.clock = clock;
     }
 
     public ReservationResponse create(CreateReservationRequest request) {
+        ReservationPeriod period = toPeriod(request.startAt(), request.endAt());
+        if (period.startAt().isBefore(clock.instant())) {
+            throw new InvalidReservationPeriodException("Reservation startAt cannot be in the past");
+        }
+        return createReservation(request.vehicleId(), period, false);
+    }
+
+    public ReservationResponse startImmediate(StartImmediateReservationRequest request) {
+        if (request.durationMinutes() == null || request.durationMinutes() <= 0) {
+            throw new InvalidReservationPeriodException();
+        }
+        Instant now = clock.instant();
+        ReservationPeriod period = toPeriod(now, now.plusSeconds(request.durationMinutes() * 60L));
+        return createReservation(request.vehicleId(), period, true);
+    }
+
+    @Transactional(readOnly = true)
+    public PagedResponse<ReservationResponse> listMine(ReservationStatus status, int page, int size) {
+        if (page < 0) {
+            throw new InvalidPagingException("page must be greater than or equal to 0");
+        }
+        if (size < 1 || size > MAX_PAGE_SIZE) {
+            throw new InvalidPagingException("size must be between 1 and " + MAX_PAGE_SIZE);
+        }
+        Long municipalityId = callerGuard.requireFieldWorker();
+        Long userId = callerGuard.requireCallerUserId();
+        PageRequest pageRequest = PageRequest.of(page, size);
+        Page<Reservation> reservations = status == null
+                ? reservationRepository.findAllByMunicipality_IdAndUser_IdOrderByStartAtDescIdDesc(
+                        municipalityId, userId, pageRequest)
+                : reservationRepository.findAllByMunicipality_IdAndUser_IdAndStatusOrderByStartAtDescIdDesc(
+                        municipalityId, userId, status, pageRequest);
+        return PagedResponse.from(reservations.map(ReservationResponse::from));
+    }
+
+    @Transactional(readOnly = true)
+    public ReservationResponse getById(Long id) {
+        CallerGuard.CallerIdentity caller = callerGuard.requireReservationViewer();
+        Reservation reservation = reservationRepository.findWithDetailsByIdAndMunicipality_Id(id, caller.municipalityId())
+                .orElseThrow(() -> new ReservationNotFoundException(id));
+        if (caller.role() == AppUserRole.FIELD_WORKER
+                && !reservation.getUser().getId().equals(caller.userId())) {
+            throw new ForbiddenOperationException("You do not have permission to view this reservation");
+        }
+        return ReservationResponse.from(reservation);
+    }
+
+    private ReservationResponse createReservation(
+            Long vehicleId, ReservationPeriod period, boolean immediate) {
         Long municipalityId = callerGuard.requireFieldWorker();
         Long userId = callerGuard.requireCallerUserId();
         AppUser user = userRepository.findByMunicipality_IdAndId(municipalityId, userId)
@@ -71,9 +135,11 @@ public class ReservationService {
             throw new ForbiddenOperationException("Only active field workers can create reservations");
         }
 
-        var period = toPeriod(request);
-        var vehicle = vehicleRepository.findForReservation(request.vehicleId(), municipalityId)
-                .orElseThrow(() -> new VehicleNotFoundException(request.vehicleId()));
+        var vehicle = vehicleRepository.findForReservation(vehicleId, municipalityId)
+                .orElseThrow(() -> new VehicleNotFoundException(vehicleId));
+        if (immediate && vehicle.getStatus() == VehicleStatus.RESERVED) {
+            lifecycleScheduler.synchronize(period.startAt());
+        }
         var municipality = vehicle.getMunicipality();
         boolean restricted = restrictionRepository.isRestricted(
                 municipalityId, user.getTeam().getId(), vehicle.getVehicleType().getId());
@@ -109,19 +175,24 @@ public class ReservationService {
                 maxDurationMinutes,
                 minBatteryPercent,
                 pickupWindowMinutes);
+        Reservation saved;
         try {
-            Reservation saved = reservationRepository.saveAndFlush(reservation);
+            saved = reservationRepository.saveAndFlush(reservation);
             entityManager.refresh(saved);
-            lifecycleScheduler.synchronize(Instant.now());
-            return ReservationResponse.from(saved);
         } catch (DataIntegrityViolationException exception) {
             throw new ReservationConflictException();
         }
+        if (immediate) {
+            vehicleLifecycleService.changeStatus(vehicle, VehicleStatus.RESERVED, "Immediate use started");
+        } else {
+            lifecycleScheduler.synchronize(clock.instant());
+        }
+        return ReservationResponse.from(saved);
     }
 
-    private ReservationPeriod toPeriod(CreateReservationRequest request) {
+    private ReservationPeriod toPeriod(Instant startAt, Instant endAt) {
         try {
-            return new ReservationPeriod(request.startAt(), request.endAt());
+            return new ReservationPeriod(startAt, endAt);
         } catch (IllegalArgumentException exception) {
             throw new InvalidReservationPeriodException();
         }

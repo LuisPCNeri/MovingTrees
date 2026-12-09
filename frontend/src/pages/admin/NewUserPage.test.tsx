@@ -46,7 +46,7 @@ describe('NewUserPage', () => {
     expect(apiCalls(fetch)).toHaveLength(0)
   })
 
-  it('rejects a password shorter than 8 characters and caps it at 72', async () => {
+  it('rejects a password shorter than 8 characters and caps it at 72', { meta: { requirements: ['MT-29'] } }, async () => {
     const fetch = mockApi(inOrder())
     render(<NewUserPage />)
     expect((screen.getByLabelText(/Temporary password/) as HTMLInputElement).maxLength).toBe(72)
@@ -58,7 +58,7 @@ describe('NewUserPage', () => {
     expect(apiCalls(fetch)).toHaveLength(0)
   })
 
-  it('shows a 409 from the server on the work email field', async () => {
+  it('shows a 409 from the server on the work email field', { meta: { requirements: ['MT-29'] } }, async () => {
     mockApi(inOrder([409, { message: 'Username already exists: paulo@cm-aveiro.pt', fieldErrors: {} }]))
     render(<NewUserPage />)
     await fillForm()

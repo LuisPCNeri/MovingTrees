@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { routeHubs } from './fleet'
+import { cover } from './xray'
 
 const TYPES = [{ id: 3, name: 'Cargo Bike', batteryCapacity: 500, maxLoad: 80, autonomy: 50, municipalityId: 1 }]
 const BIKE = {
@@ -62,7 +63,8 @@ async function mockVehicleApi(page: Page, vehicle = BIKE, blocker?: string) {
   )
 }
 
-test('opens a vehicle from the list, edits it and removes it', async ({ page }) => {
+test('opens a vehicle from the list, edits it and removes it', async ({ page }, testInfo) => {
+  cover(testInfo, 'MT-31')
   await mockVehicleApi(page)
   await page.goto('/fleet/vehicles')
   await page.getByRole('link', { name: 'MT-CB-01' }).click()
@@ -100,7 +102,8 @@ test('says when the vehicle does not exist', async ({ page }) => {
   await expect(page.getByRole('alert')).toHaveText('This vehicle does not exist or was removed.')
 })
 
-test('deactivates a vehicle and activates it again', async ({ page }) => {
+test('deactivates a vehicle and activates it again', async ({ page }, testInfo) => {
+  cover(testInfo, 'MT-32')
   await mockVehicleApi(page)
   await page.goto('/fleet/vehicles/7')
 
@@ -113,7 +116,8 @@ test('deactivates a vehicle and activates it again', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 }).locator('..').getByText('Deactivated')).toBeHidden()
 })
 
-test('explains why a deactivated vehicle cannot be activated', async ({ page }) => {
+test('explains why a deactivated vehicle cannot be activated', async ({ page }, testInfo) => {
+  cover(testInfo, 'MT-32')
   await mockVehicleApi(page, { ...BIKE, active: false }, 'Vehicle has an open maintenance ticket')
   await page.goto('/fleet/vehicles/7')
 
@@ -123,7 +127,8 @@ test('explains why a deactivated vehicle cannot be activated', async ({ page }) 
   await expect(page.getByRole('button', { name: 'Activate vehicle' })).toBeEnabled()
 })
 
-test('shows a status change in the history', async ({ page }) => {
+test('shows a status change in the history', async ({ page }, testInfo) => {
+  cover(testInfo, 'MT-32')
   await mockVehicleApi(page)
   await page.goto('/fleet/vehicles/7')
   await page.getByLabel(/^Status/).selectOption({ label: 'Maintenance' })

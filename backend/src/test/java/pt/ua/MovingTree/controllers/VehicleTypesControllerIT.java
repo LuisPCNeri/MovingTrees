@@ -25,6 +25,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.enums.AppUserRole;
 import pt.ua.MovingTree.security.HttpSessionCallerContext;
 import pt.ua.MovingTree.support.PostgresIntegrationTest;
@@ -42,6 +43,7 @@ class VehicleTypesControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Creates a vehicle type in the caller's municipality")
+    @Requirement("MT-31")
     void createsVehicleTypeOnceInCallersMunicipality() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-type-create");
 
@@ -64,6 +66,7 @@ class VehicleTypesControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Rejects a duplicate vehicle type name with a field error")
+    @Requirement("MT-31")
     void rejectsDuplicateVehicleTypeName() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-type-duplicate-name");
         jdbc.update("""
@@ -85,6 +88,7 @@ class VehicleTypesControllerIT extends PostgresIntegrationTest {
     @ParameterizedTest
     @MethodSource("invalidPayloads")
     @DisplayName("Rejects invalid vehicle type payload fields")
+    @Requirement("MT-31")
     void rejectsInvalidFields(String body, String field) throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-type-invalid-" + field + "-" + Math.abs(body.hashCode()));
         mockMvc.perform(post("/vehicle-types")
@@ -109,7 +113,54 @@ class VehicleTypesControllerIT extends PostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("Allows active field worker to list vehicle types and keeps write methods forbidden")
+    void fieldWorkerCanListButCannotWriteVehicleTypes() throws Exception {
+        long municipalityId = municipality(jdbc, "vt-field-worker-access");
+        long teamId = pt.ua.MovingTree.support.IdentityTestData.team(jdbc, municipalityId, "vt-team");
+        long workerId = pt.ua.MovingTree.support.IdentityTestData.user(
+                jdbc, municipalityId, teamId, "Paulo", "paulo-vt", "FIELD_WORKER", "ACTIVE");
+        long typeId = jdbc.queryForObject("""
+                insert into vehicle_type (name, battery_capacity, max_load, autonomy, municipality_id)
+                values ('E-Bike', 500, 15, 40, ?) returning id
+                """, Long.class, municipalityId);
+        jdbc.queryForObject("""
+                insert into vehicle_type (name, battery_capacity, max_load, autonomy, municipality_id)
+                values ('Cargo', 700, 60, 50, ?) returning id
+                """, Long.class, municipalityId);
+        jdbc.update("""
+                insert into team_vehicle_type_restriction (municipality_id, team_id, vehicle_type_id)
+                values (?, ?, ?)
+                """, municipalityId, teamId, typeId);
+
+        MockHttpSession workerSession = session(AppUserRole.FIELD_WORKER, municipalityId);
+        workerSession.setAttribute(HttpSessionCallerContext.USER_ID_ATTRIBUTE, workerId);
+
+        mockMvc.perform(get("/vehicle-types").session(workerSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].name").value("Cargo"));
+
+        mockMvc.perform(post("/vehicle-types")
+                        .session(workerSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"New","batteryCapacity":1,"maxLoad":1,"autonomy":1}
+                                """))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(put("/vehicle-types/{id}", typeId)
+                        .session(workerSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"New","batteryCapacity":1,"maxLoad":1,"autonomy":1}
+                                """))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(delete("/vehicle-types/{id}", typeId).session(workerSession))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     @DisplayName("Lists vehicle types and returns an empty list when none exist")
+    @Requirement("MT-31")
     void listsVehicleTypesAndReturnsEmptyListWhenNoneExist() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-type-list-empty");
         mockMvc.perform(get("/vehicle-types")
@@ -118,8 +169,18 @@ class VehicleTypesControllerIT extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.length()").value(0));
     }
 
+
+    @Test
+    @DisplayName("Rejects field worker vehicle type list without user identity")
+    void rejectsFieldWorkerVehicleTypeListWithoutUserIdentity() throws Exception {
+        long municipalityId = municipality(jdbc, "vt-fw-no-user");
+        mockMvc.perform(get("/vehicle-types").session(session(AppUserRole.FIELD_WORKER, municipalityId)))
+                .andExpect(status().isForbidden());
+    }
+
     @Test
     @DisplayName("Lists only vehicle types from the caller's municipality")
+    @Requirement("MT-31")
     void listsOnlyVehicleTypesFromCallersMunicipality() throws Exception {
         long municipalityA = municipality(jdbc, "vehicle-type-list-a");
         long municipalityB = municipality(jdbc, "vehicle-type-list-b");
@@ -138,6 +199,7 @@ class VehicleTypesControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Updates a vehicle type and exposes its new characteristics through linked vehicles")
+    @Requirement("MT-31")
     void updatesVehicleTypeAndExistingVehiclesSeeUpdatedCharacteristics() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-type-update");
         long hubId = jdbc.queryForObject("""
@@ -174,6 +236,7 @@ class VehicleTypesControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Rejects invalid updates and returns 404 for an unknown vehicle type")
+    @Requirement("MT-31")
     void rejectsInvalidUpdateAndReturnsNotFoundForUnknownType() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-type-update-invalid");
         mockMvc.perform(put("/vehicle-types/999999")
@@ -195,6 +258,7 @@ class VehicleTypesControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Rejects renaming a vehicle type to an existing name")
+    @Requirement("MT-31")
     void rejectsDuplicateNameOnUpdate() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-type-update-duplicate");
         long typeId = jdbc.queryForObject("""
@@ -237,6 +301,7 @@ class VehicleTypesControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Deletes an unused vehicle type")
+    @Requirement("MT-31")
     void deletesUnusedVehicleType() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-type-delete-unused");
         long typeId = jdbc.queryForObject("""
@@ -253,6 +318,7 @@ class VehicleTypesControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Preserves the vehicle type and foreign keys when deletion is blocked")
+    @Requirement("MT-31")
     void preservesVehicleTypeAndForeignKeysWhenDeletionIsBlocked() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-type-delete-blocked");
         long hubId = jdbc.queryForObject("""

@@ -24,6 +24,7 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.domain.VehicleActivationBlocker;
 import pt.ua.MovingTree.entities.Vehicle;
 import pt.ua.MovingTree.enums.AppUserRole;
@@ -46,6 +47,7 @@ class VehicleActivationControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Deactivates and reactivates a vehicle without changing its lifecycle status")
+    @Requirement("MT-32")
     void deactivatesAndReactivatesVehicleWithoutChangingLifecycleStatus() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-activation-toggle");
         long typeId = vehicleType(municipalityId, "activation-toggle-type");
@@ -79,6 +81,7 @@ class VehicleActivationControllerIT extends PostgresIntegrationTest {
     @ParameterizedTest
     @EnumSource(VehicleActivationBlocker.class)
     @DisplayName("Returns conflict when reactivation has an outstanding blocker")
+    @Requirement("MT-32")
     void returnsConflictWhenReactivationHasOutstandingBlocker(VehicleActivationBlocker blocker) throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-activation-blocked-" + blocker);
         long typeId = vehicleType(municipalityId, "activation-blocked-type-" + blocker);
@@ -98,6 +101,7 @@ class VehicleActivationControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Returns conflict when deactivating a vehicle that is in use")
+    @Requirement("MT-32")
     void returnsConflictWhenDeactivatingVehicleInUse() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-activation-in-use");
         long typeId = vehicleType(municipalityId, "activation-in-use-type");

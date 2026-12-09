@@ -56,7 +56,17 @@ Content-Type: application/json
 
 Invalid or inactive credentials return `401` with the same generic message.
 Missing or blank credentials return `400` with field validation errors.
+
 Use the returned session cookie on subsequent requests:
+session role `FLEET_OPERATOR`, except `GET /vehicle-types` and `GET /hubs`
+which also allow active `FIELD_WORKER` callers (session must include user
+identity) scoped to their municipality, and `GET /hubs/{hubId}/vehicles` which
+requires an active `FIELD_WORKER`. Reservation creation requires the `FIELD_WORKER`
+role and a user identity in the session. Vehicle recommendations also require an
+active `FIELD_WORKER` session with a user identity so the caller's team
+restrictions can be applied. The municipality and user are read from the
+session; the reservation's team is taken from that user's active account.
+Send the session cookie:
 
 ```http
 Cookie: JSESSIONID=<session-id>
@@ -118,21 +128,23 @@ Errors use this response body:
 | --- | --- | --- | --- |
 | `POST` | `/auth/login` | Sign in and create an authenticated HTTP session | `200` |
 | `POST` | `/vehicle-types` | Create a vehicle type | `201` |
-| `GET` | `/vehicle-types` | List the municipality's vehicle types | `200` |
+| `GET` | `/vehicle-types` | List vehicle types in the caller's municipality (fleet operator or active field worker; team-restricted types are hidden for field workers) | `200` |
 | `PUT` | `/vehicle-types/{id}` | Update a vehicle type | `200` |
 | `DELETE` | `/vehicle-types/{id}` | Delete an unused vehicle type | `204` |
 | `POST` | `/vehicles` | Register a vehicle | `201` |
 | `GET` | `/vehicles` | List the municipality's vehicles | `200` |
 | `GET` | `/vehicles/{id}` | Get a vehicle | `200` |
 | `GET` | `/vehicles/{id}/status-history` | View a vehicle's status history | `200` |
+| `GET` | `/vehicles/{id}/availability` | List booked intervals for a vehicle | `200` |
 | `PUT` | `/vehicles/{id}` | Update a vehicle | `200` |
 | `PATCH` | `/vehicles/{id}/activation` | Activate or deactivate a vehicle | `200` |
 | `DELETE` | `/vehicles/{id}` | Soft-delete an idle vehicle | `204` |
 | `GET` | `/fleet/summary` | Count the municipality's vehicles by status | `200` |
 | `POST` | `/hubs` | Register a hub in the caller's municipality | `201` |
-| `GET` | `/hubs` | List the caller's hubs with occupancy | `200` |
+| `GET` | `/hubs` | List the caller's hubs with occupancy (fleet operator or active field worker) | `200` |
 | `GET` | `/hubs/overview` | View occupancy, limits, and active alerts for the caller's hubs | `200` |
 | `GET` | `/hubs/{id}` | Get a hub and its assigned vehicles | `200` |
+| `GET` | `/hubs/{hubId}/vehicles` | Browse available vehicles at a hub, optionally filtered by type, minimum load, and minimum autonomy | `200` |
 | `PUT` | `/hubs/{id}` | Update a hub | `200` |
 | `GET` | `/alerts` | List active and historical occupancy alerts | `200` |
 | `POST` | `/vehicles/{id}/transfer` | Transfer an idle vehicle to another hub | `200` |
@@ -143,7 +155,11 @@ Errors use this response body:
 | `PUT` | `/users/{id}` | Update a user's role and/or team | `200` |
 | `PATCH` | `/users/{id}/status` | Activate or deactivate a user | `200` |
 | `GET` | `/teams` | List the municipality's teams | `200` |
+| `POST` | `/recommendations` | Recommend vehicles at a hub for a load and distance | `200` |
 | `POST` | `/reservations` | Create a scheduled reservation | `201` |
+| `POST` | `/reservations/immediate` | Start an immediate use reservation | `201` |
+| `GET` | `/reservations` | List the caller's reservations | `200` |
+| `GET` | `/reservations/{id}` | View reservation details | `200` |
 
 ## Hubs
 
@@ -196,7 +212,9 @@ caller's municipality.
 ### List hubs
 
 `GET /hubs` returns all hubs in the caller's municipality with current
-occupancy. It requires the session cookie and has no request body.
+occupancy. It requires the session cookie and a `FLEET_OPERATOR` or active
+`FIELD_WORKER` role (field worker requests must include user identity). The
+municipality is taken from the session.
 
 Request:
 
@@ -222,7 +240,7 @@ Success (`200 OK`):
 ```
 
 No hubs returns `200 OK` with `[]`. Responses: `200` success; `403` caller is
-not a fleet operator or has no municipality.
+not a fleet operator/active field worker, or has no municipality/user identity.
 
 ### Hub occupancy overview
 
@@ -315,6 +333,67 @@ The response vehicle objects use the existing vehicle response schema.
 Responses: `200` success; `403` caller is not a fleet operator or has no
 municipality; `404` hub does not exist in the caller's municipality.
 
+### Browse available vehicles at a hub
+
+`GET /hubs/{hubId}/vehicles` returns the bookable vehicles currently assigned
+to a hub in the caller's municipality. It requires an active `FIELD_WORKER`
+session that includes the caller's user identity, so team restrictions can be
+applied. The municipality and user are read from the session.
+
+Only vehicles that are active, not soft-deleted, have status `AVAILABLE`, are
+not pending maintenance, and whose battery is at or above the municipality's
+minimum reservation battery are returned. Vehicle types restricted for the
+caller's team are excluded. Results are ordered by `uniqueSerial`.
+
+Optional query parameters:
+- `typeId` narrows the result to one vehicle type in the caller's municipality.
+- `minLoad` keeps only vehicles whose type maximum load is greater than or equal to the value.
+- `minAutonomy` keeps only vehicles whose type autonomy is greater than or equal to the value.
+
+When provided, `minLoad` and `minAutonomy` are applied together with `typeId`
+and the normal availability rules. `minLoad` and `minAutonomy` must be
+non-negative integers; negative values return `400`. An unknown or foreign
+`typeId` returns `400`. When the requested type is restricted for the caller's
+team, the response is an empty list. When no vehicle matches, the response is
+also an empty list.
+
+Request:
+
+```http
+GET /hubs/1/vehicles?typeId=2&minLoad=50&minAutonomy=30
+Cookie: JSESSIONID=<session-id>
+```
+
+Success (`200 OK`):
+
+```json
+[
+  {
+    "id": 10,
+    "uniqueSerial": "MT-CB-01",
+    "status": "AVAILABLE",
+    "available": true,
+    "batteryPercent": 60.0,
+    "hub": {
+      "id": 1,
+      "name": "Parque Central"
+    },
+    "type": {
+      "id": 2,
+      "name": "Cargo Bike",
+      "batteryCapacity": 750,
+      "maxLoad": 60,
+      "autonomy": 48
+    }
+  }
+]
+```
+
+Responses: `200` success or empty list; `400` invalid, malformed, or foreign
+`typeId`, or negative/non-numeric `minLoad`/`minAutonomy`; `403` caller is not an
+active field worker or has no municipality or user identity; `404` hub does not
+exist in the caller's municipality.
+
 ### Edit a hub
 
 `PUT /hubs/{id}` replaces the hub's editable fields. It uses the same body and
@@ -344,6 +423,93 @@ including the current `occupancy`.
 Responses: `200` success; `400` invalid or missing fields; `403` caller is not
 a fleet operator or has no municipality; `404` hub does not exist in the
 caller's municipality; `409` name already exists in the caller's municipality.
+
+## Vehicle recommendations
+
+`POST /recommendations` returns the vehicles at a hub that can carry a required
+load over a required distance, ranked by suitability. It requires an active
+`FIELD_WORKER` session that includes the caller's user identity, so the caller's
+municipality and team restrictions can be applied. The hub must belong to the
+caller's municipality.
+
+Request body:
+
+| Field | Type | Validation |
+| --- | --- | --- |
+| `hubId` | integer | Required, positive; hub must exist in the caller's municipality |
+| `loadKg` | integer | Required, positive; total load in kilograms |
+| `distanceKm` | integer | Required, positive; estimated travel distance in kilometres |
+
+```json
+{
+  "hubId": 1,
+  "loadKg": 50,
+  "distanceKm": 12
+}
+```
+
+Only bookable vehicles at the hub are considered: active, not soft-deleted,
+status `AVAILABLE`, not pending maintenance, with a battery level at or above
+the municipality's minimum reservation battery and with a vehicle type that is
+not restricted for the caller's team. A bookable vehicle is suggested when its
+type `maxLoad` is greater than or equal to `loadKg` and its type `autonomy` is
+greater than or equal to `distanceKm` (both expressed in the request units,
+kg and km).
+
+Suggestions are ranked by suitability, best first:
+
+1. smallest `maxLoadKg` that still satisfies the load;
+2. smallest `autonomyKm` that still satisfies the distance;
+3. highest `batteryPercent`;
+4. `uniqueSerial` ascending, then vehicle `id` ascending, for stable ties.
+
+Each suggestion includes the vehicle's maximum load and autonomy plus its
+current battery level:
+
+```json
+{
+  "hubId": 1,
+  "requiredLoadKg": 50,
+  "requiredDistanceKm": 12,
+  "vehicles": [
+    {
+      "id": 10,
+      "uniqueSerial": "MT-CB-01",
+      "type": "Cargo Bike",
+      "batteryPercent": 60.0,
+      "maxLoadKg": 60,
+      "autonomyKm": 48
+    }
+  ],
+  "unmet": [],
+  "message": null
+}
+```
+
+When no available vehicle satisfies the request, the response is still
+`200 OK` with an explicit payload. `unmet` lists the requirements no available
+vehicle meets (`loadKg`, `distanceKm`, or both) and `message` explains the
+failure. `message` is `null` when there are suggestions.
+
+```json
+{
+  "hubId": 1,
+  "requiredLoadKg": 120,
+  "requiredDistanceKm": 12,
+  "vehicles": [],
+  "unmet": ["loadKg"],
+  "message": "No available vehicle can carry 120 kg."
+}
+```
+
+A request that no single vehicle satisfies while each requirement is met by a
+different vehicle returns `vehicles: []`, an empty `unmet` array, and
+`"message": "No available vehicle meets all the requirements."`.
+
+Responses: `200` success or an explicit no-suitable-vehicle payload; `400`
+invalid body or non-positive `hubId`, `loadKg`, or `distanceKm`; `403` caller is
+not an active field worker or has no municipality or user identity; `404` hub
+does not exist in the caller's municipality.
 
 ## Occupancy alerts
 
@@ -403,6 +569,11 @@ alerts returns `200 OK` with an empty `content` array. Responses: `200` success;
 caller is not a fleet operator or has no municipality.
 
 ## Vehicle types
+
+`GET /vehicle-types` is available to `FLEET_OPERATOR` and active `FIELD_WORKER`
+callers from the same municipality. For field workers, vehicle types restricted
+for the caller's team are omitted. Write operations (`POST/PUT/DELETE`) remain
+restricted to `FLEET_OPERATOR`.
 
 Vehicle type request body:
 
@@ -651,6 +822,37 @@ is not a fleet operator or has no municipality; `404` vehicle or target hub is
 not found in the caller's municipality; `409` vehicle is reserved/in use,
 already assigned to the target hub, or the transfer cannot be persisted.
 
+### Check a vehicle's availability
+
+`GET /vehicles/{id}/availability` returns the vehicle's booked intervals for a
+requested `[from, to)` UTC range, used by the reservation period picker. It
+requires a `FIELD_WORKER` session in the vehicle's municipality.
+
+| Query parameter | Description |
+| --- | --- |
+| `from` | Required ISO-8601 instant marking the inclusive range start |
+| `to` | Required ISO-8601 instant marking the exclusive range end (`from < to`) |
+
+Only active reservations (`CONFIRMED` and `IN_PROGRESS`) are included;
+`CANCELLED`, `EXPIRED`, and `COMPLETED` reservations are excluded. Intervals are
+clipped to `[from, to)`, sorted chronologically, and adjacent or overlapping
+booked periods are merged. Soft-deleted or foreign-municipality vehicles return
+`404`.
+
+```json
+{
+  "vehicleId": 10,
+  "from": "2030-01-01T09:00:00Z",
+  "to": "2030-01-01T17:00:00Z",
+  "bookedIntervals": [
+    {
+      "startAt": "2030-01-01T10:00:00Z",
+      "endAt": "2030-01-01T12:00:00Z"
+    }
+  ]
+}
+```
+
 ### Delete a vehicle
 
 `DELETE /vehicles/{id}` sets `deleted = true` without removing the row or its
@@ -722,6 +924,46 @@ Success (`201 Created`) returns:
 A future reservation leaves the vehicle's lifecycle status unchanged until its
 window starts. The scheduled lifecycle job changes it to `RESERVED` at the start
 and back to `AVAILABLE` at the end.
+
+### Start an immediate use
+
+`POST /reservations/immediate` creates a reservation starting at the server's
+current UTC time for the requested `durationMinutes` and immediately transitions
+the vehicle status to `RESERVED`. It enforces the same `FIELD_WORKER` role,
+municipality scope, validation rules (`422`), and overlap checks (`409`, including
+conflicts with existing future reservations) as `POST /reservations`.
+
+```http
+POST /reservations/immediate
+Content-Type: application/json
+Cookie: JSESSIONID=<session-id>
+```
+
+```json
+{
+  "vehicleId": 10,
+  "durationMinutes": 45
+}
+```
+
+`vehicleId` and `durationMinutes` must both be positive. Returns `201 Created`
+with the same `ReservationResponse` body.
+
+### List my reservations
+
+`GET /reservations` returns a paginated list (`PagedResponse<ReservationResponse>`)
+of the authenticated `FIELD_WORKER`'s reservations in their municipality,
+ordered by `startAt` descending. Supports optional `status` (`CONFIRMED`,
+`IN_PROGRESS`, `COMPLETED`, `CANCELLED`, `EXPIRED`), `page` (default `0`), and
+`size` (default `20`, max `100`) query parameters.
+
+### View reservation details
+
+`GET /reservations/{id}` returns the `ReservationResponse` for a reservation in
+the caller's municipality. It is visible to the `FIELD_WORKER` who owns the
+reservation and to `FLEET_OPERATOR` callers in the same municipality. Requests
+from another field worker, unauthorized roles, or unauthenticated callers return
+`403`; missing or foreign-municipality reservations return `404`.
 
 ## Fleet summary
 

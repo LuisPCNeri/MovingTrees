@@ -22,7 +22,7 @@ afterEach(() => {
 })
 
 describe('VehicleLifecycle', () => {
-  it('deactivates an active vehicle and reports it', async () => {
+  it('deactivates an active vehicle and reports it', { meta: { requirements: ['MT-32'] } }, async () => {
     const fetch = mockApi(() => [200, vehicle({ active: false })])
     const onChange = vi.fn()
     render(<VehicleLifecycle vehicle={vehicle()} onChange={onChange} />)
@@ -40,14 +40,14 @@ describe('VehicleLifecycle', () => {
     expect(screen.getByRole('button', { name: 'Deactivate vehicle' })).toHaveProperty('disabled', false)
   })
 
-  it('does not let a vehicle in use be deactivated', () => {
+  it('does not let a vehicle in use be deactivated', { meta: { requirements: ['MT-32'] } }, () => {
     render(<VehicleLifecycle vehicle={vehicle({ status: 'IN_USE' })} onChange={vi.fn()} />)
 
     expect(screen.getByRole('button', { name: 'Deactivate vehicle' })).toHaveProperty('disabled', true)
     expect(screen.getByText("A vehicle in use can't be deactivated until the trip ends.")).toBeTruthy()
   })
 
-  it('activates a deactivated vehicle', async () => {
+  it('activates a deactivated vehicle', { meta: { requirements: ['MT-32'] } }, async () => {
     mockApi(() => [200, vehicle()])
     const onChange = vi.fn()
     render(<VehicleLifecycle vehicle={vehicle({ active: false })} onChange={onChange} />)
@@ -59,7 +59,7 @@ describe('VehicleLifecycle', () => {
     expect(onChange).toHaveBeenCalledWith(vehicle())
   })
 
-  it('shows what blocks the activation and keeps the vehicle deactivated', async () => {
+  it('shows what blocks the activation and keeps the vehicle deactivated', { meta: { requirements: ['MT-32'] } }, async () => {
     mockApi(() => [409, { message: 'Vehicle has an open maintenance ticket' }])
     const onChange = vi.fn()
     render(<VehicleLifecycle vehicle={vehicle({ active: false })} onChange={onChange} />)
@@ -71,7 +71,7 @@ describe('VehicleLifecycle', () => {
     expect(screen.getByRole('button', { name: 'Activate vehicle' })).toHaveProperty('disabled', false)
   })
 
-  it('lists the status changes oldest first, with their reason', async () => {
+  it('lists the status changes oldest first, with their reason', { meta: { requirements: ['MT-32'] } }, async () => {
     const fetch = mockApi(() => [200, pageOf(HISTORY)])
     render(<VehicleLifecycle vehicle={vehicle()} onChange={vi.fn()} />)
 

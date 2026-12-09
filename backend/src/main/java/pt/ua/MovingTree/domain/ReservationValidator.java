@@ -8,7 +8,7 @@ import pt.ua.MovingTree.exceptions.ReservationRuleViolationException;
 public class ReservationValidator {
     public void validate(
             boolean vehicleActive,
-            VehicleStatus vehicleStatus,
+            VehicleStatus vehicleStatus,   
             Double batteryPercent,
             boolean vehicleTypeRestricted,
             ReservationPeriod period,
@@ -21,6 +21,10 @@ public class ReservationValidator {
         if (vehicleStatus == VehicleStatus.MAINTENANCE) {
             throw new ReservationRuleViolationException(
                     "Maintenance", "vehicle has pending maintenance");
+        }
+        if (vehicleStatus == VehicleStatus.OUT_OF_SERVICE) {
+            throw new ReservationRuleViolationException(
+                    "Vehicle status", "vehicle is out of service");
         }
         if (batteryPercent == null) {
             throw new ReservationRuleViolationException(

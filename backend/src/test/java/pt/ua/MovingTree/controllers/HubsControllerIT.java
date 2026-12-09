@@ -20,6 +20,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.enums.AppUserRole;
 import pt.ua.MovingTree.security.HttpSessionCallerContext;
 import pt.ua.MovingTree.support.PostgresIntegrationTest;
@@ -38,6 +39,7 @@ class HubsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Registers a hub in the caller's municipality and returns created data")
+    @Requirement("MT-33")
     void registersHubInCallersMunicipality() throws Exception {
         long municipalityId = municipality(jdbc, "hub-register-caller");
         long otherMunicipalityId = municipality(jdbc, "hub-register-other");
@@ -65,6 +67,7 @@ class HubsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Makes a newly registered hub visible in the caller's hub list")
+    @Requirement("MT-33")
     void newlyRegisteredHubAppearsInHubList() throws Exception {
         long municipalityId = municipality(jdbc, "hub-register-then-list");
 
@@ -83,6 +86,7 @@ class HubsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Returns bad request for missing or invalid hub fields")
+    @Requirement("MT-33")
     void rejectsMissingAndInvalidHubFields() throws Exception {
         long municipalityId = municipality(jdbc, "hub-register-invalid");
         mockMvc.perform(post("/hubs")
@@ -124,7 +128,51 @@ class HubsControllerIT extends PostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("Allows active field worker to list hubs but keeps write methods forbidden")
+    @Requirement("MT-35")
+    void fieldWorkerCanListHubsButCannotWrite() throws Exception {
+        long municipalityA = municipality(jdbc, "hub-list-fw-a");
+        long municipalityB = municipality(jdbc, "hub-list-fw-b");
+        long teamId = pt.ua.MovingTree.support.IdentityTestData.team(jdbc, municipalityA, "hub-fw-team");
+        long workerId = pt.ua.MovingTree.support.IdentityTestData.user(
+                jdbc, municipalityA, teamId, "Paulo", "paulo-hub", "FIELD_WORKER", "ACTIVE");
+        long hubA = insertHub(municipalityA, "A hub");
+        insertHub(municipalityB, "B hub");
+        long vehicleTypeId = insertVehicleType(municipalityA, "hub-fw-type");
+        insertVehicle("HUB-FW-VEH", vehicleTypeId, hubA, municipalityA);
+
+        MockHttpSession workerSession = session(AppUserRole.FIELD_WORKER, municipalityA);
+        workerSession.setAttribute(HttpSessionCallerContext.USER_ID_ATTRIBUTE, workerId);
+
+        mockMvc.perform(get("/hubs").session(workerSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].name").value("A hub"))
+                .andExpect(jsonPath("$[0].occupancy").value(1));
+
+        mockMvc.perform(post("/hubs")
+                        .session(workerSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validRequest()))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(put("/hubs/{id}", hubA)
+                        .session(workerSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validRequest()))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("Rejects field worker hub list without user identity")
+    void rejectsFieldWorkerHubListWithoutUserIdentity() throws Exception {
+        long municipalityId = municipality(jdbc, "hub-list-fw-no-user");
+        mockMvc.perform(get("/hubs").session(session(AppUserRole.FIELD_WORKER, municipalityId)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     @DisplayName("Returns conflict when a hub name already exists in the caller's municipality")
+    @Requirement("MT-33")
     void rejectsDuplicateNameInMunicipality() throws Exception {
         long municipalityId = municipality(jdbc, "hub-register-duplicate");
         jdbc.update("""
@@ -142,6 +190,7 @@ class HubsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Lists only caller municipality hubs with vehicle occupancy")
+    @Requirement({"MT-33", "MT-34"})
     void listsOnlyCallersHubsWithOccupancy() throws Exception {
         long municipalityA = municipality(jdbc, "hub-list-a");
         long municipalityB = municipality(jdbc, "hub-list-b");
@@ -177,6 +226,7 @@ class HubsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Returns hub occupancy overview with configured range and active alert")
+    @Requirement("MT-34")
     void returnsHubOccupancyOverviewWithActiveAlert() throws Exception {
         long municipalityId = municipality(jdbc, "hub-overview-owner");
         long hubId = insertHub(municipalityId, "Overview hub", 2, 5);
@@ -209,6 +259,7 @@ class HubsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Overview uses each hub's own configured limits and active alert")
+    @Requirement("MT-34")
     void overviewUsesEachHubsConfiguredLimitsAndActiveAlert() throws Exception {
         long municipalityA = municipality(jdbc, "hub-overview-limits-a");
         long municipalityB = municipality(jdbc, "hub-overview-limits-b");
@@ -245,6 +296,7 @@ class HubsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Hub occupancy endpoints exclude soft-deleted vehicles")
+    @Requirement("MT-34")
     void hubOccupancyEndpointsExcludeSoftDeletedVehicles() throws Exception {
         long municipalityId = municipality(jdbc, "hub-occupancy-deleted");
         long deletedOnlyHub = insertHub(municipalityId, "Deleted only hub", 0, 5);
@@ -279,6 +331,7 @@ class HubsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Returns a hub with its assigned vehicles and occupancy")
+    @Requirement({"MT-33", "MT-34"})
     void returnsHubDetailsWithVehicles() throws Exception {
         long municipalityId = municipality(jdbc, "hub-details-owner");
         long hubId = insertHub(municipalityId, "Detail hub");
@@ -319,6 +372,7 @@ class HubsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Updates hub fields while preserving assigned vehicle links")
+    @Requirement("MT-33")
     void updatesHubAndPreservesAssignedVehicles() throws Exception {
         long municipalityId = municipality(jdbc, "hub-update-owner");
         long hubId = insertHub(municipalityId, "Before update");
@@ -357,6 +411,7 @@ class HubsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Returns bad request, not found, and conflict for invalid hub updates")
+    @Requirement("MT-33")
     void rejectsInvalidMissingAndDuplicateUpdates() throws Exception {
         long municipalityId = municipality(jdbc, "hub-update-validation");
         long hubId = insertHub(municipalityId, "Existing hub");

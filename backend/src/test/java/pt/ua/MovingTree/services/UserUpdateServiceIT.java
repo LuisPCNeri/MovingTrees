@@ -16,6 +16,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.dtos.UpdateUserRequest;
 import pt.ua.MovingTree.dtos.UserResponse;
 import pt.ua.MovingTree.enums.AppUserRole;
@@ -37,6 +38,7 @@ class UserUpdateServiceIT extends PostgresIntegrationTest {
 
     //passa, role e team mudam sem recriar o utilizador nem apagar trips e reports anteriores
     @Test
+    @Requirement("MT-29")
     void updatesRoleAndTeamWithoutTouchingHistory() {
         long municipalityId = municipality(jdbc, "update-history-a");
         long oldTeamId = team(jdbc, municipalityId, "parks-update-history");
@@ -70,6 +72,7 @@ class UserUpdateServiceIT extends PostgresIntegrationTest {
 
     //falha, utilizador de outro município retorna 404 e permanece intacto
     @Test
+    @Requirement("MT-29")
     void foreignUserIsNotFoundAndUntouched() {
         long municipalityA = municipality(jdbc, "update-foreign-a");
         long municipalityB = municipality(jdbc, "update-foreign-b");

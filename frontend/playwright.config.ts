@@ -5,6 +5,16 @@ export default defineConfig({
   testDir: 'e2e',
   testMatch: '*.e2e.ts',
   forbidOnly: !!process.env.CI,
+  reporter: [
+    ['list'],
+    [
+      '@xray-app/playwright-junit-reporter',
+      {
+        outputFile: 'reports/playwright-xray.xml',
+        embedAnnotationsAsProperties: true,
+      },
+    ],
+  ],
   use: { baseURL: 'http://localhost:5199' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {

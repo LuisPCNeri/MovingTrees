@@ -7,6 +7,12 @@ import { FleetDashboardPage } from './pages/fleet/FleetDashboardPage'
 import { NewVehiclePage } from './pages/fleet/NewVehiclePage'
 import { VehiclePage } from './pages/fleet/VehiclePage'
 import { VehiclesPage } from './pages/fleet/VehiclesPage'
+import { VehicleTypesPage } from './pages/fleet/VehicleTypesPage'
+import { AlertsPage } from './pages/alerts/AlertsPage'
+import { HubsOverviewPage } from './pages/hubs/HubsOverviewPage'
+import { HubPage } from './pages/hubs/HubPage'
+import { HubsPage } from './pages/hubs/HubsPage'
+import { NewHubPage } from './pages/hubs/NewHubPage'
 import { ReservationPage } from './pages/reservations/ReservationPage'
 import { ReserveVehiclePage } from './pages/reservations/ReserveVehiclePage'
 import { RecommendPage } from './pages/recommendations/RecommendPage'
@@ -19,9 +25,17 @@ export default function App() {
   if (path === '/admin/users/new') return <NewUserPage />
   const detail = path.match(/^\/admin\/users\/([^/]+)$/)
   if (detail) return <UserDetailPage id={detail[1]} />
+  if (path === '/alerts') return <AlertsPage />
+  if (path === '/hubs') return <HubsPage />
+  if (path === '/hubs/new') return <NewHubPage />
+  if (path === '/hubs/overview') return <HubsOverviewPage />
+  // digits only, so /hubs/new stays free for the registration page
+  const hub = path.match(/^\/hubs\/(\d+)$/)
+  if (hub) return <HubPage id={hub[1]} />
   if (path === '/fleet/dashboard') return <FleetDashboardPage />
   if (path === '/fleet/vehicles') return <VehiclesPage />
   if (path === '/fleet/vehicles/new') return <NewVehiclePage />
+  if (path === '/fleet/vehicle-types') return <VehicleTypesPage />
   const vehicle = path.match(/^\/fleet\/vehicles\/([^/]+)$/)
   if (vehicle) return <VehiclePage id={vehicle[1]} />
   const reservation = path.match(/^\/reservations\/([^/]+)$/)
