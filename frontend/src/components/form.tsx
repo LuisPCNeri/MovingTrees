@@ -36,6 +36,26 @@ export function Select({ options, children, className = '', ...props }: Componen
   )
 }
 
+/** Number input with its unit shown inside on the right; other props go to the <input>. */
+export function UnitField({ label, unit, error, ...input }: ComponentProps<'input'> & { label: string; unit: string; error?: string }) {
+  return (
+    <Field label={label} error={error}>
+      <span className="relative block">
+        <input
+          type="number"
+          inputMode="decimal"
+          min="0"
+          step="any"
+          aria-invalid={!!error}
+          {...input}
+          className={`pr-10 pl-3 ${FIELD} aria-invalid:border-red-400 aria-invalid:bg-red-50`}
+        />
+        <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-slate-500">{unit}</span>
+      </span>
+    </Field>
+  )
+}
+
 export function Banner({ tone, children }: { tone: 'error' | 'success'; children: ReactNode }) {
   return tone === 'error' ? (
     <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
