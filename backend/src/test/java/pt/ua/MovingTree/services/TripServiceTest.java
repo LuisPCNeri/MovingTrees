@@ -3,12 +3,15 @@ package pt.ua.MovingTree.services;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -18,10 +21,14 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
-import pt.ua.MovingTree.enums.ReservationStatus;
 import pt.ua.MovingTree.enums.AppUserRole;
+import pt.ua.MovingTree.entities.AppUser;
+import pt.ua.MovingTree.entities.Reservation;
+import pt.ua.MovingTree.enums.ReservationStatus;
 import pt.ua.MovingTree.enums.TripStatus;
+import pt.ua.MovingTree.exceptions.ForbiddenOperationException;
 import pt.ua.MovingTree.exceptions.InvalidReservationPeriodException;
+import pt.ua.MovingTree.exceptions.TripNotFoundException;
 import pt.ua.MovingTree.repositories.ReservationRepository;
 import pt.ua.MovingTree.security.CallerGuard;
 
@@ -102,5 +109,77 @@ class TripServiceTest {
     void rejectsReversedPeriod() {
         assertThrows(InvalidReservationPeriodException.class,
                 () -> service.listMine(null, TO, FROM, null, 0, 20));
+    }
+
+    @Test
+    @DisplayName("Returns deposit, overtime, and their sum for a trip")
+    void returnsTripChargeTotal() {
+        Reservation trip = trip(91L, 42L, new BigDecimal("12.50"), new BigDecimal("3.25"));
+        when(reservationRepository.findWithDetailsByIdAndMunicipality_Id(91L, 7L))
+                .thenReturn(Optional.of(trip));
+
+        var charges = service.getCharges(91L);
+
+        assertEquals(91L, charges.tripId());
+        assertEquals(new BigDecimal("12.50"), charges.deposit());
+        assertEquals(new BigDecimal("3.25"), charges.overtime());
+        assertEquals(new BigDecimal("15.75"), charges.total());
+    }
+
+    @Test
+    @DisplayName("Returns zero total for a trip without charges")
+    void returnsZeroForTripWithoutCharges() {
+        Reservation trip = trip(92L, 42L, BigDecimal.ZERO, BigDecimal.ZERO);
+        when(reservationRepository.findWithDetailsByIdAndMunicipality_Id(92L, 7L))
+                .thenReturn(Optional.of(trip));
+
+        var charges = service.getCharges(92L);
+
+        assertEquals(BigDecimal.ZERO, charges.deposit());
+        assertEquals(BigDecimal.ZERO, charges.overtime());
+        assertEquals(BigDecimal.ZERO, charges.total());
+    }
+
+    @Test
+    @DisplayName("Returns 404 for an unknown trip")
+    void returnsNotFoundForUnknownTrip() {
+        when(reservationRepository.findWithDetailsByIdAndMunicipality_Id(93L, 7L))
+                .thenReturn(Optional.empty());
+
+        assertThrows(TripNotFoundException.class, () -> service.getCharges(93L));
+    }
+
+    @Test
+    @DisplayName("Rejects charge access to another worker's trip")
+    void rejectsAnotherWorkersTrip() {
+        Reservation trip = trip(94L, 43L, BigDecimal.ZERO, BigDecimal.ZERO);
+        when(reservationRepository.findWithDetailsByIdAndMunicipality_Id(94L, 7L))
+                .thenReturn(Optional.of(trip));
+
+        assertThrows(ForbiddenOperationException.class, () -> service.getCharges(94L));
+    }
+
+    @Test
+    @DisplayName("Hides reservations that have not become trips")
+    void hidesNonTripReservationCharges() {
+        Reservation reservation = trip(95L, 42L, BigDecimal.ZERO, BigDecimal.ZERO);
+        when(reservation.getStatus()).thenReturn(ReservationStatus.CONFIRMED);
+        when(reservationRepository.findWithDetailsByIdAndMunicipality_Id(95L, 7L))
+                .thenReturn(Optional.of(reservation));
+
+        assertThrows(TripNotFoundException.class, () -> service.getCharges(95L));
+        verify(reservationRepository).findWithDetailsByIdAndMunicipality_Id(95L, 7L);
+    }
+
+    private Reservation trip(Long id, Long userId, BigDecimal deposit, BigDecimal overtime) {
+        Reservation trip = mock(Reservation.class);
+        AppUser user = mock(AppUser.class);
+        lenient().when(trip.getId()).thenReturn(id);
+        lenient().when(trip.getUser()).thenReturn(user);
+        lenient().when(user.getId()).thenReturn(userId);
+        lenient().when(trip.getStatus()).thenReturn(ReservationStatus.COMPLETED);
+        lenient().when(trip.getDepositCharge()).thenReturn(deposit);
+        lenient().when(trip.getOvertimeCharge()).thenReturn(overtime);
+        return trip;
     }
 }

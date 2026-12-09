@@ -1,5 +1,6 @@
 package pt.ua.MovingTree.controllers;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -59,6 +60,63 @@ class TripsControllerIT extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.content[0].status").value("PAST"))
                 .andExpect(jsonPath("$.content[0].hubId").value(fixture.secondHubId()))
                 .andExpect(jsonPath("$.totalElements").value(1));
+    }
+
+    @Test
+    @DisplayName("Trip charge endpoint returns the amounts recorded in the charge view")
+    void returnsChargesMatchingLedger() throws Exception {
+        Fixture fixture = fixture();
+        long tripId = trip(fixture, fixture.callerId(), fixture.firstVehicleId(),
+                "COMPLETED", "2030-01-05T10:00:00Z");
+        jdbc.update("update reservation set deposit_charge = ?, overtime_charge = ? where id = ?",
+                new java.math.BigDecimal("12.50"), new java.math.BigDecimal("3.25"), tripId);
+        var ledgerAmounts = jdbc.queryForMap("""
+                select deposit_charge, overtime_charge, total_charge
+                from trip_charge_summary where trip_id = ?
+                """, tripId);
+
+        mockMvc.perform(get("/trips/{id}/charges", tripId).session(session(fixture)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tripId").value(tripId))
+                .andExpect(jsonPath("$.deposit").value(((Number) ledgerAmounts.get("deposit_charge")).doubleValue()))
+                .andExpect(jsonPath("$.overtime").value(((Number) ledgerAmounts.get("overtime_charge")).doubleValue()))
+                .andExpect(jsonPath("$.total").value(((Number) ledgerAmounts.get("total_charge")).doubleValue()));
+
+        assertEquals(new java.math.BigDecimal("15.75"), ledgerAmounts.get("total_charge"));
+    }
+
+    @Test
+    @DisplayName("Trip without recorded charges has a zero charge summary")
+    void returnsZeroChargesForTripWithoutCharges() throws Exception {
+        Fixture fixture = fixture();
+        long tripId = trip(fixture, fixture.callerId(), fixture.firstVehicleId(),
+                "COMPLETED", "2030-01-05T10:00:00Z");
+
+        mockMvc.perform(get("/trips/{id}/charges", tripId).session(session(fixture)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.deposit").value(0))
+                .andExpect(jsonPath("$.overtime").value(0))
+                .andExpect(jsonPath("$.total").value(0));
+    }
+
+    @Test
+    @DisplayName("Trip charge lookup returns 403 for another worker's trip")
+    void rejectsAnotherWorkersTripCharges() throws Exception {
+        Fixture fixture = fixture();
+        long tripId = trip(fixture, fixture.otherUserId(), fixture.secondVehicleId(),
+                "COMPLETED", "2030-01-05T10:00:00Z");
+
+        mockMvc.perform(get("/trips/{id}/charges", tripId).session(session(fixture)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("Trip charge lookup returns 404 for an unknown trip")
+    void returnsNotFoundForUnknownTripCharges() throws Exception {
+        Fixture fixture = fixture();
+
+        mockMvc.perform(get("/trips/{id}/charges", Long.MAX_VALUE).session(session(fixture)))
+                .andExpect(status().isNotFound());
     }
 
     private Fixture fixture() {
