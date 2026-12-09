@@ -60,6 +60,9 @@ public class ReservationLifecycleScheduler {
             if (reservation.getStatus() != ReservationStatus.CONFIRMED) {
                 continue;
             }
+            if (reservation.getVehicle().getStatus() == VehicleStatus.IN_USE) {
+                continue;
+            }
             Instant pickupDeadline = reservation.getStartAt()
                     .plusSeconds(reservation.getPickupWindowMinutesSnapshot() * 60L);
             if (pickupDeadline.isAfter(now)) {

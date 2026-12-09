@@ -235,6 +235,7 @@ public class ReservationService {
         } catch (DataIntegrityViolationException exception) {
             throw new ReservationConflictException();
         }
+        statusHistoryService.record(saved, ReservationStatus.CONFIRMED);
         if (immediate) {
             vehicleLifecycleService.changeStatus(vehicle, VehicleStatus.RESERVED, "Immediate use started");
         } else {

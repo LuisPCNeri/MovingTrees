@@ -70,6 +70,23 @@ class ReservationExpirySchedulerIT extends PostgresIntegrationTest {
         assertEquals("IN_USE", vehicleStatus(fixture.vehicleId()));
     }
 
+    @Test
+    @DisplayName("Scheduler does not expire a confirmed reservation when its vehicle is already in use")
+    void schedulerDoesNotExpireConfirmedReservationWhenVehicleIsInUse() {
+        Instant now = Instant.now();
+        Fixture fixture = fixture(
+                "expiry-confirmed-in-use", "CONFIRMED", "IN_USE",
+                now.minus(Duration.ofMinutes(20)), now.plus(Duration.ofMinutes(40)));
+
+        await().during(Duration.ofSeconds(2)).atMost(Duration.ofSeconds(3)).untilAsserted(() ->
+                assertEquals("CONFIRMED", reservationStatus(fixture.reservationId())));
+        assertEquals("IN_USE", vehicleStatus(fixture.vehicleId()));
+        assertEquals(0, jdbc.queryForObject("""
+                select count(*) from reservation_event
+                where reservation_id = ? and status = 'EXPIRED'
+                """, Integer.class, fixture.reservationId()));
+    }
+
     private String reservationStatus(long reservationId) {
         return jdbc.queryForObject(
                 "select status from reservation where id = ?", String.class, reservationId);

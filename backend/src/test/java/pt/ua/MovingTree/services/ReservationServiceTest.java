@@ -136,6 +136,7 @@ class ReservationServiceTest {
         assertEquals(NOW.plus(Duration.ofMinutes(45)), response.endAt());
         assertEquals(NOW.plus(Duration.ofMinutes(15)), response.pickupDeadline());
         assertEquals(VehicleStatus.RESERVED, fixture.vehicle().getStatus());
+        verify(statusHistoryService).record(any(Reservation.class), eq(ReservationStatus.CONFIRMED));
         verify(vehicleLifecycleService)
                 .changeStatus(fixture.vehicle(), VehicleStatus.RESERVED, "Immediate use started");
         verify(lifecycleScheduler, never()).synchronize(any());
