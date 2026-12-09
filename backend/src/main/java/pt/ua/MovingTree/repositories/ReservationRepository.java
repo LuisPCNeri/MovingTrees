@@ -14,6 +14,25 @@ import pt.ua.MovingTree.entities.Reservation;
 import pt.ua.MovingTree.enums.ReservationStatus;
 
 public interface ReservationRepository extends JpaRepository<Reservation, Long> {
+    @EntityGraph(attributePaths = {"vehicle", "vehicle.vehicleType", "vehicle.hub"})
+    @Query("""
+            select r from Reservation r
+            where r.municipality.id = :municipalityId
+              and r.user.id = :userId
+              and r.status in :statuses
+              and r.endAt > :from
+              and r.startAt < :to
+              and (:hubId = -1 or r.vehicle.hub.id = :hubId)
+            """)
+    Page<Reservation> findTripsForCaller(
+            @Param("municipalityId") Long municipalityId,
+            @Param("userId") Long userId,
+            @Param("statuses") List<ReservationStatus> statuses,
+            @Param("from") Instant from,
+            @Param("to") Instant to,
+            @Param("hubId") Long hubId,
+            Pageable pageable);
+
     @Query("""
             select count(r) > 0 from Reservation r
             where r.vehicle.id = :vehicleId
