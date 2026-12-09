@@ -95,6 +95,7 @@ Errors use this response body:
 | `POST` | `/reservations/immediate` | Start an immediate use reservation | `201` |
 | `GET` | `/reservations` | List reservations visible to the caller | `200` |
 | `GET` | `/reservations/{id}` | View reservation details | `200` |
+| `GET` | `/reservations/{id}/history` | View a reservation's status history | `200` |
 | `POST` | `/reservations/{id}/cancel` | Cancel a reservation that has not started | `200` |
 
 ## Hubs
@@ -919,6 +920,27 @@ the caller's municipality. It is visible to the `FIELD_WORKER` who owns the
 reservation and to `FLEET_OPERATOR` callers in the same municipality. Requests
 from another field worker, unauthorized roles, or unauthenticated callers return
 `403`; missing or foreign-municipality reservations return `404`.
+
+### View a reservation's history
+
+`GET /reservations/{id}/history` returns the reservation's status history as a
+paginated `PagedResponse<ReservationStatusHistoryResponse>`, ordered by
+`occurredAt` ascending with insertion order as the tie-breaker. Each entry
+contains the event `id`, the resulting `status`, and its `occurredAt` timestamp,
+so the final entry reflects the reservation's final status (`CANCELLED`,
+`EXPIRED`, `COMPLETED`, and so on).
+
+The history is visible to the owning `FIELD_WORKER` and to `FLEET_OPERATOR`
+callers in the same municipality. Another field worker or an unauthorized role
+receives `403`; a missing or foreign-municipality reservation returns `404`.
+
+Supports `page` (default `0`) and `size` (default `20`, max `100`) query
+parameters.
+
+```http
+GET /reservations/42/history?page=0&size=20
+Cookie: JSESSIONID=<session-id>
+```
 
 ### Cancel a reservation
 
