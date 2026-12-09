@@ -1,12 +1,46 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
+import { vehicle } from './hubsApi'
+import { BOOKED_AT, CANCELLED_AT, PICKUP_DEADLINE, card, mockReservationsApi, reservation } from './reservationsApi'
+import { cover } from './xray'
 
-test('opens a reservation in the field worker area without calling the API yet', async ({ page }) => {
-  const apiCalls: string[] = []
-  page.on('request', (r) => new URL(r.url()).pathname.startsWith('/api/') && apiCalls.push(r.url()))
+const history = (page: Page) => page.getByRole('region', { name: 'History' }).getByRole('listitem')
 
-  await page.goto('/reservations/42')
-  await expect(page.getByRole('heading', { name: 'Reservation', exact: true })).toBeVisible()
-  await expect(page.locator('[aria-current="page"]', { hasText: 'My reservations' })).toBeVisible()
-  await expect(page.getByRole('status')).toHaveText('Reservation details are not available yet.')
-  expect(apiCalls).toEqual([])
+test('a cancelled reservation shows the cancellation in its history', async ({ page }, testInfo) => {
+  cover(testInfo, 'MT-38')
+  const bike = vehicle(7, 'MT-CB-01', 'RESERVED')
+  await mockReservationsApi(page, [bike], [reservation(42, bike, 'CONFIRMED')])
+  await page.goto('/reservations')
+
+  const reserved = card(page, 'MT-CB-01')
+  await reserved.getByRole('button', { name: 'Cancel reservation' }).click()
+  await reserved.getByRole('button', { name: 'Yes, cancel it' }).click()
+  await expect(reserved).toContainText('This reservation was cancelled.')
+  await reserved.getByRole('link', { name: 'View details' }).click()
+
+  await expect(page).toHaveURL(/\/reservations\/42$/)
+  await expect(page.getByRole('article')).toContainText('This reservation was cancelled.')
+  await expect(history(page)).toHaveText([/^Confirmed/, /^Cancelled/])
+  await expect(history(page).last().locator('time')).toHaveAttribute('datetime', CANCELLED_AT)
+})
+
+test('an expired reservation shows it was released at the pickup deadline', async ({ page }, testInfo) => {
+  cover(testInfo, 'MT-38')
+  const bike = vehicle(7, 'MT-CB-01', 'AVAILABLE')
+  await mockReservationsApi(page, [bike], [reservation(44, bike, 'EXPIRED')])
+  await page.goto('/reservations/44')
+
+  await expect(page.getByRole('link', { name: 'My reservations' }).first()).toBeVisible()
+  await expect(page.getByRole('article')).toContainText('Reservation released because it was not collected.')
+  await expect(history(page)).toHaveText([/^Confirmed/, /^Expired/])
+  await expect(history(page).first().locator('time')).toHaveAttribute('datetime', BOOKED_AT)
+  await expect(history(page).last().locator('time')).toHaveAttribute('datetime', PICKUP_DEADLINE)
+})
+
+test('says when the reservation does not exist', async ({ page }) => {
+  await mockReservationsApi(page, [], [])
+  await page.goto('/reservations/99')
+
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Reservation not found')
+  await expect(page.getByRole('alert')).toHaveText('This reservation does not exist or is not yours.')
+  await expect(page.getByRole('region', { name: 'History' })).toBeHidden()
 })
