@@ -5,7 +5,7 @@ import { Pager } from '../../components/Pager'
 import { ReservationSummary } from '../../components/ReservationSummary'
 import { Banner, Field, Select } from '../../components/form'
 import { BUTTON_DANGER } from '../../components/styles'
-import { usePageLoad } from '../../components/usePageLoad'
+import { useLoad } from '../../components/useLoad'
 import {
   RESERVATION_LABELS,
   RESERVATION_OUTCOMES,
@@ -21,7 +21,7 @@ export function ReservationsPage() {
   const [status, setStatus] = useState<ReservationStatus | ''>('')
   const [page, setPage] = useState(0)
   const load = useCallback((signal: AbortSignal) => listReservations({ status, page }, signal), [status, page])
-  const { data, setData, error } = usePageLoad(load)
+  const { data, setData, error } = useLoad(load)
 
   // keeps the card in place with its new status instead of reloading the page
   const replace = (updated: Reservation) =>
@@ -48,7 +48,7 @@ export function ReservationsPage() {
       </div>
 
       {error ? (
-        <Banner tone="error">{error}</Banner>
+        <Banner tone="error">{error.message}</Banner>
       ) : !data ? (
         <p className="mt-6 text-sm text-slate-500">Loading…</p>
       ) : data.content.length === 0 ? (

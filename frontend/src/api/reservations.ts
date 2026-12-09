@@ -32,6 +32,22 @@ export const RESERVATION_OUTCOMES: Partial<Record<ReservationStatus, string>> = 
   EXPIRED: 'Reservation released because it was not collected.',
 }
 
+/** One status the reservation went through; the last one is its current status. */
+export interface ReservationStatusChange {
+  id: number
+  status: ReservationStatus
+  occurredAt: string
+}
+
+export function getReservation(id: string, signal?: AbortSignal): Promise<Reservation> {
+  return request(`/reservations/${encodeURIComponent(id)}`, { signal })
+}
+
+/** GET /reservations/{id}/history: status changes, oldest first. */
+export function listReservationHistory(id: number, page: number, signal?: AbortSignal): Promise<Page<ReservationStatusChange>> {
+  return request(`/reservations/${id}/history?page=${page}&size=20`, { signal })
+}
+
 /** The caller's reservations, newest start first, optionally with one status. */
 export function listReservations(
   query: { status: ReservationStatus | ''; page: number },
