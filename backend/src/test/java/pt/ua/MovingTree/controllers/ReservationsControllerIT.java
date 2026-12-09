@@ -644,6 +644,150 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
                 .andExpect(status().isForbidden());
     }
 
+    @Test
+    @DisplayName("Cancels a confirmed reservation and records the status history event")
+    void cancelsConfirmedReservationAndRecordsHistory() throws Exception {
+        Fixture fixture = fixture("cancel-ok");
+        Instant now = Instant.now();
+        long reservationId = insertReservation(
+                fixture, "CONFIRMED", now.minus(Duration.ofMinutes(5)), now.plus(Duration.ofMinutes(55)));
+        jdbc.update("update vehicle set status = 'RESERVED' where id = ?", fixture.vehicleId());
+
+        mockMvc.perform(post("/reservations/{id}/cancel", reservationId)
+                        .session(session(fixture, AppUserRole.FIELD_WORKER)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(reservationId))
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+
+        assertEquals("CANCELLED", jdbc.queryForObject(
+                "select status from reservation where id = ?", String.class, reservationId));
+        assertEquals(1, jdbc.queryForObject("""
+                select count(*) from reservation_event
+                where reservation_id = ? and status = 'CANCELLED' and occurred_at is not null
+                """, Integer.class, reservationId));
+        assertEquals("AVAILABLE", vehicleStatus(fixture.vehicleId()));
+    }
+
+    @Test
+    @DisplayName("Keeps a vehicle blocked by maintenance after a reservation is cancelled")
+    void keepsVehicleBlockedByMaintenanceOnCancellation() throws Exception {
+        Fixture fixture = fixture("cancel-maintenance");
+        Instant now = Instant.now();
+        long reservationId = insertReservation(
+                fixture, "CONFIRMED", now.minus(Duration.ofMinutes(5)), now.plus(Duration.ofMinutes(55)));
+        jdbc.update("update vehicle set status = 'MAINTENANCE' where id = ?", fixture.vehicleId());
+
+        mockMvc.perform(post("/reservations/{id}/cancel", reservationId)
+                        .session(session(fixture, AppUserRole.FIELD_WORKER)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+
+        assertEquals("MAINTENANCE", vehicleStatus(fixture.vehicleId()));
+    }
+
+    @Test
+    @DisplayName("Rejects cancelling a reservation whose trip is already active")
+    void rejectsCancellationWhenTripIsActive() throws Exception {
+        Fixture fixture = fixture("cancel-trip-active");
+        Instant now = Instant.now();
+        long reservationId = insertReservation(
+                fixture, "IN_PROGRESS", now.minus(Duration.ofMinutes(5)), now.plus(Duration.ofMinutes(55)));
+        jdbc.update("update vehicle set status = 'IN_USE' where id = ?", fixture.vehicleId());
+
+        mockMvc.perform(post("/reservations/{id}/cancel", reservationId)
+                        .session(session(fixture, AppUserRole.FIELD_WORKER)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message")
+                        .value("Reservation cannot be cancelled after the trip has started"));
+
+        assertEquals("IN_PROGRESS", jdbc.queryForObject(
+                "select status from reservation where id = ?", String.class, reservationId));
+        assertEquals(0, jdbc.queryForObject(
+                "select count(*) from reservation_event where reservation_id = ?",
+                Integer.class, reservationId));
+    }
+
+    @Test
+    @DisplayName("Rejects cancelling an already finished reservation")
+    void rejectsCancellingFinishedReservation() throws Exception {
+        Fixture fixture = fixture("cancel-finished");
+        Instant now = Instant.now();
+        long reservationId = insertReservation(
+                fixture, "COMPLETED", now.minus(Duration.ofHours(2)), now.minus(Duration.ofHours(1)));
+
+        mockMvc.perform(post("/reservations/{id}/cancel", reservationId)
+                        .session(session(fixture, AppUserRole.FIELD_WORKER)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message")
+                        .value("Reservation is not cancellable in status COMPLETED"));
+
+        assertEquals("COMPLETED", jdbc.queryForObject(
+                "select status from reservation where id = ?", String.class, reservationId));
+    }
+
+    @Test
+    @DisplayName("Returns forbidden when another field worker tries to cancel the reservation")
+    void returnsForbiddenWhenAnotherFieldWorkerCancels() throws Exception {
+        Fixture fixture = fixture("cancel-other-worker");
+        Instant now = Instant.now();
+        long reservationId = insertReservation(
+                fixture, "CONFIRMED", now.minus(Duration.ofMinutes(5)), now.plus(Duration.ofMinutes(55)));
+        long otherUserId = jdbc.queryForObject("""
+                insert into app_user (municipality_id, team_id, name, username, password_hash, role, status)
+                values (?, ?, 'Other Worker', ?, 'hash', 'FIELD_WORKER', 'ACTIVE') returning id
+                """, Long.class, fixture.municipalityId(), fixture.teamId(), "cancel-other-" + UUID.randomUUID());
+
+        mockMvc.perform(post("/reservations/{id}/cancel", reservationId)
+                        .session(session(fixture.municipalityId(), otherUserId, AppUserRole.FIELD_WORKER)))
+                .andExpect(status().isForbidden());
+
+        assertEquals("CONFIRMED", jdbc.queryForObject(
+                "select status from reservation where id = ?", String.class, reservationId));
+    }
+
+    @Test
+    @DisplayName("Returns forbidden when a fleet operator tries to cancel a reservation")
+    void returnsForbiddenWhenFleetOperatorCancels() throws Exception {
+        Fixture fixture = fixture("cancel-fleet-operator");
+        Instant now = Instant.now();
+        long reservationId = insertReservation(
+                fixture, "CONFIRMED", now.minus(Duration.ofMinutes(5)), now.plus(Duration.ofMinutes(55)));
+
+        mockMvc.perform(post("/reservations/{id}/cancel", reservationId)
+                        .session(session(fixture, AppUserRole.FLEET_OPERATOR)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("Returns not found for missing and foreign reservations")
+    void returnsNotFoundWhenCancellingMissingOrForeignReservation() throws Exception {
+        Fixture fixtureA = fixture("cancel-not-found-a");
+        Fixture fixtureB = fixture("cancel-not-found-b");
+        Instant now = Instant.now();
+        long foreignReservationId = insertReservation(
+                fixtureB, "CONFIRMED", now.minus(Duration.ofMinutes(5)), now.plus(Duration.ofMinutes(55)));
+
+        mockMvc.perform(post("/reservations/{id}/cancel", 999_999L)
+                        .session(session(fixtureA, AppUserRole.FIELD_WORKER)))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(post("/reservations/{id}/cancel", foreignReservationId)
+                        .session(session(fixtureA, AppUserRole.FIELD_WORKER)))
+                .andExpect(status().isNotFound());
+    }
+
+    private long insertReservation(Fixture fixture, String status, Instant start, Instant end) {
+        return jdbc.queryForObject("""
+                insert into reservation (
+                    municipality_id, vehicle_id, user_id, team_id, start_at, end_at,
+                    status, max_duration_minutes_snapshot, min_battery_percent_snapshot,
+                    pickup_window_minutes_snapshot)
+                values (?, ?, ?, ?, ?, ?, ?, 120, 25, 15) returning id
+                """, Long.class, fixture.municipalityId(), fixture.vehicleId(), fixture.userId(),
+                fixture.teamId(), OffsetDateTime.ofInstant(start, ZoneOffset.UTC),
+                OffsetDateTime.ofInstant(end, ZoneOffset.UTC), status);
+    }
+
     private void assertOneCreatedAndOneConflict(Fixture fixture, String path, String body) throws Exception {
         CountDownLatch ready = new CountDownLatch(2);
         CountDownLatch begin = new CountDownLatch(1);
