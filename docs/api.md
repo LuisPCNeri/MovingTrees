@@ -155,7 +155,7 @@ Errors use this response body:
 
 | Status | Meaning |
 | --- | --- |
-| `400` | Invalid body, paging, filter, user update, vehicle-type/hub/team assignment, or login credentials |
+| `400` | Invalid body, paging, filter, user update, maintenance ticket details, vehicle-type/hub/team assignment, or login credentials |
 | `401` | Missing/incomplete session for `/auth/me`, invalid login credentials, or missing/incorrect simulator API key |
 | `403` | Caller lacks the required role or has no municipality |
 | `404` | Resource not found in the caller's municipality |
@@ -203,6 +203,7 @@ Errors use this response body:
 | `GET` | `/reservations/{id}` | View reservation details | `200` |
 | `GET` | `/reservations/{id}/history` | View a reservation's status history | `200` |
 | `POST` | `/reservations/{id}/cancel` | Cancel a reservation that has not started | `200` |
+| `POST` | `/tickets` | Create a maintenance ticket for a vehicle in the operator's municipality | `201` |
 
 ## Hubs
 

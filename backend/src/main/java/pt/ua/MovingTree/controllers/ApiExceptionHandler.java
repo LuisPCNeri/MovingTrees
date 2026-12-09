@@ -20,6 +20,8 @@ import pt.ua.MovingTree.exceptions.InvalidCredentialsException;
 import pt.ua.MovingTree.exceptions.InvalidPagingException;
 import pt.ua.MovingTree.exceptions.InvalidTelemetryRangeException;
 import pt.ua.MovingTree.exceptions.InvalidUserUpdateException;
+import pt.ua.MovingTree.exceptions.InvalidMaintenanceTicketException;
+import pt.ua.MovingTree.exceptions.MaintenanceTicketNotFoundException;
 import pt.ua.MovingTree.exceptions.TeamNotInMunicipalityException;
 import pt.ua.MovingTree.exceptions.UnauthenticatedException;
 import pt.ua.MovingTree.exceptions.UserNotFoundException;
@@ -80,6 +82,12 @@ public class ApiExceptionHandler {
         return ApiError.of(exception.getMessage());
     }
 
+    @ExceptionHandler(InvalidMaintenanceTicketException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ApiError handleInvalidMaintenanceTicket(InvalidMaintenanceTicketException exception) {
+        return ApiError.of(exception.getMessage());
+    }
+
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ApiError handleInvalidParameter() {
@@ -109,7 +117,8 @@ public class ApiExceptionHandler {
         VehicleTypeNotFoundException.class,
         VehicleNotFoundException.class,
         HubNotFoundException.class,
-        ReservationNotFoundException.class
+        ReservationNotFoundException.class,
+        MaintenanceTicketNotFoundException.class
     })
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public ApiError handleNotFound(RuntimeException exception) {
