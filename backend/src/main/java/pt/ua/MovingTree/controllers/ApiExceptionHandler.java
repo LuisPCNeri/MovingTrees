@@ -18,6 +18,7 @@ import pt.ua.MovingTree.exceptions.ForbiddenOperationException;
 import pt.ua.MovingTree.exceptions.HubNotFoundException;
 import pt.ua.MovingTree.exceptions.InvalidCredentialsException;
 import pt.ua.MovingTree.exceptions.InvalidPagingException;
+import pt.ua.MovingTree.exceptions.InvalidTelemetryRangeException;
 import pt.ua.MovingTree.exceptions.InvalidUserUpdateException;
 import pt.ua.MovingTree.exceptions.TeamNotInMunicipalityException;
 import pt.ua.MovingTree.exceptions.UserNotFoundException;
@@ -62,6 +63,12 @@ public class ApiExceptionHandler {
     @ExceptionHandler(InvalidPagingException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ApiError handleInvalidPaging(InvalidPagingException exception) {
+        return ApiError.of(exception.getMessage());
+    }
+
+    @ExceptionHandler(InvalidTelemetryRangeException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ApiError handleInvalidTelemetryRange(InvalidTelemetryRangeException exception) {
         return ApiError.of(exception.getMessage());
     }
 
