@@ -95,6 +95,8 @@ public class Reservation {
         this.maxDurationMinutesSnapshot = maxDurationMinutesSnapshot;
         this.minBatteryPercentSnapshot = minBatteryPercentSnapshot;
         this.pickupWindowMinutesSnapshot = pickupWindowMinutesSnapshot;
+        this.depositCharge = BigDecimal.ZERO;
+        this.overtimeCharge = BigDecimal.ZERO;
     }
 
     public void complete() {

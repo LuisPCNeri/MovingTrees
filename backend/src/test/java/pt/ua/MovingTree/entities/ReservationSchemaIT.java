@@ -38,7 +38,8 @@ class ReservationSchemaIT extends PostgresIntegrationTest {
         assertEquals(Set.of(
                         "id", "municipality_id", "vehicle_id", "user_id", "team_id", "start_at", "end_at",
                         "status", "max_duration_minutes_snapshot", "min_battery_percent_snapshot",
-                        "pickup_window_minutes_snapshot", "created_at", "version"),
+                        "pickup_window_minutes_snapshot", "created_at", "version", "deposit_charge",
+                        "overtime_charge"),
                 jdbc.queryForList("""
                         select column_name from information_schema.columns
                         where table_schema = current_schema() and table_name = 'reservation'
