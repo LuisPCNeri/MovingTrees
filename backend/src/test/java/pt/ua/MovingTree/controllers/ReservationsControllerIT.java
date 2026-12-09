@@ -840,6 +840,56 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
                 .andExpect(status().isNotFound());
     }
 
+    @Test
+    @DisplayName("Returns the reservation history after cancellation with its final status and timestamps")
+    void returnsHistoryAfterCancellation() throws Exception {
+        Fixture fixture = fixture("history-cancel");
+        Instant now = Instant.now();
+        long reservationId = insertReservation(
+                fixture, "CONFIRMED", now.minus(Duration.ofMinutes(5)), now.plus(Duration.ofMinutes(55)));
+        Instant confirmedAt = Instant.parse("2026-01-01T08:00:00Z");
+        insertEvent(reservationId, "CONFIRMED", confirmedAt);
+        jdbc.update("update vehicle set status = 'RESERVED' where id = ?", fixture.vehicleId());
+
+        mockMvc.perform(post("/reservations/{id}/cancel", reservationId)
+                        .session(session(fixture, AppUserRole.FIELD_WORKER)))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/reservations/{id}/history", reservationId)
+                        .session(session(fixture, AppUserRole.FIELD_WORKER)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.content[0].status").value("CONFIRMED"))
+                .andExpect(jsonPath("$.content[0].occurredAt").value(confirmedAt.toString()))
+                .andExpect(jsonPath("$.content[1].status").value("CANCELLED"))
+                .andExpect(jsonPath("$.content[1].occurredAt").isNotEmpty())
+                .andExpect(jsonPath("$.totalElements").value(2));
+    }
+
+    @Test
+    @DisplayName("Returns the reservation history after expiry with its final status and timestamps")
+    void returnsHistoryAfterExpiry() throws Exception {
+        Fixture fixture = fixture("history-expiry");
+        Instant now = Instant.now();
+        long reservationId = insertReservation(
+                fixture, "CONFIRMED", now.minus(Duration.ofMinutes(20)), now.plus(Duration.ofMinutes(40)));
+        Instant confirmedAt = Instant.parse("2026-01-01T08:00:00Z");
+        insertEvent(reservationId, "CONFIRMED", confirmedAt);
+        jdbc.update("update vehicle set status = 'RESERVED' where id = ?", fixture.vehicleId());
+
+        lifecycleScheduler.synchronize(now);
+
+        mockMvc.perform(get("/reservations/{id}/history", reservationId)
+                        .session(session(fixture, AppUserRole.FIELD_WORKER)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.content[0].status").value("CONFIRMED"))
+                .andExpect(jsonPath("$.content[0].occurredAt").value(confirmedAt.toString()))
+                .andExpect(jsonPath("$.content[1].status").value("EXPIRED"))
+                .andExpect(jsonPath("$.content[1].occurredAt").isNotEmpty())
+                .andExpect(jsonPath("$.totalElements").value(2));
+    }
+
     private long insertReservation(Fixture fixture, String status, Instant start, Instant end) {
         return jdbc.queryForObject("""
                 insert into reservation (
@@ -850,6 +900,13 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
                 """, Long.class, fixture.municipalityId(), fixture.vehicleId(), fixture.userId(),
                 fixture.teamId(), OffsetDateTime.ofInstant(start, ZoneOffset.UTC),
                 OffsetDateTime.ofInstant(end, ZoneOffset.UTC), status);
+    }
+
+    private void insertEvent(long reservationId, String status, Instant occurredAt) {
+        jdbc.update("""
+                insert into reservation_event (reservation_id, status, occurred_at)
+                values (?, ?, ?)
+                """, reservationId, status, OffsetDateTime.ofInstant(occurredAt, ZoneOffset.UTC));
     }
 
     private void assertOneCreatedAndOneConflict(Fixture fixture, String path, String body) throws Exception {
