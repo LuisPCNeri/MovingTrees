@@ -63,6 +63,8 @@ import pt.ua.MovingTree.security.CallerGuard;
 @DisplayName("Reservation service tests")
 class ReservationServiceTest {
     private static final Instant NOW = Instant.parse("2030-01-01T10:00:00Z");
+    private static final Instant DEFAULT_FROM = Instant.EPOCH;
+    private static final Instant DEFAULT_TO = Instant.parse("9999-12-31T23:59:59Z");
     private static final Clock FIXED_CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
 
     @Mock
@@ -391,34 +393,86 @@ class ReservationServiceTest {
     }
 
     @Test
-    @DisplayName("Lists caller reservations with optional status filter")
-    void listsCallerReservationsWithAndWithoutStatusFilter() {
+    @DisplayName("Lists field worker reservations with status and period filters")
+    void listsFieldWorkerReservationsWithStatusAndPeriodFilters() {
         Reservation reservation = reservationEntity(42L, 5L, true);
-        when(callerGuard.requireFieldWorker()).thenReturn(1L);
-        when(callerGuard.requireCallerUserId()).thenReturn(5L);
-        when(reservationRepository.findAllByMunicipality_IdAndUser_IdOrderByStartAtDescIdDesc(
-                1L, 5L, PageRequest.of(0, 20)))
-                .thenReturn(new PageImpl<>(List.of(reservation), PageRequest.of(0, 20), 1));
-        when(reservationRepository.findAllByMunicipality_IdAndUser_IdAndStatusOrderByStartAtDescIdDesc(
-                1L, 5L, ReservationStatus.CONFIRMED, PageRequest.of(1, 10)))
-                .thenReturn(new PageImpl<>(List.of(reservation), PageRequest.of(1, 10), 11));
+        Instant from = NOW;
+        Instant to = NOW.plus(Duration.ofHours(2));
+        PageRequest pageRequest = PageRequest.of(1, 10);
+        when(callerGuard.requireReservationViewer())
+                .thenReturn(new CallerGuard.CallerIdentity(1L, AppUserRole.FIELD_WORKER, 5L));
+        when(reservationRepository.findOwnForCaller(
+                1L, 5L, List.of(ReservationStatus.CONFIRMED), from, to, pageRequest))
+                .thenReturn(new PageImpl<>(List.of(reservation), pageRequest, 11));
 
-        PagedResponse<ReservationResponse> all = service.listMine(null, 0, 20);
-        PagedResponse<ReservationResponse> confirmed = service.listMine(ReservationStatus.CONFIRMED, 1, 10);
+        PagedResponse<ReservationResponse> response =
+                service.listMine(ReservationStatus.CONFIRMED, from, to, 1, 10);
 
-        assertEquals(1, all.content().size());
-        assertEquals(42L, all.content().getFirst().id());
-        assertEquals(1, confirmed.content().size());
-        assertEquals(1, confirmed.page());
-        assertEquals(11, confirmed.totalElements());
+        assertEquals(1, response.content().size());
+        assertEquals(42L, response.content().getFirst().id());
+        assertEquals(1, response.page());
+        assertEquals(11, response.totalElements());
+    }
+
+    @Test
+    @DisplayName("Lists municipality reservations for fleet operators")
+    void listsMunicipalityReservationsForFleetOperators() {
+        Reservation reservation = reservationEntity(42L, 5L, true);
+        PageRequest pageRequest = PageRequest.of(0, 20);
+        List<ReservationStatus> allStatuses = List.of(ReservationStatus.values());
+        when(callerGuard.requireReservationViewer())
+                .thenReturn(new CallerGuard.CallerIdentity(1L, AppUserRole.FLEET_OPERATOR, null));
+        when(reservationRepository.findMunicipalityForCaller(
+                1L, allStatuses, DEFAULT_FROM, DEFAULT_TO, pageRequest))
+                .thenReturn(new PageImpl<>(List.of(reservation), pageRequest, 1));
+
+        PagedResponse<ReservationResponse> response = service.listMine(null, null, null, 0, 20);
+
+        assertEquals(1, response.content().size());
+        assertEquals(42L, response.content().getFirst().id());
+        verify(reservationRepository).findMunicipalityForCaller(
+                eq(1L), eq(allStatuses), eq(DEFAULT_FROM), eq(DEFAULT_TO), eq(pageRequest));
+    }
+
+    @Test
+    @DisplayName("Lists field worker reservations with open-ended period filters")
+    void listsFieldWorkerReservationsWithOpenEndedPeriodFilters() {
+        Reservation reservation = reservationEntity(42L, 5L, true);
+        PageRequest pageRequest = PageRequest.of(0, 20);
+        List<ReservationStatus> allStatuses = List.of(ReservationStatus.values());
+        when(callerGuard.requireReservationViewer())
+                .thenReturn(new CallerGuard.CallerIdentity(1L, AppUserRole.FIELD_WORKER, 5L));
+        when(reservationRepository.findOwnForCaller(
+                1L, 5L, allStatuses, NOW, DEFAULT_TO, pageRequest))
+                .thenReturn(new PageImpl<>(List.of(reservation), pageRequest, 1));
+        when(reservationRepository.findOwnForCaller(
+                1L, 5L, allStatuses, DEFAULT_FROM, NOW, pageRequest))
+                .thenReturn(new PageImpl<>(List.of(), pageRequest, 0));
+
+        PagedResponse<ReservationResponse> fromResponse = service.listMine(null, NOW, null, 0, 20);
+        PagedResponse<ReservationResponse> toResponse = service.listMine(null, null, NOW, 0, 20);
+
+        assertEquals(1, fromResponse.totalElements());
+        assertEquals(0, toResponse.totalElements());
+    }
+
+    @Test
+    @DisplayName("Rejects period filters whose from is not before to")
+    void rejectsInvalidPeriodFiltersOnListMine() {
+        assertThrows(InvalidReservationPeriodException.class,
+                () -> service.listMine(null, NOW, NOW, 0, 20));
+        assertThrows(InvalidReservationPeriodException.class,
+                () -> service.listMine(null, NOW.plusSeconds(1), NOW, 0, 20));
+
+        verifyNoInteractions(callerGuard, reservationRepository);
     }
 
     @Test
     @DisplayName("Rejects invalid paging parameters when listing caller reservations")
     void rejectsInvalidPagingOnListMine() {
-        assertThrows(InvalidPagingException.class, () -> service.listMine(null, -1, 20));
-        assertThrows(InvalidPagingException.class, () -> service.listMine(null, 0, 0));
-        assertThrows(InvalidPagingException.class, () -> service.listMine(null, 0, 101));
+        assertThrows(InvalidPagingException.class, () -> service.listMine(null, null, null, -1, 20));
+        assertThrows(InvalidPagingException.class, () -> service.listMine(null, null, null, 0, 0));
+        assertThrows(InvalidPagingException.class, () -> service.listMine(null, null, null, 0, 101));
 
         verifyNoInteractions(callerGuard, reservationRepository);
     }

@@ -224,10 +224,12 @@ class ReservationsControllerTest {
     }
 
     @Test
-    @DisplayName("GET /reservations returns 200 with paged caller reservations")
+    @DisplayName("GET /reservations returns 200 with paged caller reservations and filters")
     void listMineReturns200() throws Exception {
         Instant startAt = Instant.parse("2030-01-01T10:00:00Z");
         Instant endAt = Instant.parse("2030-01-01T11:00:00Z");
+        Instant from = Instant.parse("2030-01-01T09:00:00Z");
+        Instant to = Instant.parse("2030-01-01T12:00:00Z");
         ReservationResponse item = new ReservationResponse(
                 42L,
                 ReservationStatus.CONFIRMED,
@@ -244,11 +246,13 @@ class ReservationsControllerTest {
                 25,
                 15,
                 startAt);
-        when(reservationService.listMine(ReservationStatus.CONFIRMED, 0, 10))
+        when(reservationService.listMine(ReservationStatus.CONFIRMED, from, to, 0, 10))
                 .thenReturn(new PagedResponse<>(List.of(item), 0, 10, 1, 1));
 
         mockMvc.perform(get("/reservations")
                         .param("status", "CONFIRMED")
+                        .param("from", from.toString())
+                        .param("to", to.toString())
                         .param("page", "0")
                         .param("size", "10"))
                 .andExpect(status().isOk())
@@ -262,7 +266,7 @@ class ReservationsControllerTest {
     @Test
     @DisplayName("GET /reservations returns 400 on invalid paging")
     void listMineReturns400OnInvalidPaging() throws Exception {
-        when(reservationService.listMine(null, -1, 20))
+        when(reservationService.listMine(null, null, null, -1, 20))
                 .thenThrow(new InvalidPagingException("page must be greater than or equal to 0"));
 
         mockMvc.perform(get("/reservations").param("page", "-1"))
@@ -271,10 +275,26 @@ class ReservationsControllerTest {
     }
 
     @Test
+    @DisplayName("GET /reservations returns 400 when the period filter is invalid")
+    void listMineReturns400OnInvalidPeriod() throws Exception {
+        Instant from = Instant.parse("2030-01-01T12:00:00Z");
+        Instant to = Instant.parse("2030-01-01T09:00:00Z");
+        when(reservationService.listMine(null, from, to, 0, 20))
+                .thenThrow(new InvalidReservationPeriodException("Reservation period from must be before to"));
+
+        mockMvc.perform(get("/reservations")
+                        .param("from", from.toString())
+                        .param("to", to.toString()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Reservation period from must be before to"));
+    }
+
+    @Test
     @DisplayName("GET /reservations returns 403 for unauthorized caller")
     void listMineReturns403() throws Exception {
-        when(reservationService.listMine(null, 0, 20))
-                .thenThrow(new ForbiddenOperationException("Only field workers can create reservations"));
+        when(reservationService.listMine(null, null, null, 0, 20))
+                .thenThrow(new ForbiddenOperationException(
+                        "Only reservation owners or fleet operators can view reservations"));
 
         mockMvc.perform(get("/reservations"))
                 .andExpect(status().isForbidden());

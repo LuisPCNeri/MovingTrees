@@ -581,8 +581,8 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
     }
 
     @Test
-    @DisplayName("Lists only the caller's reservations with status filtering and pagination")
-    void listsOnlyCallersOwnReservations() throws Exception {
+    @DisplayName("Lists reservations with A/B isolation, operator municipality scope, status and period filters")
+    void listsReservationsByScopeStatusAndPeriod() throws Exception {
         Fixture fixture = fixture("list-mine");
         Instant earlierStart = futureStart();
         Instant laterStart = earlierStart.plus(Duration.ofHours(3));
@@ -616,6 +616,11 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
                 OffsetDateTime.ofInstant(otherStart, ZoneOffset.UTC),
                 OffsetDateTime.ofInstant(otherStart.plus(Duration.ofHours(1)), ZoneOffset.UTC));
 
+        Fixture foreign = fixture("list-foreign");
+        Instant foreignStart = futureStart();
+        long foreignReservationId = insertReservation(
+                foreign, "CONFIRMED", foreignStart, foreignStart.plus(Duration.ofHours(1)));
+
         mockMvc.perform(get("/reservations")
                         .session(session(fixture, AppUserRole.FIELD_WORKER)))
                 .andExpect(status().isOk())
@@ -623,6 +628,33 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.totalElements").value(2))
                 .andExpect(jsonPath("$.content[0].startAt").value(laterStart.toString()))
                 .andExpect(jsonPath("$.content[1].startAt").value(earlierStart.toString()));
+
+        mockMvc.perform(get("/reservations")
+                        .session(session(fixture.municipalityId(), otherWorkerId, AppUserRole.FIELD_WORKER)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].startAt").value(otherStart.toString()))
+                .andExpect(jsonPath("$.content[0].userId").value(otherWorkerId));
+
+        mockMvc.perform(get("/reservations")
+                        .session(session(fixture, AppUserRole.FLEET_OPERATOR)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(3))
+                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.content[0].startAt").value(otherStart.toString()))
+                .andExpect(jsonPath("$.content[1].startAt").value(laterStart.toString()))
+                .andExpect(jsonPath("$.content[2].startAt").value(earlierStart.toString()));
+
+        mockMvc.perform(get("/reservations")
+                        .session(session(fixture, AppUserRole.FLEET_OPERATOR))
+                        .param("status", "CONFIRMED")
+                        .param("page", "0")
+                        .param("size", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.content[0].startAt").value(otherStart.toString()))
+                .andExpect(jsonPath("$.content[1].startAt").value(laterStart.toString()));
 
         mockMvc.perform(get("/reservations")
                         .session(session(fixture, AppUserRole.FIELD_WORKER))
@@ -636,12 +668,44 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
 
         mockMvc.perform(get("/reservations")
                         .session(session(fixture, AppUserRole.FIELD_WORKER))
+                        .param("from", earlierStart.toString())
+                        .param("to", laterStart.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].startAt").value(earlierStart.toString()))
+                .andExpect(jsonPath("$.content[0].status").value("CANCELLED"));
+
+        mockMvc.perform(get("/reservations")
+                        .session(session(fixture, AppUserRole.FIELD_WORKER))
+                        .param("from", earlierStart.plus(Duration.ofMinutes(30)).toString())
+                        .param("to", earlierStart.plus(Duration.ofMinutes(40)).toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].startAt").value(earlierStart.toString()));
+
+        mockMvc.perform(get("/reservations")
+                        .session(session(fixture, AppUserRole.FIELD_WORKER))
+                        .param("from", laterStart.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].startAt").value(laterStart.toString()));
+
+        mockMvc.perform(get("/reservations")
+                        .session(session(fixture, AppUserRole.FIELD_WORKER))
+                        .param("from", laterStart.toString())
+                        .param("to", earlierStart.toString()))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/reservations")
+                        .session(session(fixture, AppUserRole.FIELD_WORKER))
                         .param("page", "-1"))
                 .andExpect(status().isBadRequest());
 
         mockMvc.perform(get("/reservations")
-                        .session(session(fixture, AppUserRole.FLEET_OPERATOR)))
-                .andExpect(status().isForbidden());
+                        .session(session(foreign.municipalityId(), foreign.userId(), AppUserRole.FLEET_OPERATOR)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(foreignReservationId));
     }
 
     @Test
