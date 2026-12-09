@@ -3,9 +3,12 @@ package pt.ua.MovingTree.support;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.utility.DockerImageName;
 
 public abstract class PostgresIntegrationTest {
-    protected static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");
+    private static final DockerImageName TIMESCALE =
+            DockerImageName.parse("timescale/timescaledb:2.18.2-pg16").asCompatibleSubstituteFor("postgres");
+    protected static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>(TIMESCALE);
 
     static {
         POSTGRES.start();

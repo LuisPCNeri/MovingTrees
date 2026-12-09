@@ -1,6 +1,6 @@
 services:
   database:
-    image: postgres:16-alpine
+    image: timescale/timescaledb:2.18.2-pg16
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-movingtrees}
       POSTGRES_USER: ${POSTGRES_USER:-movingtrees}

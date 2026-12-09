@@ -25,6 +25,7 @@ import pt.ua.MovingTree.exceptions.VehicleNotFoundException;
 import pt.ua.MovingTree.services.VehicleAvailabilityService;
 import pt.ua.MovingTree.services.VehicleService;
 import pt.ua.MovingTree.services.VehicleStatusHistoryService;
+import pt.ua.MovingTree.services.telemetry.TelemetryHistoryService;
 
 @WebMvcTest(controllers = VehiclesController.class)
 @Import(ApiExceptionHandler.class)
@@ -42,6 +43,8 @@ class VehiclesControllerTest {
     private VehicleStatusHistoryService statusHistoryService;
     @MockitoBean
     private VehicleAvailabilityService availabilityService;
+    @MockitoBean
+    private TelemetryHistoryService telemetryHistoryService;
 
     @Test
     @DisplayName("GET /vehicles/{id}/availability returns 200 with booked intervals")

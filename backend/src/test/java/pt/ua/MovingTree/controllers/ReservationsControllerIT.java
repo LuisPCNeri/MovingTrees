@@ -33,7 +33,7 @@ import pt.ua.MovingTree.enums.AppUserRole;
 import pt.ua.MovingTree.security.HttpSessionCallerContext;
 import pt.ua.MovingTree.services.ReservationLifecycleScheduler;
 import pt.ua.MovingTree.services.BatteryTelemetryStore;
-import pt.ua.MovingTree.services.SimulatorTelemetryHandler;
+import pt.ua.MovingTree.services.telemetry.TelemetryMessageParser;
 import pt.ua.MovingTree.support.PostgresIntegrationTest;
 
 @SpringBootTest
@@ -48,7 +48,7 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
     @Autowired
     private ReservationLifecycleScheduler lifecycleScheduler;
     @Autowired
-    private SimulatorTelemetryHandler telemetryHandler;
+    private TelemetryMessageParser telemetryMessageParser;
     @Autowired
     private BatteryTelemetryStore batteryTelemetryStore;
 
@@ -151,8 +151,8 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
     @DisplayName("Returns an unprocessable entity with the minimum battery rule reason")
     @Requirement({"MT-37", "MT-45", "MT-50"})
     void returnsRuleViolationReason() throws Exception {
-        Fixture fixture = fixture("battery");
-        sendBatteryLevel(fixture, 24.0, Instant.now().plusSeconds(2));
+        Fixture fixture = fixture("battery", false);
+        sendBatteryLevel(fixture, 24.0, Instant.now().minusSeconds(1));
         Instant start = futureStart();
 
         mockMvc.perform(post("/reservations")
@@ -168,8 +168,8 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
     @DisplayName("Uses the newest simulator battery reading and ignores older readings")
     @Requirement({"MT-37", "MT-45"})
     void keepsNewestSimulatorBatteryReading() {
-        Fixture fixture = fixture("battery-order");
-        Instant newest = Instant.now().plusSeconds(2).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        Fixture fixture = fixture("battery-order", false);
+        Instant newest = Instant.now().minusSeconds(1).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
         sendBatteryLevel(fixture, 24.75, newest);
         sendBatteryLevel(fixture, 92.0, newest.minusSeconds(1));
 
@@ -720,9 +720,16 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
                 {"schema_version":1,"event_type":"battery","timestamp":"%s",
                  "vehicle_id":"%s","municipality":"%s","data":{"battery_level":%s}}
                 """.formatted(timestamp, fixture.vehicleSerial(), fixture.municipalityName(), level);
-        assertTrue(telemetryHandler.acceptBatteryEvent(
+        var event = telemetryMessageParser.parse(
                 "telemetry/" + fixture.municipalityName() + "/" + fixture.vehicleSerial(),
-                payload.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+                payload.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                Instant.now());
+        assertTrue(event.isPresent());
+        batteryTelemetryStore.update(
+                event.get().municipality(),
+                event.get().vehicleSerial(),
+                (Double) event.get().payload().get("battery_level"),
+                event.get().eventTime());
     }
 
     private MockHttpSession session(Fixture fixture, AppUserRole role) {

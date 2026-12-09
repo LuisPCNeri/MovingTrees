@@ -21,11 +21,14 @@ import pt.ua.MovingTree.dtos.UpdateVehicleActivationRequest;
 import pt.ua.MovingTree.dtos.UpdateVehicleRequest;
 import pt.ua.MovingTree.dtos.VehicleAvailabilityResponse;
 import pt.ua.MovingTree.dtos.VehicleStatusHistoryResponse;
+import pt.ua.MovingTree.dtos.TelemetryHistoryResponse;
 import pt.ua.MovingTree.dtos.TransferVehicleRequest;
+import pt.ua.MovingTree.enums.TelemetryEventType;
 import pt.ua.MovingTree.enums.VehicleStatus;
 import pt.ua.MovingTree.services.VehicleAvailabilityService;
 import pt.ua.MovingTree.services.VehicleService;
 import pt.ua.MovingTree.services.VehicleStatusHistoryService;
+import pt.ua.MovingTree.services.telemetry.TelemetryHistoryService;
 
 @RestController
 @RequestMapping("/vehicles")
@@ -33,14 +36,17 @@ public class VehiclesController {
     private final VehicleService vehicleService;
     private final VehicleStatusHistoryService statusHistoryService;
     private final VehicleAvailabilityService availabilityService;
+    private final TelemetryHistoryService telemetryHistoryService;
 
     public VehiclesController(
             VehicleService vehicleService,
             VehicleStatusHistoryService statusHistoryService,
-            VehicleAvailabilityService availabilityService) {
+            VehicleAvailabilityService availabilityService,
+            TelemetryHistoryService telemetryHistoryService) {
         this.vehicleService = vehicleService;
         this.statusHistoryService = statusHistoryService;
         this.availabilityService = availabilityService;
+        this.telemetryHistoryService = telemetryHistoryService;
     }
 
     @PostMapping
@@ -70,6 +76,17 @@ public class VehiclesController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         return statusHistoryService.list(id, page, size);
+    }
+
+    @GetMapping("/{id}/telemetry")
+    public TelemetryHistoryResponse telemetry(
+            @PathVariable Long id,
+            @RequestParam Instant from,
+            @RequestParam Instant to,
+            @RequestParam(required = false) TelemetryEventType type,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return telemetryHistoryService.history(id, from, to, type, page, size);
     }
 
     @GetMapping("/{id}/availability")
