@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import pt.ua.MovingTree.dtos.CreateMaintenanceTicketRequest;
 import pt.ua.MovingTree.dtos.AssignMaintenanceTicketRequest;
+import pt.ua.MovingTree.dtos.AdvanceMaintenanceTicketStatusRequest;
 import pt.ua.MovingTree.dtos.MaintenanceTicketResponse;
 import pt.ua.MovingTree.dtos.MaintenanceTicketDetailsResponse;
 import pt.ua.MovingTree.dtos.PagedResponse;
@@ -22,6 +23,7 @@ import pt.ua.MovingTree.enums.MaintenanceTicketStatus;
 import pt.ua.MovingTree.services.MaintenanceTicketCreationService;
 import pt.ua.MovingTree.services.MaintenanceTicketQueryService;
 import pt.ua.MovingTree.services.MaintenanceTicketAssignmentService;
+import pt.ua.MovingTree.services.MaintenanceTicketStatusService;
 
 @RestController
 @RequestMapping("/tickets")
@@ -29,14 +31,17 @@ public class TicketsController {
     private final MaintenanceTicketCreationService creationService;
     private final MaintenanceTicketQueryService queryService;
     private final MaintenanceTicketAssignmentService assignmentService;
+    private final MaintenanceTicketStatusService statusService;
 
     public TicketsController(
             MaintenanceTicketCreationService creationService,
             MaintenanceTicketQueryService queryService,
-            MaintenanceTicketAssignmentService assignmentService) {
+            MaintenanceTicketAssignmentService assignmentService,
+            MaintenanceTicketStatusService statusService) {
         this.creationService = creationService;
         this.queryService = queryService;
         this.assignmentService = assignmentService;
+        this.statusService = statusService;
     }
 
     @GetMapping
@@ -60,6 +65,12 @@ public class TicketsController {
     public MaintenanceTicketResponse assign(
             @PathVariable Long id, @Valid @RequestBody AssignMaintenanceTicketRequest request) {
         return assignmentService.assign(id, request);
+    }
+
+    @PatchMapping("/{id}/status")
+    public MaintenanceTicketResponse advance(
+            @PathVariable Long id, @Valid @RequestBody AdvanceMaintenanceTicketStatusRequest request) {
+        return statusService.advance(id, request);
     }
 
     @PostMapping

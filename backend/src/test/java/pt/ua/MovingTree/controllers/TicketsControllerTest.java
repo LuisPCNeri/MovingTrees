@@ -22,6 +22,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import pt.ua.MovingTree.dtos.CreateMaintenanceTicketRequest;
 import pt.ua.MovingTree.dtos.AssignMaintenanceTicketRequest;
+import pt.ua.MovingTree.dtos.AdvanceMaintenanceTicketStatusRequest;
 import pt.ua.MovingTree.dtos.MaintenanceTicketResponse;
 import pt.ua.MovingTree.dtos.MaintenanceTicketDetailsResponse;
 import pt.ua.MovingTree.dtos.MaintenanceTicketEventResponse;
@@ -35,6 +36,7 @@ import pt.ua.MovingTree.exceptions.TechnicianNotFoundException;
 import pt.ua.MovingTree.services.MaintenanceTicketCreationService;
 import pt.ua.MovingTree.services.MaintenanceTicketQueryService;
 import pt.ua.MovingTree.services.MaintenanceTicketAssignmentService;
+import pt.ua.MovingTree.services.MaintenanceTicketStatusService;
 
 @WebMvcTest(controllers = TicketsController.class)
 @Import(ApiExceptionHandler.class)
@@ -49,6 +51,8 @@ class TicketsControllerTest {
     private MaintenanceTicketQueryService queryService;
     @MockitoBean
     private MaintenanceTicketAssignmentService assignmentService;
+    @MockitoBean
+    private MaintenanceTicketStatusService statusService;
 
     @Test
     @DisplayName("POST /tickets returns 201 Created for a valid ticket")
@@ -183,6 +187,39 @@ class TicketsControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"technicianId":31}
+                                """))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    @DisplayName("PATCH /tickets/{id}/status returns 200 after a valid transition")
+    void advancesTicketStatus() throws Exception {
+        when(statusService.advance(42L, new AdvanceMaintenanceTicketStatusRequest(MaintenanceTicketStatus.IN_PROGRESS)))
+                .thenReturn(new MaintenanceTicketResponse(
+                        42L, 10L, "MT-001", "brake_failure", "HIGH", Instant.parse("2030-01-01T18:00:00Z"),
+                        31L, MaintenanceTicketStatus.IN_PROGRESS, "MANUAL", Instant.parse("2030-01-01T11:00:00Z"),
+                        null, null, Instant.parse("2030-01-01T10:00:00Z")));
+
+        mockMvc.perform(patch("/tickets/42/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"status":"IN_PROGRESS"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("IN_PROGRESS"))
+                .andExpect(jsonPath("$.startedAt").isNotEmpty());
+    }
+
+    @Test
+    @DisplayName("PATCH /tickets/{id}/status returns 409 for an invalid transition")
+    void rejectsInvalidStatusTransition() throws Exception {
+        when(statusService.advance(42L, new AdvanceMaintenanceTicketStatusRequest(MaintenanceTicketStatus.CLOSED)))
+                .thenThrow(new MaintenanceTicketConflictException("Ticket cannot move from OPEN to CLOSED"));
+
+        mockMvc.perform(patch("/tickets/42/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"status":"CLOSED"}
                                 """))
                 .andExpect(status().isConflict());
     }

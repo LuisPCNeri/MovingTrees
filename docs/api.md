@@ -208,6 +208,7 @@ Errors use this response body:
 | `GET` | `/tickets/{id}` | View ticket details and its chronological history | `200` |
 | `GET` | `/technicians` | List active technicians in the operator's municipality for assignment | `200` |
 | `PATCH` | `/tickets/{id}/assign` | Assign an open ticket to an active technician in the same municipality | `200` |
+| `PATCH` | `/tickets/{id}/status` | Advance a ticket to the next status in the repair workflow | `200` |
 
 ## Hubs
 
@@ -1311,3 +1312,8 @@ A ticket outside the caller's municipality is returned as `404 Not Found`.
 
 `GET /technicians` is available to fleet operators and returns active
 `FIELD_TECHNICIAN` users from their municipality, ordered by name.
+
+`PATCH /tickets/{id}/status` accepts `IN_PROGRESS`, `RESOLVED`, or `CLOSED` as
+the next status. Only sequential transitions are allowed. The fleet operator
+or the active technician assigned to the ticket may advance it; each transition
+records its timestamp and appears in ticket history.
