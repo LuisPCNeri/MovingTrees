@@ -33,7 +33,7 @@ import pt.ua.MovingTree.enums.AppUserRole;
 import pt.ua.MovingTree.security.HttpSessionCallerContext;
 import pt.ua.MovingTree.services.ReservationLifecycleScheduler;
 import pt.ua.MovingTree.services.BatteryTelemetryStore;
-import pt.ua.MovingTree.services.SimulatorTelemetryHandler;
+import pt.ua.MovingTree.services.telemetry.TelemetryMessageParser;
 import pt.ua.MovingTree.support.PostgresIntegrationTest;
 
 @SpringBootTest
@@ -48,7 +48,7 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
     @Autowired
     private ReservationLifecycleScheduler lifecycleScheduler;
     @Autowired
-    private SimulatorTelemetryHandler telemetryHandler;
+    private TelemetryMessageParser telemetryMessageParser;
     @Autowired
     private BatteryTelemetryStore batteryTelemetryStore;
 
@@ -720,9 +720,16 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
                 {"schema_version":1,"event_type":"battery","timestamp":"%s",
                  "vehicle_id":"%s","municipality":"%s","data":{"battery_level":%s}}
                 """.formatted(timestamp, fixture.vehicleSerial(), fixture.municipalityName(), level);
-        assertTrue(telemetryHandler.acceptBatteryEvent(
+        var event = telemetryMessageParser.parse(
                 "telemetry/" + fixture.municipalityName() + "/" + fixture.vehicleSerial(),
-                payload.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+                payload.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                Instant.now());
+        assertTrue(event.isPresent());
+        batteryTelemetryStore.update(
+                event.get().municipality(),
+                event.get().vehicleSerial(),
+                (Double) event.get().payload().get("battery_level"),
+                event.get().eventTime());
     }
 
     private MockHttpSession session(Fixture fixture, AppUserRole role) {
