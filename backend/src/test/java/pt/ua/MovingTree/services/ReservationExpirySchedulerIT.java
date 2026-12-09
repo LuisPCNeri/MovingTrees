@@ -14,6 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.support.PostgresIntegrationTest;
 
 @SpringBootTest
@@ -25,6 +26,7 @@ class ReservationExpirySchedulerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Scheduler expires an uncollected reservation after the pickup limit and releases the vehicle")
+    @Requirement("MT-38")
     void schedulerExpiresUncollectedReservation() {
         Instant now = Instant.now();
         Fixture fixture = fixture(
@@ -43,6 +45,7 @@ class ReservationExpirySchedulerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Scheduler leaves a reservation within the pickup window confirmed")
+    @Requirement("MT-38")
     void schedulerKeepsReservationWithinPickupWindow() {
         Instant now = Instant.now();
         Fixture fixture = fixture(

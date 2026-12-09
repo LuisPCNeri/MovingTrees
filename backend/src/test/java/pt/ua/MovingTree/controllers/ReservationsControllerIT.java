@@ -710,6 +710,7 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Cancels a confirmed reservation and records the status history event")
+    @Requirement("MT-38")
     void cancelsConfirmedReservationAndRecordsHistory() throws Exception {
         Fixture fixture = fixture("cancel-ok");
         Instant now = Instant.now();
@@ -734,6 +735,7 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Keeps a vehicle blocked by maintenance after a reservation is cancelled")
+    @Requirement("MT-38")
     void keepsVehicleBlockedByMaintenanceOnCancellation() throws Exception {
         Fixture fixture = fixture("cancel-maintenance");
         Instant now = Instant.now();
@@ -751,6 +753,7 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Rejects cancelling a reservation whose trip is already active")
+    @Requirement("MT-38")
     void rejectsCancellationWhenTripIsActive() throws Exception {
         Fixture fixture = fixture("cancel-trip-active");
         Instant now = Instant.now();
@@ -842,6 +845,7 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Returns the reservation history after cancellation with its final status and timestamps")
+    @Requirement("MT-38")
     void returnsHistoryAfterCancellation() throws Exception {
         Fixture fixture = fixture("history-cancel");
         Instant now = Instant.now();
@@ -864,10 +868,17 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.content[1].status").value("CANCELLED"))
                 .andExpect(jsonPath("$.content[1].occurredAt").isNotEmpty())
                 .andExpect(jsonPath("$.totalElements").value(2));
+
+        mockMvc.perform(get("/reservations/{id}/history", reservationId)
+                        .session(session(fixture, AppUserRole.FLEET_OPERATOR)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.content[1].status").value("CANCELLED"));
     }
 
     @Test
     @DisplayName("Returns the reservation history after expiry with its final status and timestamps")
+    @Requirement("MT-38")
     void returnsHistoryAfterExpiry() throws Exception {
         Fixture fixture = fixture("history-expiry");
         Instant now = Instant.now();

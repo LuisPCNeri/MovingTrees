@@ -26,7 +26,6 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.test.util.ReflectionTestUtils;
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.dtos.PagedResponse;
 import pt.ua.MovingTree.dtos.ReservationStatusHistoryResponse;
 import pt.ua.MovingTree.entities.AppUser;
@@ -55,7 +54,6 @@ class ReservationStatusHistoryServiceTest {
 
     @Test
     @DisplayName("Returns a paged status history in repository order")
-    @Requirement("MT-38")
     void returnsPagedStatusHistoryInRepositoryOrder() {
         Reservation reservation = mock(Reservation.class);
         when(callerGuard.requireReservationViewer())
@@ -152,7 +150,6 @@ class ReservationStatusHistoryServiceTest {
 
     @Test
     @DisplayName("Records a reservation status event")
-    @Requirement("MT-38")
     void recordsReservationStatusEvent() {
         Reservation reservation = mock(Reservation.class);
         when(eventRepository.save(any(ReservationEvent.class)))

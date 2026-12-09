@@ -14,7 +14,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.enums.ReservationStatus;
 import pt.ua.MovingTree.repositories.ReservationEventRepository;
 import pt.ua.MovingTree.support.PostgresIntegrationTest;
@@ -86,7 +85,6 @@ class ReservationEventSchemaIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Cancelled and expired events keep their recorded timestamps")
-    @Requirement("MT-38")
     void cancelledAndExpiredEventsKeepTheirTimestamps() {
         long reservationId = reservation("reservation-event-cancelled-expired");
         insertEvent(reservationId, "CONFIRMED", "2026-01-01T08:00:00Z");
