@@ -6,6 +6,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -20,6 +21,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import pt.ua.MovingTree.dtos.CreateMaintenanceTicketRequest;
+import pt.ua.MovingTree.dtos.AssignMaintenanceTicketRequest;
 import pt.ua.MovingTree.dtos.MaintenanceTicketResponse;
 import pt.ua.MovingTree.dtos.MaintenanceTicketDetailsResponse;
 import pt.ua.MovingTree.dtos.MaintenanceTicketEventResponse;
@@ -28,8 +30,11 @@ import pt.ua.MovingTree.enums.MaintenanceTicketEventType;
 import pt.ua.MovingTree.enums.MaintenanceTicketStatus;
 import pt.ua.MovingTree.exceptions.ForbiddenOperationException;
 import pt.ua.MovingTree.exceptions.MaintenanceTicketNotFoundException;
+import pt.ua.MovingTree.exceptions.MaintenanceTicketConflictException;
+import pt.ua.MovingTree.exceptions.TechnicianNotFoundException;
 import pt.ua.MovingTree.services.MaintenanceTicketCreationService;
 import pt.ua.MovingTree.services.MaintenanceTicketQueryService;
+import pt.ua.MovingTree.services.MaintenanceTicketAssignmentService;
 
 @WebMvcTest(controllers = TicketsController.class)
 @Import(ApiExceptionHandler.class)
@@ -42,6 +47,8 @@ class TicketsControllerTest {
     private MaintenanceTicketCreationService creationService;
     @MockitoBean
     private MaintenanceTicketQueryService queryService;
+    @MockitoBean
+    private MaintenanceTicketAssignmentService assignmentService;
 
     @Test
     @DisplayName("POST /tickets returns 201 Created for a valid ticket")
@@ -132,5 +139,51 @@ class TicketsControllerTest {
 
         mockMvc.perform(get("/tickets/42"))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("PATCH /tickets/{id}/assign returns 200 after assignment")
+    void assignsTicket() throws Exception {
+        when(assignmentService.assign(42L, new AssignMaintenanceTicketRequest(31L))).thenReturn(
+                new MaintenanceTicketResponse(
+                        42L, 10L, "MT-001", "brake_failure", "HIGH", Instant.parse("2030-01-01T18:00:00Z"),
+                        31L, MaintenanceTicketStatus.OPEN, "MANUAL", null, null, null,
+                        Instant.parse("2030-01-01T10:00:00Z")));
+
+        mockMvc.perform(patch("/tickets/42/assign")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"technicianId":31}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.assigneeId").value(31));
+    }
+
+    @Test
+    @DisplayName("PATCH /tickets/{id}/assign returns 404 for an unavailable technician")
+    void returns404ForMissingTechnician() throws Exception {
+        when(assignmentService.assign(42L, new AssignMaintenanceTicketRequest(31L)))
+                .thenThrow(new TechnicianNotFoundException(31L));
+
+        mockMvc.perform(patch("/tickets/42/assign")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"technicianId":31}
+                                """))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("PATCH /tickets/{id}/assign returns 409 for a closed ticket")
+    void returns409ForClosedTicket() throws Exception {
+        when(assignmentService.assign(42L, new AssignMaintenanceTicketRequest(31L)))
+                .thenThrow(new MaintenanceTicketConflictException("Closed maintenance tickets cannot be assigned"));
+
+        mockMvc.perform(patch("/tickets/42/assign")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"technicianId":31}
+                                """))
+                .andExpect(status().isConflict());
     }
 }

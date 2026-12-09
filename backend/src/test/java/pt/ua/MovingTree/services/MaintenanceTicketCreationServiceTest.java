@@ -18,33 +18,26 @@ import pt.ua.MovingTree.entities.AppUser;
 import pt.ua.MovingTree.entities.MaintenanceTicket;
 import pt.ua.MovingTree.entities.Municipality;
 import pt.ua.MovingTree.entities.Vehicle;
-import pt.ua.MovingTree.enums.AppUserRole;
-import pt.ua.MovingTree.enums.AppUserStatus;
 import pt.ua.MovingTree.enums.MaintenanceTicketEventType;
 import pt.ua.MovingTree.enums.MaintenanceTicketSeverity;
 import pt.ua.MovingTree.enums.MaintenanceTicketStatus;
 import pt.ua.MovingTree.enums.MaintenanceTicketType;
 import pt.ua.MovingTree.exceptions.VehicleNotFoundException;
-import pt.ua.MovingTree.repositories.AppUserRepository;
 import pt.ua.MovingTree.repositories.MaintenanceTicketRepository;
 import pt.ua.MovingTree.repositories.VehicleRepository;
-import pt.ua.MovingTree.security.CallerContext;
-import pt.ua.MovingTree.security.CallerGuard;
 
 @DisplayName("Maintenance ticket creation")
 class MaintenanceTicketCreationServiceTest {
     private static final long MUNICIPALITY_ID = 17L;
-    private static final long OPERATOR_ID = 21L;
     private static final long VEHICLE_ID = 31L;
     private static final Instant DEADLINE = Instant.parse("2030-01-01T18:00:00Z");
 
     private final MaintenanceTicketRepository ticketRepository = mock(MaintenanceTicketRepository.class);
     private final VehicleRepository vehicleRepository = mock(VehicleRepository.class);
-    private final AppUserRepository userRepository = mock(AppUserRepository.class);
     private final MaintenanceDeadlineService deadlineService = mock(MaintenanceDeadlineService.class);
     private final MaintenanceTicketHistoryService historyService = mock(MaintenanceTicketHistoryService.class);
-    private final CallerGuard callerGuard = mock(CallerGuard.class);
-    private final CallerContext callerContext = mock(CallerContext.class);
+    private final MaintenanceTicketOperatorAccessService operatorAccessService =
+            mock(MaintenanceTicketOperatorAccessService.class);
     private final EntityManager entityManager = mock(EntityManager.class);
 
     private MaintenanceTicketCreationService service;
@@ -56,20 +49,14 @@ class MaintenanceTicketCreationServiceTest {
         service = new MaintenanceTicketCreationService(
                 ticketRepository,
                 vehicleRepository,
-                userRepository,
                 deadlineService,
                 historyService,
-                callerGuard,
-                callerContext,
+                operatorAccessService,
                 entityManager);
         vehicle = mock(Vehicle.class);
         operator = mock(AppUser.class);
-        when(callerGuard.requireFleetOperator()).thenReturn(MUNICIPALITY_ID);
-        when(callerContext.userId()).thenReturn(OPERATOR_ID);
-        when(userRepository.findByMunicipality_IdAndId(MUNICIPALITY_ID, OPERATOR_ID))
-                .thenReturn(Optional.of(operator));
-        when(operator.getRole()).thenReturn(AppUserRole.FLEET_OPERATOR);
-        when(operator.getStatus()).thenReturn(AppUserStatus.ACTIVE);
+        when(operatorAccessService.requireOperator())
+                .thenReturn(new MaintenanceTicketOperatorAccessService.Operator(MUNICIPALITY_ID, operator));
         when(vehicle.getId()).thenReturn(VEHICLE_ID);
         when(vehicle.getMunicipality()).thenReturn(mock(Municipality.class));
         when(vehicle.getUniqueSerial()).thenReturn("MT-001");

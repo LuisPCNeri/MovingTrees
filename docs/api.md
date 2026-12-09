@@ -207,6 +207,7 @@ Errors use this response body:
 | `GET` | `/tickets` | List maintenance tickets in the operator's municipality with optional filters and paging | `200` |
 | `GET` | `/tickets/{id}` | View ticket details and its chronological history | `200` |
 | `GET` | `/technicians` | List active technicians in the operator's municipality for assignment | `200` |
+| `PATCH` | `/tickets/{id}/assign` | Assign an open ticket to an active technician in the same municipality | `200` |
 
 ## Hubs
 
