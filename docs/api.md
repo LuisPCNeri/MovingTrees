@@ -201,6 +201,7 @@ Errors use this response body:
 | `POST` | `/reservations/immediate` | Start an immediate use reservation | `201` |
 | `GET` | `/reservations` | List reservations visible to the caller | `200` |
 | `GET` | `/trips` | List the signed-in field worker's active and past trips | `200` |
+| `GET` | `/trips/{id}/charges` | View the deposit, overtime, and total for one of the caller's trips | `200` |
 | `GET` | `/reservations/{id}` | View reservation details | `200` |
 | `GET` | `/reservations/{id}/history` | View a reservation's status history | `200` |
 | `POST` | `/reservations/{id}/cancel` | Cancel a reservation that has not started | `200` |
@@ -1078,6 +1079,31 @@ Example response:
   "totalPages": 1
 }
 ```
+
+### View trip charges
+
+`GET /trips/{id}/charges` returns the charge amounts recorded for one of the
+signed-in field worker's `IN_PROGRESS` or `COMPLETED` trips. The response keeps
+the deposit and overtime separate and calculates `total` as their sum. Trips
+without recorded charges return zero for both charge fields and the total.
+
+```http
+GET /trips/42/charges
+Cookie: JSESSIONID=<session-id>
+```
+
+```json
+{
+  "tripId": 42,
+  "deposit": 12.5,
+  "overtime": 7.25,
+  "total": 19.75
+}
+```
+
+Returns `403` if the caller is not a field worker or the trip belongs to another
+worker. Returns `404` if no trip with that ID exists in the caller's
+municipality or the reservation has not started a trip.
 
 ### View reservation details
 
