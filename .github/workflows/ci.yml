@@ -23,6 +23,7 @@ jobs:
       frontend: ${{ steps.filter.outputs.frontend }}
       backend: ${{ steps.filter.outputs.backend }}
       simulator: ${{ steps.filter.outputs.simulator }}
+      nginx: ${{ steps.filter.outputs.nginx }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,19 +35,23 @@ jobs:
           frontend=false
           backend=false
           simulator=false
+          nginx=false
           if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BASE_SHA" 2>/dev/null; then
             frontend=true
             backend=true
             simulator=true
+            nginx=true
           else
             files=$(git diff --name-only "$BASE_SHA" HEAD)
             echo "$files" | grep -qE '^(frontend/|\.github/workflows/ci\.yml$)' && frontend=true
             echo "$files" | grep -qE '^(backend/|\.github/workflows/ci\.yml$)' && backend=true
             echo "$files" | grep -qE '^(simulator/|schemas/|requirements|pytest\.ini|\.github/workflows/ci\.yml$)' && simulator=true
+            echo "$files" | grep -qE '^(frontend/nginx\.conf|scripts/(test-nginx-config\.sh|nginx-test-upstream\.py|nginx-compose-test\.yaml|nginx-test-ui\.html)|\.github/workflows/ci\.yml$)' && nginx=true
           fi
           echo "frontend=$frontend" >> "$GITHUB_OUTPUT"
           echo "backend=$backend" >> "$GITHUB_OUTPUT"
           echo "simulator=$simulator" >> "$GITHUB_OUTPUT"
+          echo "nginx=$nginx" >> "$GITHUB_OUTPUT"
   frontend:
     name: Frontend
     needs: changes
@@ -156,6 +161,16 @@ jobs:
           name: simulator-test-reports
           path: reports/
           if-no-files-found: ignore
+  nginx:
+    name: NGINX proxy
+    needs: changes
+    if: needs.changes.outputs.nginx == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test NGINX Compose proxy
+        run: bash scripts/test-nginx-config.sh
   # TODO: Uncomment when dockerfiles are added and repoint them to their actual location
   # docker:
   #   name: Docker build

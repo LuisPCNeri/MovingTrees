@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import json
 import socketserver
 import time
 from http.server import BaseHTTPRequestHandler
@@ -8,6 +9,27 @@ class StubHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     def do_GET(self):
+        if self.path == "/auth/me":
+            body = b'{"message":"Authentication required","fieldErrors":{}}'
+            self.send_response(401)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+
+        if self.path == "/auth/header-check":
+            body = json.dumps(
+                {"authorization": self.headers.get("Authorization")},
+                separators=(",", ":"),
+            ).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+
         if self.path == "/fleet/live/stream":
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")
