@@ -8,11 +8,15 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pt.ua.MovingTree.dtos.MaintenanceTicketResponse;
+import pt.ua.MovingTree.dtos.MaintenanceTicketDetailsResponse;
 import pt.ua.MovingTree.dtos.PagedResponse;
+import pt.ua.MovingTree.entities.MaintenanceTicket;
+import pt.ua.MovingTree.exceptions.MaintenanceTicketNotFoundException;
 import pt.ua.MovingTree.enums.MaintenanceTicketSeverity;
 import pt.ua.MovingTree.enums.MaintenanceTicketStatus;
 import pt.ua.MovingTree.exceptions.InvalidPagingException;
 import pt.ua.MovingTree.repositories.MaintenanceTicketRepository;
+import pt.ua.MovingTree.repositories.MaintenanceTicketEventRepository;
 import pt.ua.MovingTree.repositories.MaintenanceTicketSpecifications;
 import pt.ua.MovingTree.security.CallerGuard;
 
@@ -22,12 +26,17 @@ public class MaintenanceTicketQueryService {
     public static final int MAX_PAGE_SIZE = 100;
 
     private final MaintenanceTicketRepository ticketRepository;
+    private final MaintenanceTicketEventRepository eventRepository;
     private final CallerGuard callerGuard;
     private final Clock clock;
 
     public MaintenanceTicketQueryService(
-            MaintenanceTicketRepository ticketRepository, CallerGuard callerGuard, Clock clock) {
+            MaintenanceTicketRepository ticketRepository,
+            MaintenanceTicketEventRepository eventRepository,
+            CallerGuard callerGuard,
+            Clock clock) {
         this.ticketRepository = ticketRepository;
+        this.eventRepository = eventRepository;
         this.callerGuard = callerGuard;
         this.clock = clock;
     }
@@ -53,5 +62,13 @@ public class MaintenanceTicketQueryService {
                         municipalityId, status, severity, vehicleId, assigneeId, overdue, now),
                 PageRequest.of(page, size, Sort.by(Sort.Order.asc("deadline"), Sort.Order.asc("id"))));
         return PagedResponse.from(tickets.map(MaintenanceTicketResponse::from));
+    }
+
+    public MaintenanceTicketDetailsResponse getById(Long ticketId) {
+        Long municipalityId = callerGuard.requireFleetOperator();
+        MaintenanceTicket ticket = ticketRepository.findByIdAndMunicipality_Id(ticketId, municipalityId)
+                .orElseThrow(() -> new MaintenanceTicketNotFoundException(ticketId));
+        return MaintenanceTicketDetailsResponse.from(
+                ticket, eventRepository.findByTicket_IdOrderByOccurredAtAscIdAsc(ticketId));
     }
 }

@@ -21,9 +21,13 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import pt.ua.MovingTree.dtos.CreateMaintenanceTicketRequest;
 import pt.ua.MovingTree.dtos.MaintenanceTicketResponse;
+import pt.ua.MovingTree.dtos.MaintenanceTicketDetailsResponse;
+import pt.ua.MovingTree.dtos.MaintenanceTicketEventResponse;
 import pt.ua.MovingTree.dtos.PagedResponse;
+import pt.ua.MovingTree.enums.MaintenanceTicketEventType;
 import pt.ua.MovingTree.enums.MaintenanceTicketStatus;
 import pt.ua.MovingTree.exceptions.ForbiddenOperationException;
+import pt.ua.MovingTree.exceptions.MaintenanceTicketNotFoundException;
 import pt.ua.MovingTree.services.MaintenanceTicketCreationService;
 import pt.ua.MovingTree.services.MaintenanceTicketQueryService;
 
@@ -98,5 +102,35 @@ class TicketsControllerTest {
                 .andExpect(jsonPath("$.page").value(1))
                 .andExpect(jsonPath("$.size").value(5))
                 .andExpect(jsonPath("$.content.length()").value(0));
+    }
+
+    @Test
+    @DisplayName("GET /tickets/{id} returns ticket details with complete history")
+    void returnsTicketDetailsWithHistory() throws Exception {
+        var ticket = new MaintenanceTicketResponse(
+                42L, 10L, "MT-001", "brake_failure", "HIGH", Instant.parse("2030-01-01T18:00:00Z"),
+                23L, MaintenanceTicketStatus.IN_PROGRESS, "MANUAL", Instant.parse("2030-01-01T11:00:00Z"),
+                null, null, Instant.parse("2030-01-01T10:00:00Z"));
+        var history = new MaintenanceTicketEventResponse(
+                51L, MaintenanceTicketEventType.CREATED, 17L, "André", null, MaintenanceTicketStatus.OPEN,
+                null, null, Instant.parse("2030-01-01T10:00:00Z"));
+        when(queryService.getById(42L)).thenReturn(new MaintenanceTicketDetailsResponse(ticket, java.util.List.of(history)));
+
+        mockMvc.perform(get("/tickets/42"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ticket.id").value(42))
+                .andExpect(jsonPath("$.ticket.status").value("IN_PROGRESS"))
+                .andExpect(jsonPath("$.history.length()").value(1))
+                .andExpect(jsonPath("$.history[0].eventType").value("CREATED"))
+                .andExpect(jsonPath("$.history[0].actorName").value("André"));
+    }
+
+    @Test
+    @DisplayName("GET /tickets/{id} returns 404 for a ticket outside the caller's municipality")
+    void returns404ForUnavailableTicket() throws Exception {
+        when(queryService.getById(42L)).thenThrow(new MaintenanceTicketNotFoundException(42L));
+
+        mockMvc.perform(get("/tickets/42"))
+                .andExpect(status().isNotFound());
     }
 }

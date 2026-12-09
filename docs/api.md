@@ -205,6 +205,7 @@ Errors use this response body:
 | `POST` | `/reservations/{id}/cancel` | Cancel a reservation that has not started | `200` |
 | `POST` | `/tickets` | Create a maintenance ticket for a vehicle in the operator's municipality | `201` |
 | `GET` | `/tickets` | List maintenance tickets in the operator's municipality with optional filters and paging | `200` |
+| `GET` | `/tickets/{id}` | View ticket details and its chronological history | `200` |
 
 ## Hubs
 
@@ -1302,3 +1303,6 @@ filters are `status`, `severity`, `vehicleId`, `assigneeId`, and `overdue`.
 Results are ordered by deadline, then ticket ID. `overdue=true` means the
 deadline has passed and the ticket is not closed; `overdue=false` includes
 tickets whose deadline has not passed and closed tickets.
+
+`GET /tickets/{id}` returns the ticket and its complete chronological history.
+A ticket outside the caller's municipality is returned as `404 Not Found`.

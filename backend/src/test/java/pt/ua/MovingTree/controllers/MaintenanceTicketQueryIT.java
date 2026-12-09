@@ -84,6 +84,39 @@ class MaintenanceTicketQueryIT extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.totalElements").value(2));
     }
 
+    @Test
+    @DisplayName("Ticket details include the complete history in chronological order")
+    void includesChronologicalTicketHistory() throws Exception {
+        Fixture fixture = fixture("ticket-history");
+        long ticketId = insertTicket(
+                fixture, fixture.vehicleId(), "HIGH", "OPEN", Instant.now().plusSeconds(86_400), null);
+        Instant firstAt = Instant.parse("2030-01-01T10:00:00Z");
+        Instant secondAt = firstAt.plusSeconds(60);
+        insertEvent(fixture, ticketId, "CREATED", null, firstAt);
+        insertEvent(fixture, ticketId, "ASSIGNED", fixture.technicianId(), secondAt);
+
+        mockMvc.perform(get("/tickets/{id}", ticketId).session(session(fixture)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ticket.id").value(ticketId))
+                .andExpect(jsonPath("$.history.length()").value(2))
+                .andExpect(jsonPath("$.history[0].eventType").value("CREATED"))
+                .andExpect(jsonPath("$.history[1].eventType").value("ASSIGNED"))
+                .andExpect(jsonPath("$.history[1].newAssigneeId").value(fixture.technicianId()));
+    }
+
+    @Test
+    @DisplayName("Ticket details return 404 for another municipality's ticket")
+    @Requirement("MT-46")
+    void hidesForeignTicketDetails() throws Exception {
+        Fixture caller = fixture("ticket-details-caller");
+        Fixture owner = fixture("ticket-details-owner");
+        long foreignTicketId = insertTicket(
+                owner, owner.vehicleId(), "HIGH", "OPEN", Instant.now().plusSeconds(86_400), null);
+
+        mockMvc.perform(get("/tickets/{id}", foreignTicketId).session(session(caller)))
+                .andExpect(status().isNotFound());
+    }
+
     private Fixture fixture(String prefix) {
         String suffix = prefix + "-" + UUID.randomUUID();
         long municipalityId = jdbc.queryForObject(
@@ -144,6 +177,17 @@ class MaintenanceTicketQueryIT extends PostgresIntegrationTest {
                 OffsetDateTime.ofInstant(now, ZoneOffset.UTC),
                 status,
                 OffsetDateTime.ofInstant(now, ZoneOffset.UTC));
+    }
+
+    private void insertEvent(
+            Fixture fixture, long ticketId, String eventType, Long newAssigneeId, Instant occurredAt) {
+        jdbc.update("""
+                insert into ticket_event (municipality_id, ticket_id, event_type, actor_id, new_status,
+                                          new_assignee_id, occurred_at)
+                values (?, ?, ?, ?, ?, ?, ?)
+                """, fixture.municipalityId(), ticketId, eventType, fixture.operatorId(),
+                eventType.equals("CREATED") ? "OPEN" : null, newAssigneeId,
+                OffsetDateTime.ofInstant(occurredAt, ZoneOffset.UTC));
     }
 
     private MockHttpSession session(Fixture fixture) {
