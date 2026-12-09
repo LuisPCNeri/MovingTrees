@@ -38,7 +38,7 @@ export function VehicleFilters({ query, onChange }: { query: VehicleListQuery; o
 }
 
 /** The vehicle's serial, linking to its page. */
-export function VehicleLink({ vehicle }: { vehicle: FleetVehicle }) {
+export function VehicleLink({ vehicle }: { vehicle: Pick<FleetVehicle, 'id' | 'uniqueSerial'> }) {
   return (
     <a href={`/fleet/vehicles/${vehicle.id}`} className="font-semibold text-blue-700 hover:underline">
       {vehicle.uniqueSerial}
