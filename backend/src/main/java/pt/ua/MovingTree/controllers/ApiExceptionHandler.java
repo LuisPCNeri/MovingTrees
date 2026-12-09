@@ -20,6 +20,10 @@ import pt.ua.MovingTree.exceptions.InvalidCredentialsException;
 import pt.ua.MovingTree.exceptions.InvalidPagingException;
 import pt.ua.MovingTree.exceptions.InvalidTelemetryRangeException;
 import pt.ua.MovingTree.exceptions.InvalidUserUpdateException;
+import pt.ua.MovingTree.exceptions.InvalidMaintenanceTicketException;
+import pt.ua.MovingTree.exceptions.MaintenanceTicketNotFoundException;
+import pt.ua.MovingTree.exceptions.MaintenanceTicketConflictException;
+import pt.ua.MovingTree.exceptions.TechnicianNotFoundException;
 import pt.ua.MovingTree.exceptions.TeamNotInMunicipalityException;
 import pt.ua.MovingTree.exceptions.UnauthenticatedException;
 import pt.ua.MovingTree.exceptions.UserNotFoundException;
@@ -88,6 +92,12 @@ public class ApiExceptionHandler {
         return ApiError.of(exception.getMessage());
     }
 
+    @ExceptionHandler(InvalidMaintenanceTicketException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ApiError handleInvalidMaintenanceTicket(InvalidMaintenanceTicketException exception) {
+        return ApiError.of(exception.getMessage());
+    }
+
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ApiError handleInvalidParameter() {
@@ -118,7 +128,9 @@ public class ApiExceptionHandler {
         VehicleNotFoundException.class,
         HubNotFoundException.class,
         ReservationNotFoundException.class,
-        TripNotFoundException.class
+        TripNotFoundException.class,
+        MaintenanceTicketNotFoundException.class,
+        TechnicianNotFoundException.class
     })
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public ApiError handleNotFound(RuntimeException exception) {
@@ -203,6 +215,12 @@ public class ApiExceptionHandler {
     @ExceptionHandler(ReservationNotCancellableException.class)
     @ResponseStatus(HttpStatus.CONFLICT)
     public ApiError handleReservationNotCancellable(ReservationNotCancellableException exception) {
+        return ApiError.of(exception.getMessage());
+    }
+
+    @ExceptionHandler(MaintenanceTicketConflictException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ApiError handleMaintenanceTicketConflict(MaintenanceTicketConflictException exception) {
         return ApiError.of(exception.getMessage());
     }
 

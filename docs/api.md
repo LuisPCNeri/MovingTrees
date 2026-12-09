@@ -155,11 +155,11 @@ Errors use this response body:
 
 | Status | Meaning |
 | --- | --- |
-| `400` | Invalid body, paging, filter, user update, vehicle-type/hub/team assignment, or login credentials |
+| `400` | Invalid body, paging, filter, user update, maintenance ticket details, vehicle-type/hub/team assignment, or login credentials |
 | `401` | Missing/incomplete session for `/auth/me`, invalid login credentials, or missing/incorrect simulator API key |
 | `403` | Caller lacks the required role or has no municipality |
-| `404` | Resource not found in the caller's municipality |
-| `409` | Duplicate data, conflicting reservation interval, vehicle type still in use, vehicle actively in use, or a same-hub transfer |
+| `404` | Resource or technician not found in the caller's municipality |
+| `409` | Duplicate data, conflicting reservation interval, invalid ticket status transition, closed ticket assignment, vehicle type still in use, vehicle actively in use, or a same-hub transfer |
 | `422` | Reservation violates a municipal rule |
 
 ## Endpoints
@@ -205,6 +205,13 @@ Errors use this response body:
 | `GET` | `/reservations/{id}` | View reservation details | `200` |
 | `GET` | `/reservations/{id}/history` | View a reservation's status history | `200` |
 | `POST` | `/reservations/{id}/cancel` | Cancel a reservation that has not started | `200` |
+| `POST` | `/tickets` | Create a maintenance ticket for a vehicle in the operator's municipality | `201` |
+| `GET` | `/tickets` | List maintenance tickets in the operator's municipality with optional filters and paging | `200` |
+| `GET` | `/tickets/{id}` | View ticket details and its chronological history | `200` |
+| `GET` | `/technicians` | List active technicians in the operator's municipality for assignment | `200` |
+| `PATCH` | `/tickets/{id}/assign` | Assign an open ticket to an active technician in the same municipality | `200` |
+| `PATCH` | `/tickets/{id}/status` | Advance a ticket to the next status in the repair workflow | `200` |
+| `GET` | `/notifications` | List the current fleet operator's in-app maintenance deadline notifications | `200` |
 
 ## Hubs
 
@@ -1373,3 +1380,44 @@ the session role `MUNICIPAL_ADMINISTRATOR`.
   }
 ]
 ```
+
+## Maintenance tickets
+
+`POST /tickets` creates an `OPEN` manual ticket for a vehicle in the fleet
+operator's municipality. The supported fault types are `motor_overheat`,
+`battery_failure`, `gps_failure`, `brake_failure`, and `lock_failure`.
+Severity is `LOW`, `MEDIUM`, `HIGH`, or `CRITICAL`. The response includes the
+severity-based deadline and the new ticket reference.
+Default repair windows are 72h, 24h, 8h, and 2h for those severities,
+respectively; a municipality's saved severity rule overrides its default.
+
+```json
+{
+  "vehicleId": 10,
+  "type": "brake_failure",
+  "severity": "HIGH"
+}
+```
+
+`GET /tickets` returns a paged list for the operator's municipality. Optional
+filters are `status`, `severity`, `vehicleId`, `assigneeId`, and `overdue`.
+Results are ordered by deadline, then ticket ID. `overdue=true` means the
+deadline has passed and the ticket is not closed; `overdue=false` includes
+tickets whose deadline has not passed and closed tickets.
+
+`GET /tickets/{id}` returns the ticket and its complete chronological history.
+A ticket outside the caller's municipality is returned as `404 Not Found`.
+
+`GET /technicians` is available to fleet operators and returns active
+`FIELD_TECHNICIAN` users from their municipality, ordered by name.
+
+`PATCH /tickets/{id}/status` accepts `IN_PROGRESS`, `RESOLVED`, or `CLOSED` as
+the next status. Only sequential transitions are allowed. The fleet operator
+or the active technician assigned to the ticket may advance it; each transition
+records its timestamp and appears in ticket history.
+
+The deadline monitor creates an in-app notification once when an open ticket
+enters its 24-hour deadline window and once when it becomes overdue. Closed
+tickets are ignored. `GET /notifications` returns the authenticated operator's
+notifications, newest first; each notification includes the ticket ID, alert type,
+message, and signed remaining seconds.

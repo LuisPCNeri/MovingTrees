@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Banner } from './form'
-import { StatusHistory } from './StatusHistory'
+import { VehicleStatusHistory } from './StatusHistory'
 import { Tabs } from './Tabs'
 import { BUTTON_DANGER, BUTTON_PRIMARY } from './styles'
 import { setVehicleActive, type FleetVehicle } from '../api/fleetVehicles'
@@ -43,7 +43,7 @@ export function VehicleLifecycle({ vehicle, onChange }: { vehicle: FleetVehicle;
 
       {tab === 'history' ? (
         <div role="tabpanel" id="panel-history" aria-labelledby="tab-history">
-          <StatusHistory vehicleId={vehicle.id} />
+          <VehicleStatusHistory vehicleId={vehicle.id} />
         </div>
       ) : (
         <div role="tabpanel" id="panel-activation" aria-labelledby="tab-activation">
