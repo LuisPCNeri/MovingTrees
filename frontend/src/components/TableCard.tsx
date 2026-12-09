@@ -1,6 +1,7 @@
-import { useEffect, useId, useState, type ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 import { Pager } from './Pager'
 import { Table } from './Table'
+import { usePageLoad } from './usePageLoad'
 import type { Page } from '../api/users'
 
 interface Props<T> {
@@ -18,19 +19,7 @@ interface Props<T> {
 /** A titled card with a paged table, its record count, and the loading, empty and error states. */
 export function TableCard<T>({ title, columns, load, empty, onPage, row }: Props<T>) {
   const heading = useId()
-  const [data, setData] = useState<Page<T> | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    const ctrl = new AbortController()
-    load(ctrl.signal)
-      .then((res) => {
-        setData(res)
-        setError(null)
-      })
-      .catch((e: Error) => e.name !== 'AbortError' && setError(e.message))
-    return () => ctrl.abort()
-  }, [load])
+  const { data, error } = usePageLoad(load)
 
   return (
     <section aria-labelledby={heading} className="mt-7 rounded-xl border border-slate-200 bg-white shadow-sm">
