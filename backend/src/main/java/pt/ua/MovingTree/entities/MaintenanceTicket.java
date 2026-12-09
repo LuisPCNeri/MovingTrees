@@ -38,6 +38,19 @@ public class MaintenanceTicket {
     @Column(name = "type", nullable = false, length = 50, updatable = false)
     private String type;
 
+    @Column(name = "description", length = 2000, updatable = false)
+    private String description;
+
+    @ManyToOne
+    @JoinColumn(name = "reporter_id", updatable = false)
+    private AppUser reporter;
+
+    @Column(name = "photo_key", length = 36, updatable = false)
+    private String photoKey;
+
+    @Column(name = "photo_content_type", length = 40, updatable = false)
+    private String photoContentType;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "severity", nullable = false, length = 20, updatable = false)
     private MaintenanceTicketSeverity severity;
@@ -78,12 +91,29 @@ public class MaintenanceTicket {
             MaintenanceTicketSeverity severity,
             Instant deadline,
             MaintenanceTicketSource source) {
+        this(vehicle, type, severity, deadline, source, null, null, null, null);
+    }
+
+    public MaintenanceTicket(
+            Vehicle vehicle,
+            String type,
+            MaintenanceTicketSeverity severity,
+            Instant deadline,
+            MaintenanceTicketSource source,
+            String description,
+            AppUser reporter,
+            String photoKey,
+            String photoContentType) {
         this.municipality = vehicle.getMunicipality();
         this.vehicle = vehicle;
         this.type = type;
         this.severity = severity;
         this.deadline = deadline;
         this.source = source;
+        this.description = description;
+        this.reporter = reporter;
+        this.photoKey = photoKey;
+        this.photoContentType = photoContentType;
         this.status = MaintenanceTicketStatus.OPEN;
     }
 

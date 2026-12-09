@@ -206,8 +206,10 @@ Errors use this response body:
 | `GET` | `/reservations/{id}/history` | View a reservation's status history | `200` |
 | `POST` | `/reservations/{id}/cancel` | Cancel a reservation that has not started | `200` |
 | `POST` | `/tickets` | Create a maintenance ticket for a vehicle in the operator's municipality | `201` |
+| `POST` | `/tickets/reports` | Submit a field problem report with an optional photo | `201` |
 | `GET` | `/tickets` | List maintenance tickets in the operator's municipality with optional filters and paging | `200` |
 | `GET` | `/tickets/{id}` | View ticket details and its chronological history | `200` |
+| `GET` | `/tickets/{id}/photo` | View a ticket photo as an operator or assigned technician | `200` |
 | `GET` | `/technicians` | List active technicians in the operator's municipality for assignment | `200` |
 | `PATCH` | `/tickets/{id}/assign` | Assign an open ticket to an active technician in the same municipality | `200` |
 | `PATCH` | `/tickets/{id}/status` | Advance a ticket to the next status in the repair workflow | `200` |
@@ -1391,6 +1393,19 @@ severity-based deadline and the new ticket reference.
 Default repair windows are 72h, 24h, 8h, and 2h for those severities,
 respectively; a municipality's saved severity rule overrides its default.
 
+`POST /tickets/reports` accepts multipart form data from an active field worker.
+It requires `vehicleId` and a non-blank `description` of up to 2,000 characters;
+the optional `photo` must be JPEG, PNG, or WebP and no larger than 5 MiB. The
+report creates an open `other` ticket with `MEDIUM` severity, records the worker
+as reporter, and stores the source as `FIELD_REPORT`. The ticket response and
+operator queue include the description and reporter.
+
+Photos are stored under `TICKET_PHOTO_STORAGE_DIR`, defaulting to
+`/var/lib/movingtrees/ticket-photos`. The main Compose stack persists this
+directory in the `ticket_photos` volume. The backend accepts request bodies up
+to 6 MiB to allow multipart overhead; the NGINX proxy returns `413 Payload Too
+Large` with a JSON error for requests exceeding that limit.
+
 ```json
 {
   "vehicleId": 10,
@@ -1407,6 +1422,12 @@ tickets whose deadline has not passed and closed tickets.
 
 `GET /tickets/{id}` returns the ticket and its complete chronological history.
 A ticket outside the caller's municipality is returned as `404 Not Found`.
+
+`GET /tickets/{id}/photo` returns the stored image bytes with their validated
+content type. It is available to active fleet operators in the ticket's
+municipality and to the active technician assigned to that ticket. A ticket
+outside the caller's municipality, or a ticket without an available photo,
+returns `404 Not Found`.
 
 `GET /technicians` is available to fleet operators and returns active
 `FIELD_TECHNICIAN` users from their municipality, ordered by name.

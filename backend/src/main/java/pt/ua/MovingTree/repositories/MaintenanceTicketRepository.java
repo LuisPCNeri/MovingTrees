@@ -12,9 +12,9 @@ import pt.ua.MovingTree.entities.MaintenanceTicket;
 public interface MaintenanceTicketRepository
         extends JpaRepository<MaintenanceTicket, Long>, JpaSpecificationExecutor<MaintenanceTicket> {
     @Override
-    @EntityGraph(attributePaths = {"vehicle", "assignee"})
+    @EntityGraph(attributePaths = {"vehicle", "assignee", "reporter"})
     Page<MaintenanceTicket> findAll(Specification<MaintenanceTicket> specification, Pageable pageable);
 
-    @EntityGraph(attributePaths = {"vehicle", "assignee"})
+    @EntityGraph(attributePaths = {"vehicle", "assignee", "reporter"})
     Optional<MaintenanceTicket> findByIdAndMunicipality_Id(Long id, Long municipalityId);
 }

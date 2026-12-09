@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import pt.ua.MovingTree.dtos.ApiError;
 import pt.ua.MovingTree.exceptions.DuplicateUsernameException;
 import pt.ua.MovingTree.exceptions.DuplicateHubNameException;
@@ -44,6 +45,10 @@ import pt.ua.MovingTree.exceptions.ReservationNotCancellableException;
 import pt.ua.MovingTree.exceptions.ReservationNotFoundException;
 import pt.ua.MovingTree.exceptions.ReservationRuleViolationException;
 import pt.ua.MovingTree.exceptions.TripNotFoundException;
+import pt.ua.MovingTree.exceptions.TicketPhotoNotFoundException;
+import pt.ua.MovingTree.exceptions.TicketPhotoStorageException;
+import pt.ua.MovingTree.exceptions.TicketPhotoTooLargeException;
+import pt.ua.MovingTree.exceptions.UnsupportedTicketPhotoTypeException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
@@ -54,6 +59,24 @@ public class ApiExceptionHandler {
         exception.getBindingResult().getFieldErrors()
                 .forEach(error -> fieldErrors.putIfAbsent(error.getField(), error.getDefaultMessage()));
         return new ApiError("Validation failed", fieldErrors);
+    }
+
+    @ExceptionHandler(UnsupportedTicketPhotoTypeException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ApiError handleUnsupportedTicketPhotoType(UnsupportedTicketPhotoTypeException exception) {
+        return new ApiError("Validation failed", Map.of("photo", exception.getMessage()));
+    }
+
+    @ExceptionHandler({TicketPhotoTooLargeException.class, MaxUploadSizeExceededException.class})
+    @ResponseStatus(HttpStatus.PAYLOAD_TOO_LARGE)
+    public ApiError handlePhotoTooLarge() {
+        return ApiError.of("Photo must not exceed 5 MiB");
+    }
+
+    @ExceptionHandler(TicketPhotoStorageException.class)
+    @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
+    public ApiError handleTicketPhotoStorageFailure() {
+        return ApiError.of("Photo storage is unavailable");
     }
 
     @ExceptionHandler(InvalidVehicleAssignmentException.class)
@@ -130,7 +153,8 @@ public class ApiExceptionHandler {
         ReservationNotFoundException.class,
         TripNotFoundException.class,
         MaintenanceTicketNotFoundException.class,
-        TechnicianNotFoundException.class
+        TechnicianNotFoundException.class,
+        TicketPhotoNotFoundException.class
     })
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public ApiError handleNotFound(RuntimeException exception) {

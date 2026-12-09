@@ -8,7 +8,8 @@ public enum MaintenanceTicketType {
     BATTERY_FAILURE("battery_failure"),
     GPS_FAILURE("gps_failure"),
     BRAKE_FAILURE("brake_failure"),
-    LOCK_FAILURE("lock_failure");
+    LOCK_FAILURE("lock_failure"),
+    OTHER("other");
 
     private final String code;
 
