@@ -13,6 +13,7 @@ import { HubsOverviewPage } from './pages/hubs/HubsOverviewPage'
 import { HubPage } from './pages/hubs/HubPage'
 import { HubsPage } from './pages/hubs/HubsPage'
 import { NewHubPage } from './pages/hubs/NewHubPage'
+import { ReservationsPage } from './pages/reservations/ReservationsPage'
 import { ReservationPage } from './pages/reservations/ReservationPage'
 import { ReserveVehiclePage } from './pages/reservations/ReserveVehiclePage'
 import { RecommendPage } from './pages/recommendations/RecommendPage'
@@ -38,6 +39,7 @@ export default function App() {
   if (path === '/fleet/vehicle-types') return <VehicleTypesPage />
   const vehicle = path.match(/^\/fleet\/vehicles\/([^/]+)$/)
   if (vehicle) return <VehiclePage id={vehicle[1]} />
+  if (path === '/reservations') return <ReservationsPage />
   const reservation = path.match(/^\/reservations\/([^/]+)$/)
   if (reservation) return <ReservationPage id={reservation[1]} />
   if (path === '/recommend') return <RecommendPage />

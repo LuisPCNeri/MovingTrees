@@ -1,18 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Clock, MapPin } from 'lucide-react'
 import { FieldWorkerLayout } from '../../components/AdminLayout'
-import { ReservationStatusBadge } from '../../components/ReservationStatusBadge'
-import type { Reservation, ReservationStatus } from '../../api/reservations'
-import { date, dateTime, time } from '../../format'
+import { ReservationSummary } from '../../components/ReservationSummary'
+import { RESERVATION_OUTCOMES, type Reservation } from '../../api/reservations'
+import { dateTime, time } from '../../format'
 
 const CARD = 'mt-6 max-w-2xl rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6'
-
-const SUMMARY: Partial<Record<ReservationStatus, string>> = {
-  IN_PROGRESS: 'The vehicle was collected and the trip is under way.',
-  COMPLETED: 'The trip ended and the vehicle was returned.',
-  CANCELLED: 'This reservation was cancelled.',
-  EXPIRED: 'Reservation released because it was not collected.',
-}
 
 // TODO: load the reservation with GET /reservations/{id} once the backend has it
 export function ReservationPage({ id, reservation }: { id: string; reservation?: Reservation }) {
@@ -35,26 +27,14 @@ export function ReservationPage({ id, reservation }: { id: string; reservation?:
 }
 
 function ReservationCard({ reservation: r }: { reservation: Reservation }) {
-  const start = new Date(r.startAt)
   return (
     <article aria-labelledby="vehicle" className={CARD}>
-      <ReservationStatusBadge status={r.status} />
-      <h2 id="vehicle" className="mt-4 text-xl font-semibold">
-        {r.vehicleName} · {r.vehicleCode}
-      </h2>
-      <p className="mt-3 flex items-center gap-2 text-sm text-slate-700">
-        <Clock className="size-4 text-slate-500" aria-hidden />
-        {date.format(start)} · {time.format(start)} – {time.format(new Date(r.endAt))}
-      </p>
-      <p className="mt-2 flex items-center gap-2 text-sm text-slate-700">
-        <MapPin className="size-4 text-slate-500" aria-hidden />
-        {r.hubName}
-      </p>
+      <ReservationSummary reservation={r} headingId="vehicle" />
 
       {r.status === 'CONFIRMED' ? (
         <PickupCountdown deadline={r.pickupDeadline} />
       ) : (
-        <p className="mt-5 text-sm text-slate-600">{SUMMARY[r.status]}</p>
+        <p className="mt-5 text-sm text-slate-600">{RESERVATION_OUTCOMES[r.status]}</p>
       )}
 
       <dl className="mt-6 grid gap-x-4 gap-y-3 border-t border-slate-200 pt-5 text-sm sm:grid-cols-2">
