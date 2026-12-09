@@ -95,6 +95,7 @@ Errors use this response body:
 | `POST` | `/reservations/immediate` | Start an immediate use reservation | `201` |
 | `GET` | `/reservations` | List the caller's reservations | `200` |
 | `GET` | `/reservations/{id}` | View reservation details | `200` |
+| `POST` | `/reservations/{id}/cancel` | Cancel a reservation that has not started | `200` |
 
 ## Hubs
 
@@ -899,6 +900,33 @@ the caller's municipality. It is visible to the `FIELD_WORKER` who owns the
 reservation and to `FLEET_OPERATOR` callers in the same municipality. Requests
 from another field worker, unauthorized roles, or unauthenticated callers return
 `403`; missing or foreign-municipality reservations return `404`.
+
+### Cancel a reservation
+
+`POST /reservations/{id}/cancel` cancels a reservation that has not started a
+trip. It requires an active `FIELD_WORKER` session and the reservation must
+belong to that worker. The request has no body.
+
+```http
+POST /reservations/42/cancel
+Cookie: JSESSIONID=<session-id>
+```
+
+A `CONFIRMED` reservation is marked `CANCELLED`, a `CANCELLED` event with its
+timestamp is appended to the reservation history, and the vehicle returns to
+`AVAILABLE` when it is still `RESERVED` by this reservation and no other active
+reservation or vehicle state blocks it. Vehicles in `MAINTENANCE`,
+`OUT_OF_SERVICE`, or `IN_USE` keep their current status.
+
+Success (`200 OK`) returns the updated `ReservationResponse` with
+`status: "CANCELLED"`.
+
+Errors:
+- `403` when the caller is not an active field worker who owns the reservation.
+- `404` when the reservation does not exist or belongs to another municipality.
+- `409` when the reservation has already started a trip or is no longer
+  cancellable (for example `IN_PROGRESS`, `COMPLETED`, `CANCELLED`, or
+  `EXPIRED`).
 
 ## Fleet summary
 
