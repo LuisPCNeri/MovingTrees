@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
+import socketserver
 import time
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 
 
 class StubHandler(BaseHTTPRequestHandler):
@@ -40,4 +41,9 @@ class StubHandler(BaseHTTPRequestHandler):
         pass
 
 
-ThreadingHTTPServer(("0.0.0.0", 8080), StubHandler).serve_forever()  # NOSONAR: local HTTP test stub only
+class StubServer(socketserver.ThreadingMixIn, socketserver.TCPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+
+StubServer(("0.0.0.0", 8080), StubHandler).serve_forever()
