@@ -1048,6 +1048,15 @@ municipality simply produces no matching trips. The endpoint requires a
 belonging to other users are never returned. Charge amounts are returned when
 available from the trip record.
 
+The current data model stores reservation `startAt`/`endAt` and the vehicle's
+current hub assignment; it does not yet store actual trip duration, distance,
+or a historical trip hub. The period and hub filters therefore use those
+reservation/current-assignment values until the trip lifecycle data from US-11
+is available. The current backend also has no production action that changes a
+reservation to `IN_PROGRESS` or records its actual return hub, so active trips
+cannot yet be created through the API. Charge fields remain zero until the
+payment processing in US-13 records deposit or overtime amounts.
+
 ```http
 GET /trips?status=PAST&from=2030-01-01T08:00:00Z&to=2030-01-08T08:00:00Z&hubId=4&page=0&size=20
 Cookie: JSESSIONID=<session-id>
