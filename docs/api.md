@@ -158,8 +158,8 @@ Errors use this response body:
 | `400` | Invalid body, paging, filter, user update, maintenance ticket details, vehicle-type/hub/team assignment, or login credentials |
 | `401` | Missing/incomplete session for `/auth/me`, invalid login credentials, or missing/incorrect simulator API key |
 | `403` | Caller lacks the required role or has no municipality |
-| `404` | Resource not found in the caller's municipality |
-| `409` | Duplicate data, conflicting reservation interval, vehicle type still in use, vehicle actively in use, or a same-hub transfer |
+| `404` | Resource or technician not found in the caller's municipality |
+| `409` | Duplicate data, conflicting reservation interval, invalid ticket status transition, closed ticket assignment, vehicle type still in use, vehicle actively in use, or a same-hub transfer |
 | `422` | Reservation violates a municipal rule |
 
 ## Endpoints
@@ -209,6 +209,7 @@ Errors use this response body:
 | `GET` | `/technicians` | List active technicians in the operator's municipality for assignment | `200` |
 | `PATCH` | `/tickets/{id}/assign` | Assign an open ticket to an active technician in the same municipality | `200` |
 | `PATCH` | `/tickets/{id}/status` | Advance a ticket to the next status in the repair workflow | `200` |
+| `GET` | `/notifications` | List the current fleet operator's in-app maintenance deadline notifications | `200` |
 
 ## Hubs
 
@@ -1292,6 +1293,8 @@ operator's municipality. The supported fault types are `motor_overheat`,
 `battery_failure`, `gps_failure`, `brake_failure`, and `lock_failure`.
 Severity is `LOW`, `MEDIUM`, `HIGH`, or `CRITICAL`. The response includes the
 severity-based deadline and the new ticket reference.
+Default repair windows are 72h, 24h, 8h, and 2h for those severities,
+respectively; a municipality's saved severity rule overrides its default.
 
 ```json
 {
@@ -1317,3 +1320,9 @@ A ticket outside the caller's municipality is returned as `404 Not Found`.
 the next status. Only sequential transitions are allowed. The fleet operator
 or the active technician assigned to the ticket may advance it; each transition
 records its timestamp and appears in ticket history.
+
+The deadline monitor creates an in-app notification once when an open ticket
+enters its 24-hour deadline window and once when it becomes overdue. Closed
+tickets are ignored. `GET /notifications` returns the authenticated operator's
+notifications, newest first; each notification includes the ticket ID, alert type,
+message, and signed remaining seconds.
