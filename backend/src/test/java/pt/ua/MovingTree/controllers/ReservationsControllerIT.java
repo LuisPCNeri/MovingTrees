@@ -231,7 +231,7 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
 
         lifecycleScheduler.synchronize(end);
         assertEquals("AVAILABLE", vehicleStatus(fixture.vehicleId()));
-        assertEquals("COMPLETED", jdbc.queryForObject(
+        assertEquals("EXPIRED", jdbc.queryForObject(
                 "select status from reservation where vehicle_id = ?", String.class, fixture.vehicleId()));
     }
 
@@ -371,7 +371,7 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
 
         assertEquals("RESERVED", vehicleStatus(fixture.vehicleId()));
         assertEquals(1, jdbc.queryForObject(
-                "select count(*) from reservation where vehicle_id = ? and status = 'COMPLETED'",
+                "select count(*) from reservation where vehicle_id = ? and status = 'EXPIRED'",
                 Integer.class, fixture.vehicleId()));
         assertEquals(1, jdbc.queryForObject(
                 "select count(*) from reservation where vehicle_id = ? and status = 'CONFIRMED'",
