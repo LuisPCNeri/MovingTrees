@@ -26,6 +26,7 @@ import pt.ua.MovingTree.enums.MaintenanceTicketEventType;
 import pt.ua.MovingTree.enums.MaintenanceTicketSeverity;
 import pt.ua.MovingTree.enums.MaintenanceTicketSource;
 import pt.ua.MovingTree.enums.MaintenanceTicketStatus;
+import pt.ua.MovingTree.enums.VehicleStatus;
 import pt.ua.MovingTree.exceptions.MaintenanceTicketConflictException;
 import pt.ua.MovingTree.repositories.AppUserRepository;
 import pt.ua.MovingTree.repositories.MaintenanceTicketRepository;
@@ -42,22 +43,30 @@ class MaintenanceTicketStatusServiceTest {
     private final MaintenanceTicketHistoryService historyService = mock(MaintenanceTicketHistoryService.class);
     private final MaintenanceTicketOperatorAccessService operatorAccess =
             mock(MaintenanceTicketOperatorAccessService.class);
+    private final VehicleLifecycleService vehicleLifecycleService = mock(VehicleLifecycleService.class);
     private final CallerContext callerContext = mock(CallerContext.class);
     private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
 
     private MaintenanceTicketStatusService service;
     private MaintenanceTicket ticket;
     private AppUser operator;
+    private Vehicle vehicle;
 
     @BeforeEach
     void setUp() {
         service = new MaintenanceTicketStatusService(
-                ticketRepository, userRepository, historyService, operatorAccess, callerContext, clock);
+                ticketRepository, userRepository, historyService, operatorAccess,
+                vehicleLifecycleService, callerContext, clock);
         operator = mock(AppUser.class);
-        Vehicle vehicle = mock(Vehicle.class);
+        Municipality municipality = mock(Municipality.class);
+        when(municipality.getMinReservationBatteryPercent()).thenReturn(25);
+        vehicle = mock(Vehicle.class);
         when(vehicle.getId()).thenReturn(10L);
         when(vehicle.getUniqueSerial()).thenReturn("MT-001");
-        when(vehicle.getMunicipality()).thenReturn(mock(Municipality.class));
+        when(vehicle.getMunicipality()).thenReturn(municipality);
+        when(vehicle.getStatus()).thenReturn(VehicleStatus.MAINTENANCE);
+        when(vehicle.isActive()).thenReturn(true);
+        when(vehicle.getBatteryPercent()).thenReturn(80.0);
         ticket = new MaintenanceTicket(
                 vehicle, "brake_failure", MaintenanceTicketSeverity.HIGH, NOW.plusSeconds(28_800),
                 MaintenanceTicketSource.MANUAL);
@@ -88,11 +97,68 @@ class MaintenanceTicketStatusServiceTest {
     }
 
     @Test
+    @DisplayName("Closing the sole blocker restores vehicle availability")
+    void closingSoleBlockerRestoresAvailability() {
+        resolveTicket();
+        when(ticketRepository.existsByVehicle_IdAndStatusNot(10L, MaintenanceTicketStatus.CLOSED))
+                .thenReturn(false);
+
+        var response = service.advance(
+                TICKET_ID, new AdvanceMaintenanceTicketStatusRequest(MaintenanceTicketStatus.CLOSED));
+
+        assertEquals(MaintenanceTicketStatus.CLOSED, response.status());
+        verify(vehicleLifecycleService).restoreAvailability(vehicle, "Maintenance ticket closed");
+    }
+
+    @Test
+    @DisplayName("Closing a ticket keeps the vehicle blocked by another open ticket")
+    void otherOpenTicketKeepsVehicleBlocked() {
+        resolveTicket();
+        when(ticketRepository.existsByVehicle_IdAndStatusNot(10L, MaintenanceTicketStatus.CLOSED))
+                .thenReturn(true);
+
+        service.advance(TICKET_ID, new AdvanceMaintenanceTicketStatusRequest(MaintenanceTicketStatus.CLOSED));
+
+        verify(vehicleLifecycleService, never()).restoreAvailability(any(), any());
+    }
+
+    @Test
+    @DisplayName("Closing a ticket keeps a low-battery vehicle blocked")
+    void lowBatteryKeepsVehicleBlocked() {
+        resolveTicket();
+        when(vehicle.getBatteryPercent()).thenReturn(10.0);
+        when(ticketRepository.existsByVehicle_IdAndStatusNot(10L, MaintenanceTicketStatus.CLOSED))
+                .thenReturn(false);
+
+        service.advance(TICKET_ID, new AdvanceMaintenanceTicketStatusRequest(MaintenanceTicketStatus.CLOSED));
+
+        verify(vehicleLifecycleService, never()).restoreAvailability(any(), any());
+    }
+
+    @Test
+    @DisplayName("Closing a ticket keeps a deactivated vehicle blocked")
+    void deactivatedVehicleKeepsVehicleBlocked() {
+        resolveTicket();
+        when(vehicle.isActive()).thenReturn(false);
+        when(ticketRepository.existsByVehicle_IdAndStatusNot(10L, MaintenanceTicketStatus.CLOSED))
+                .thenReturn(false);
+
+        service.advance(TICKET_ID, new AdvanceMaintenanceTicketStatusRequest(MaintenanceTicketStatus.CLOSED));
+
+        verify(vehicleLifecycleService, never()).restoreAvailability(any(), any());
+    }
+
+    @Test
     @DisplayName("Rejects an invalid status jump without recording history")
     void rejectsInvalidTransition() {
         assertThrows(MaintenanceTicketConflictException.class,
                 () -> service.advance(TICKET_ID, new AdvanceMaintenanceTicketStatusRequest(MaintenanceTicketStatus.CLOSED)));
 
         verify(historyService, never()).record(any(), any(), any(), any(), any(), any(), any());
+    }
+
+    private void resolveTicket() {
+        ticket.advanceTo(MaintenanceTicketStatus.IN_PROGRESS, NOW);
+        ticket.advanceTo(MaintenanceTicketStatus.RESOLVED, NOW);
     }
 }

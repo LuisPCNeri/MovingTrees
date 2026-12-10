@@ -2,6 +2,7 @@ package pt.ua.MovingTree.controllers;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -70,6 +71,57 @@ class MaintenanceTicketStatusIT extends PostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("Closing the last blocker restores vehicle availability and the operator sees the closure")
+    @Requirement("MT-48")
+    void closingLastBlockerRestoresAvailability() throws Exception {
+        Fixture fixture = fixture("status-close-restore");
+        jdbc.update("update vehicle set status = 'MAINTENANCE', battery_percent = 80 where id = ?",
+                fixture.vehicleId());
+        long ticketId = insertOpenTicket(fixture);
+        closeTicket(ticketId, fixture);
+
+        assertEquals("CLOSED", jdbc.queryForObject(
+                "select status from maintenance_ticket where id = ?", String.class, ticketId));
+        assertNotNull(jdbc.queryForObject(
+                "select closed_at from maintenance_ticket where id = ?", OffsetDateTime.class, ticketId));
+        assertEquals("AVAILABLE", jdbc.queryForObject(
+                "select status from vehicle where id = ?", String.class, fixture.vehicleId()));
+        assertEquals("Maintenance ticket closed", jdbc.queryForObject("""
+                select reason from vehicle_status_event
+                where vehicle_id = ? and from_status = 'MAINTENANCE' and to_status = 'AVAILABLE'
+                """, String.class, fixture.vehicleId()));
+
+        mockMvc.perform(get("/tickets/{id}", ticketId)
+                        .session(session(fixture, fixture.operatorId(), AppUserRole.FLEET_OPERATOR)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ticket.status").value("CLOSED"));
+    }
+
+    @Test
+    @DisplayName("Closing a ticket keeps the vehicle in maintenance when another ticket remains open")
+    @Requirement("MT-48")
+    void closingTicketWithAnotherOpenTicketKeepsVehicleInMaintenance() throws Exception {
+        Fixture fixture = fixture("status-close-blocked");
+        jdbc.update("update vehicle set status = 'MAINTENANCE', battery_percent = 80 where id = ?",
+                fixture.vehicleId());
+        long closedTicketId = insertOpenTicket(fixture);
+        long remainingTicketId = insertOpenTicket(fixture, "battery_failure");
+
+        closeTicket(closedTicketId, fixture);
+
+        assertEquals("CLOSED", jdbc.queryForObject(
+                "select status from maintenance_ticket where id = ?", String.class, closedTicketId));
+        assertEquals("OPEN", jdbc.queryForObject(
+                "select status from maintenance_ticket where id = ?", String.class, remainingTicketId));
+        assertEquals("MAINTENANCE", jdbc.queryForObject(
+                "select status from vehicle where id = ?", String.class, fixture.vehicleId()));
+        assertEquals(0, jdbc.queryForObject("""
+                select count(*) from vehicle_status_event
+                where vehicle_id = ? and from_status = 'MAINTENANCE' and to_status = 'AVAILABLE'
+                """, Integer.class, fixture.vehicleId()));
+    }
+
+    @Test
     @DisplayName("Rejects skipping directly from open to closed")
     @Requirement("MT-46")
     void rejectsInvalidStatusTransition() throws Exception {
@@ -127,12 +179,23 @@ class MaintenanceTicketStatusIT extends PostgresIntegrationTest {
                 """, Long.class, municipalityId, teamId, username, username, role);
     }
 
+    private void closeTicket(long ticketId, Fixture fixture) throws Exception {
+        for (String status : new String[] {"IN_PROGRESS", "RESOLVED", "CLOSED"}) {
+            mockMvc.perform(advance(ticketId, fixture, fixture.technicianId(), AppUserRole.FIELD_TECHNICIAN, status))
+                    .andExpect(status().isOk());
+        }
+    }
+
     private long insertOpenTicket(Fixture fixture) {
+        return insertOpenTicket(fixture, "brake_failure");
+    }
+
+    private long insertOpenTicket(Fixture fixture, String type) {
         return jdbc.queryForObject("""
                 insert into maintenance_ticket (
                     municipality_id, vehicle_id, type, severity, deadline, assignee_id, status, source
-                ) values (?, ?, 'brake_failure', 'HIGH', ?, ?, 'OPEN', 'MANUAL') returning id
-                """, Long.class, fixture.municipalityId(), fixture.vehicleId(),
+                ) values (?, ?, ?, 'HIGH', ?, ?, 'OPEN', 'MANUAL') returning id
+                """, Long.class, fixture.municipalityId(), fixture.vehicleId(), type,
                 OffsetDateTime.ofInstant(Instant.now().plusSeconds(86_400), ZoneOffset.UTC), fixture.technicianId());
     }
 
