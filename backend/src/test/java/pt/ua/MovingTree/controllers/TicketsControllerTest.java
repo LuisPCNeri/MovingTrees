@@ -30,7 +30,10 @@ import pt.ua.MovingTree.dtos.AdvanceMaintenanceTicketStatusRequest;
 import pt.ua.MovingTree.dtos.MaintenanceTicketResponse;
 import pt.ua.MovingTree.dtos.MaintenanceTicketDetailsResponse;
 import pt.ua.MovingTree.dtos.MaintenanceTicketEventResponse;
+import pt.ua.MovingTree.dtos.MaintenanceInterventionResponse;
+import pt.ua.MovingTree.dtos.RecordMaintenanceInterventionRequest;
 import pt.ua.MovingTree.dtos.PagedResponse;
+import pt.ua.MovingTree.enums.MaintenanceInterventionType;
 import pt.ua.MovingTree.enums.MaintenanceTicketEventType;
 import pt.ua.MovingTree.enums.MaintenanceTicketStatus;
 import pt.ua.MovingTree.exceptions.ForbiddenOperationException;
@@ -42,6 +45,7 @@ import pt.ua.MovingTree.services.MaintenanceTicketCreationService;
 import pt.ua.MovingTree.services.MaintenanceTicketQueryService;
 import pt.ua.MovingTree.services.MaintenanceTicketAssignmentService;
 import pt.ua.MovingTree.services.MaintenanceTicketStatusService;
+import pt.ua.MovingTree.services.MaintenanceInterventionService;
 import pt.ua.MovingTree.services.FieldProblemReportService;
 import pt.ua.MovingTree.services.MaintenanceTicketPhotoQueryService;
 
@@ -60,6 +64,8 @@ class TicketsControllerTest {
     private MaintenanceTicketAssignmentService assignmentService;
     @MockitoBean
     private MaintenanceTicketStatusService statusService;
+    @MockitoBean
+    private MaintenanceInterventionService interventionService;
     @MockitoBean
     private FieldProblemReportService reportService;
     @MockitoBean
@@ -312,6 +318,89 @@ class TicketsControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"status":"CLOSED"}
+                                """))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    @DisplayName("POST /tickets/{id}/interventions returns 201 Created")
+    void recordsIntervention() throws Exception {
+        Instant performedAt = Instant.parse("2030-01-01T12:00:00Z");
+        when(interventionService.record(eq(42L), any(RecordMaintenanceInterventionRequest.class)))
+                .thenReturn(new MaintenanceInterventionResponse(
+                        61L, 42L, 10L, MaintenanceInterventionType.REPAIR,
+                        "Replaced the brake pad", 23L, "Paulo Worker", performedAt));
+
+        mockMvc.perform(post("/tickets/42/interventions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"type":"REPAIR","notes":"Replaced the brake pad"}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(header().string(
+                        "Location", "http://localhost/tickets/42/interventions/61"))
+                .andExpect(jsonPath("$.id").value(61))
+                .andExpect(jsonPath("$.ticketId").value(42))
+                .andExpect(jsonPath("$.type").value("REPAIR"))
+                .andExpect(jsonPath("$.notes").value("Replaced the brake pad"))
+                .andExpect(jsonPath("$.performedByName").value("Paulo Worker"))
+                .andExpect(jsonPath("$.performedAt").value(performedAt.toString()));
+    }
+
+    @Test
+    @DisplayName("POST /tickets/{id}/interventions rejects a repair without notes")
+    void rejectsRepairWithoutNotes() throws Exception {
+        mockMvc.perform(post("/tickets/42/interventions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"type":"REPAIR","notes":" "}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.repairNotesPresent").exists());
+
+        verifyNoInteractions(interventionService);
+    }
+
+    @Test
+    @DisplayName("POST /tickets/{id}/interventions returns 403 for a caller without technician access")
+    void rejectsUnauthorizedIntervention() throws Exception {
+        when(interventionService.record(eq(42L), any(RecordMaintenanceInterventionRequest.class)))
+                .thenThrow(new ForbiddenOperationException(
+                        "Only active technicians can record interventions"));
+
+        mockMvc.perform(post("/tickets/42/interventions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"type":"INSPECTION"}
+                                """))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("POST /tickets/{id}/interventions returns 404 for an unavailable ticket")
+    void returns404ForUnavailableInterventionTicket() throws Exception {
+        when(interventionService.record(eq(42L), any(RecordMaintenanceInterventionRequest.class)))
+                .thenThrow(new MaintenanceTicketNotFoundException(42L));
+
+        mockMvc.perform(post("/tickets/42/interventions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"type":"BATTERY_REPLACEMENT"}
+                                """))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("POST /tickets/{id}/interventions returns 409 for a closed ticket")
+    void returns409ForClosedInterventionTicket() throws Exception {
+        when(interventionService.record(eq(42L), any(RecordMaintenanceInterventionRequest.class)))
+                .thenThrow(new MaintenanceTicketConflictException(
+                        "Closed maintenance tickets cannot receive interventions"));
+
+        mockMvc.perform(post("/tickets/42/interventions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"type":"INSPECTION"}
                                 """))
                 .andExpect(status().isConflict());
     }
