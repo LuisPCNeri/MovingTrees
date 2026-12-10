@@ -46,6 +46,7 @@ import pt.ua.MovingTree.exceptions.ReservationNotFoundException;
 import pt.ua.MovingTree.exceptions.ReservationRuleViolationException;
 import pt.ua.MovingTree.exceptions.TripNotFoundException;
 import pt.ua.MovingTree.exceptions.TripConflictException;
+import pt.ua.MovingTree.exceptions.MunicipalityNotFoundException;
 import pt.ua.MovingTree.exceptions.TicketPhotoNotFoundException;
 import pt.ua.MovingTree.exceptions.TicketPhotoStorageException;
 import pt.ua.MovingTree.exceptions.TicketPhotoTooLargeException;
@@ -148,6 +149,7 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler({
         UserNotFoundException.class,
+        MunicipalityNotFoundException.class,
         VehicleTypeNotFoundException.class,
         VehicleNotFoundException.class,
         HubNotFoundException.class,

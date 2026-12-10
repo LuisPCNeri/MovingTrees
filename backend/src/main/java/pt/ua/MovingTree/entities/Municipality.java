@@ -7,6 +7,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.math.BigDecimal;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -32,6 +33,12 @@ public class Municipality {
     @Column(name = "reservation_pickup_window_minutes", nullable = false)
     private Integer reservationPickupWindowMinutes;
 
+    @Column(name = "deposit_amount", nullable = false)
+    private BigDecimal depositAmount = BigDecimal.ZERO;
+
+    @Column(name = "overtime_rate_per_minute", nullable = false)
+    private BigDecimal overtimeRatePerMinute = BigDecimal.ZERO;
+
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private Instant createdAt;
 
@@ -47,5 +54,10 @@ public class Municipality {
         this.maxReservationDurationMinutes = maxDurationMinutes;
         this.minReservationBatteryPercent = minBatteryPercent;
         this.reservationPickupWindowMinutes = pickupWindowMinutes;
+    }
+
+    public void updatePaymentConfiguration(BigDecimal depositAmount, BigDecimal overtimeRatePerMinute) {
+        this.depositAmount = depositAmount;
+        this.overtimeRatePerMinute = overtimeRatePerMinute;
     }
 }
