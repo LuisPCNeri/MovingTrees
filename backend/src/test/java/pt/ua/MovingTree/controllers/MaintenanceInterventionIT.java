@@ -72,6 +72,15 @@ class MaintenanceInterventionIT extends PostgresIntegrationTest {
                 "select notes from maintenance_ticket_intervention where id = ?",
                 String.class, interventionId));
 
+        mockMvc.perform(get("/tickets/{id}/interventions", ticketId)
+                        .session(operatorSession(fixture))
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(interventionId))
+                .andExpect(jsonPath("$[0].type").value("REPAIR"))
+                .andExpect(jsonPath("$[0].notes").value("Replaced the brake pad"));
+
         mockMvc.perform(get("/tickets/{id}", ticketId)
                         .session(operatorSession(fixture))
                         .accept(MediaType.APPLICATION_JSON))
@@ -90,6 +99,30 @@ class MaintenanceInterventionIT extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.content[0].ticketId").value(ticketId))
                 .andExpect(jsonPath("$.content[0].type").value("REPAIR"))
                 .andExpect(jsonPath("$.content[0].performedByName").value(fixture.technicianName()));
+    }
+
+    @Test
+    @DisplayName("Refuses to list interventions for a foreign ticket")
+    void refusesForeignTicket() throws Exception {
+        Fixture owner = fixture("intervention-foreign-owner");
+        Fixture foreign = fixture("intervention-foreign-caller");
+        long ticketId = insertTicket(
+                owner.municipalityId(), owner.vehicleId(), "OPEN", owner.technicianId());
+
+        mockMvc.perform(get("/tickets/{id}/interventions", ticketId)
+                        .session(operatorSession(foreign))
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isNotFound());
+
+        long unassignedTechnicianId = insertUser(
+                "unassigned-" + UUID.randomUUID(),
+                owner.municipalityId(),
+                owner.teamId(),
+                "FIELD_TECHNICIAN");
+        mockMvc.perform(get("/tickets/{id}/interventions", ticketId)
+                        .session(session(owner, unassignedTechnicianId, AppUserRole.FIELD_TECHNICIAN))
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isForbidden());
     }
 
     @Test

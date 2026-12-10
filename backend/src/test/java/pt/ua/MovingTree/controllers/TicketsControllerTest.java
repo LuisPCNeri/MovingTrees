@@ -46,6 +46,7 @@ import pt.ua.MovingTree.services.MaintenanceTicketQueryService;
 import pt.ua.MovingTree.services.MaintenanceTicketAssignmentService;
 import pt.ua.MovingTree.services.MaintenanceTicketStatusService;
 import pt.ua.MovingTree.services.MaintenanceInterventionService;
+import pt.ua.MovingTree.services.MaintenanceInterventionQueryService;
 import pt.ua.MovingTree.services.FieldProblemReportService;
 import pt.ua.MovingTree.services.MaintenanceTicketPhotoQueryService;
 
@@ -66,6 +67,8 @@ class TicketsControllerTest {
     private MaintenanceTicketStatusService statusService;
     @MockitoBean
     private MaintenanceInterventionService interventionService;
+    @MockitoBean
+    private MaintenanceInterventionQueryService interventionQueryService;
     @MockitoBean
     private FieldProblemReportService reportService;
     @MockitoBean
@@ -320,6 +323,49 @@ class TicketsControllerTest {
                                 {"status":"CLOSED"}
                                 """))
                 .andExpect(status().isConflict());
+    }
+
+    @Test
+    @DisplayName("GET /tickets/{id}/interventions returns the interventions in order")
+    void listsInterventions() throws Exception {
+        Instant first = Instant.parse("2030-01-01T12:00:00Z");
+        Instant second = Instant.parse("2030-01-01T13:00:00Z");
+        when(interventionQueryService.list(42L)).thenReturn(java.util.List.of(
+                new MaintenanceInterventionResponse(
+                        61L, 42L, 10L, MaintenanceInterventionType.INSPECTION,
+                        null, 23L, "Paulo Worker", first),
+                new MaintenanceInterventionResponse(
+                        62L, 42L, 10L, MaintenanceInterventionType.REPAIR,
+                        "Replaced the brake pad", 23L, "Paulo Worker", second)));
+
+        mockMvc.perform(get("/tickets/42/interventions"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].id").value(61))
+                .andExpect(jsonPath("$[0].type").value("INSPECTION"))
+                .andExpect(jsonPath("$[1].id").value(62))
+                .andExpect(jsonPath("$[1].notes").value("Replaced the brake pad"));
+    }
+
+    @Test
+    @DisplayName("GET /tickets/{id}/interventions returns 403 for an unauthorized caller")
+    void rejectsUnauthorizedInterventionList() throws Exception {
+        when(interventionQueryService.list(42L))
+                .thenThrow(new ForbiddenOperationException(
+                        "Only fleet operators or assigned technicians can view ticket interventions"));
+
+        mockMvc.perform(get("/tickets/42/interventions"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("GET /tickets/{id}/interventions returns 404 for an unavailable ticket")
+    void returns404ForUnavailableInterventionList() throws Exception {
+        when(interventionQueryService.list(42L))
+                .thenThrow(new MaintenanceTicketNotFoundException(42L));
+
+        mockMvc.perform(get("/tickets/42/interventions"))
+                .andExpect(status().isNotFound());
     }
 
     @Test
