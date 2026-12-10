@@ -24,6 +24,7 @@ import pt.ua.MovingTree.exceptions.InvalidUserUpdateException;
 import pt.ua.MovingTree.exceptions.InvalidMaintenanceTicketException;
 import pt.ua.MovingTree.exceptions.MaintenanceTicketNotFoundException;
 import pt.ua.MovingTree.exceptions.MaintenanceTicketConflictException;
+import pt.ua.MovingTree.exceptions.NotificationNotFoundException;
 import pt.ua.MovingTree.exceptions.TechnicianNotFoundException;
 import pt.ua.MovingTree.exceptions.TeamNotInMunicipalityException;
 import pt.ua.MovingTree.exceptions.UnauthenticatedException;
@@ -153,6 +154,7 @@ public class ApiExceptionHandler {
         ReservationNotFoundException.class,
         TripNotFoundException.class,
         MaintenanceTicketNotFoundException.class,
+        NotificationNotFoundException.class,
         TechnicianNotFoundException.class,
         TicketPhotoNotFoundException.class
     })
