@@ -1441,8 +1441,12 @@ promotes the ticket without extending its existing deadline. A different fault
 creates a separate ticket.
 
 Any maintenance ticket whose status is not `CLOSED` blocks new reservations for
-its vehicle. Closing the ticket removes that blocker; the remaining reservation
-rules still apply.
+its vehicle. Closing the final ticket for a vehicle in `MAINTENANCE` restores its
+lifecycle status to `AVAILABLE` when the vehicle is active, its battery meets the
+municipality's minimum reservation level, and no other non-closed ticket exists.
+The system transition is recorded in vehicle status history. If any of these
+conditions is not met, the vehicle stays in `MAINTENANCE`; the remaining
+reservation rules still apply.
 
 ```json
 {
@@ -1507,7 +1511,9 @@ return `409`.
 `PATCH /tickets/{id}/status` accepts `IN_PROGRESS`, `RESOLVED`, or `CLOSED` as
 the next status. Only sequential transitions are allowed. The fleet operator
 or the active technician assigned to the ticket may advance it; each transition
-records its timestamp and appears in ticket history.
+records its timestamp and appears in ticket history. Closing the last
+non-closed ticket can also return a vehicle in `MAINTENANCE` to `AVAILABLE`, as
+described above.
 
 The deadline monitor creates an in-app notification once when an open ticket
 enters its 24-hour deadline window and once when it becomes overdue. Closed
