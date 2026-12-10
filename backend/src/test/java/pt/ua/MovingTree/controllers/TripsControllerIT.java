@@ -71,16 +71,8 @@ class TripsControllerIT extends PostgresIntegrationTest {
     @Requirement("MT-39")
     void deniesTripDetailsToAnotherWorker() throws Exception {
         Fixture fixture = fixture();
-        long reservationId = trip(fixture, fixture.otherUserId(), fixture.secondVehicleId(),
+        long tripId = trip(fixture, fixture.otherUserId(), fixture.secondVehicleId(),
                 "COMPLETED", "2030-01-05T10:00:00Z");
-        long tripId = jdbc.queryForObject("""
-                insert into trip (
-                    municipality_id, reservation_id, vehicle_id, user_id, origin_hub_id,
-                    started_at, ended_at, distance_km, status
-                ) values (?, ?, ?, ?, ?, '2030-01-05T10:00:00Z', '2030-01-05T11:00:00Z', 0, 'PAST')
-                returning id
-                """, Long.class, fixture.municipalityId(), reservationId, fixture.secondVehicleId(),
-                fixture.otherUserId(), fixture.secondHubId());
 
         mockMvc.perform(get("/trips/{id}", tripId).session(session(fixture)))
                 .andExpect(status().isForbidden());
@@ -166,12 +158,16 @@ class TripsControllerIT extends PostgresIntegrationTest {
         Fixture fixture = fixture();
         long tripId = trip(fixture, fixture.callerId(), fixture.firstVehicleId(),
                 "COMPLETED", "2030-01-05T10:00:00Z");
-        jdbc.update("update reservation set deposit_charge = ?, overtime_charge = ? where id = ?",
-                new java.math.BigDecimal("12.50"), new java.math.BigDecimal("3.25"), tripId);
+        jdbc.update("""
+                update reservation set deposit_charge = ?, overtime_charge = ?
+                where id = (select reservation_id from trip where id = ?)
+                """, new java.math.BigDecimal("12.50"), new java.math.BigDecimal("3.25"), tripId);
+        Long reservationId = jdbc.queryForObject(
+                "select reservation_id from trip where id = ?", Long.class, tripId);
         var ledgerAmounts = jdbc.queryForMap("""
                 select deposit_charge, overtime_charge, total_charge
                 from trip_charge_summary where trip_id = ?
-                """, tripId);
+                """, reservationId);
 
         mockMvc.perform(get("/trips/{id}/charges", tripId).session(session(fixture)))
                 .andExpect(status().isOk())
@@ -260,7 +256,7 @@ class TripsControllerIT extends PostgresIntegrationTest {
 
     private long trip(Fixture fixture, long userId, long vehicleId, String status, String startAt) {
         Instant start = Instant.parse(startAt);
-        return jdbc.queryForObject("""
+        long reservationId = jdbc.queryForObject("""
                 insert into reservation (
                     municipality_id, vehicle_id, user_id, team_id, start_at, end_at, status,
                     max_duration_minutes_snapshot, min_battery_percent_snapshot,
@@ -270,6 +266,18 @@ class TripsControllerIT extends PostgresIntegrationTest {
                 fixture.municipalityId(), vehicleId, userId, fixture.teamId(),
                 OffsetDateTime.ofInstant(start, ZoneOffset.UTC),
                 OffsetDateTime.ofInstant(start.plusSeconds(3_600), ZoneOffset.UTC), status);
+        Long hubId = jdbc.queryForObject("select hub_id from vehicle where id = ?", Long.class, vehicleId);
+        boolean past = status.equals("COMPLETED");
+        return jdbc.queryForObject("""
+                insert into trip (
+                    municipality_id, reservation_id, vehicle_id, user_id, origin_hub_id, end_hub_id,
+                    started_at, ended_at, distance_km, status
+                ) values (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+                returning id
+                """, Long.class, fixture.municipalityId(), reservationId, vehicleId, userId, hubId,
+                past ? hubId : null, OffsetDateTime.ofInstant(start, ZoneOffset.UTC),
+                past ? OffsetDateTime.ofInstant(start.plusSeconds(3_600), ZoneOffset.UTC) : null,
+                past ? "PAST" : "ACTIVE");
     }
 
     private MockHttpSession session(Fixture fixture) {
