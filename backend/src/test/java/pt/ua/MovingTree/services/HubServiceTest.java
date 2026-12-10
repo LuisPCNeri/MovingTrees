@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -27,6 +28,7 @@ import pt.ua.MovingTree.dtos.HubOccupancyRow;
 import pt.ua.MovingTree.dtos.HubResponse;
 import pt.ua.MovingTree.entities.Hub;
 import pt.ua.MovingTree.entities.Municipality;
+import pt.ua.MovingTree.entities.MunicipalRuleVersion;
 import pt.ua.MovingTree.entities.OccupancyAlert;
 import pt.ua.MovingTree.entities.Vehicle;
 import pt.ua.MovingTree.entities.VehicleType;
@@ -52,6 +54,8 @@ class HubServiceTest {
     private OccupancyAlertRepository occupancyAlertRepository;
     @Mock
     private CallerGuard callerGuard;
+    @Mock
+    private MunicipalRulesService municipalRulesService;
     @InjectMocks
     private HubService service;
 
@@ -64,6 +68,9 @@ class HubServiceTest {
         when(callerGuard.requireFleetOperator()).thenReturn(42L);
         when(hubRepository.existsByNameAndMunicipality_Id("Central", 42L)).thenReturn(false);
         when(municipalityRepository.getReferenceById(42L)).thenReturn(municipality);
+        when(municipalRulesService.currentNow(eq(42L))).thenReturn(new MunicipalRuleVersion(
+                municipality, 1, java.time.Instant.EPOCH, 120, 25, 15, null, null,
+                java.math.BigDecimal.ZERO, java.math.BigDecimal.ZERO, 90));
         when(hubRepository.save(any(Hub.class))).thenAnswer(invocation -> {
             Hub hub = invocation.getArgument(0);
             ReflectionTestUtils.setField(hub, "id", 7L);
