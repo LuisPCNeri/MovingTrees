@@ -219,6 +219,7 @@ Errors use this response body:
 | `PATCH` | `/tickets/{id}/assign` | Assign an open ticket to an active technician in the same municipality | `200` |
 | `PATCH` | `/tickets/{id}/status` | Advance a ticket to the next status in the repair workflow | `200` |
 | `GET` | `/notifications` | List the current user's in-app notifications with optional unread filter and paging | `200` |
+| `PATCH` | `/notifications/{id}/read` | Mark one of the current user's notifications as read | `204` |
 | `GET` | `/notifications/maintenance` | List the current fleet operator's in-app maintenance deadline notifications | `200` |
 
 ## Hubs
@@ -1588,6 +1589,11 @@ descending, so notifications created at the same time keep a stable order across
 pages. Each entry includes its type, reference, read state, and creation time.
 Vehicle fault notifications use type `VEHICLE_FAULT` and the vehicle serial as
 their reference.
+
+`PATCH /notifications/{id}/read` marks one of the current user's notifications
+as read and returns `204 No Content`. Repeating the request for an already read
+notification also returns `204`. An unknown notification returns `404`, while
+a notification owned by another user returns `403` and is not changed.
 
 ```json
 {
