@@ -197,6 +197,8 @@ Errors use this response body:
 | `PUT` | `/users/{id}` | Update a user's role and/or team | `200` |
 | `PATCH` | `/users/{id}/status` | Activate or deactivate a user | `200` |
 | `GET` | `/teams` | List the municipality's teams | `200` |
+| `GET` | `/municipalities/me/payment-config` | Read municipal deposit and overtime configuration | `200` |
+| `PUT` | `/municipalities/me/payment-config` | Update municipal deposit and overtime configuration | `200` |
 | `POST` | `/recommendations` | Recommend vehicles at a hub for a load and distance | `200` |
 | `POST` | `/reservations` | Create a scheduled reservation | `201` |
 | `POST` | `/reservations/immediate` | Start an immediate use reservation | `201` |
@@ -1425,6 +1427,27 @@ the session role `MUNICIPAL_ADMINISTRATOR`.
   }
 ]
 ```
+
+## Municipal payment configuration
+
+`GET /municipalities/me/payment-config` and `PUT
+/municipalities/me/payment-config` require a `MUNICIPAL_ADMINISTRATOR` session.
+The municipality is always taken from that session. Values are decimal EUR
+amounts; `overtimeRatePerMinute` is charged for each whole minute beyond the
+municipality's current maximum trip duration. Both values default to zero and
+must be non-negative.
+
+```json
+{
+  "depositAmount": 10.00,
+  "overtimeRatePerMinute": 0.50
+}
+```
+
+Changing configuration affects new deposit holds immediately. The overtime rate
+and maximum duration in effect when a trip closes are captured in its ledger
+entries. All transactions are marked as test transactions; no real payment
+provider or money-transfer path is used.
 
 ## Maintenance tickets
 
