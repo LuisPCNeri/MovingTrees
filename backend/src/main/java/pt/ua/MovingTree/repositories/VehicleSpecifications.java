@@ -45,6 +45,7 @@ public final class VehicleSpecifications {
             predicates.add(criteriaBuilder.isTrue(root.get("active")));
             predicates.add(criteriaBuilder.equal(root.get("status"), VehicleStatus.AVAILABLE));
             predicates.add(criteriaBuilder.isFalse(root.get("pendingMaintenance")));
+            predicates.add(criteriaBuilder.isNull(root.get("lastFaultType")));
             if (filter.hubId() != null) {
                 predicates.add(criteriaBuilder.equal(root.get("hub").get("id"), filter.hubId()));
             }

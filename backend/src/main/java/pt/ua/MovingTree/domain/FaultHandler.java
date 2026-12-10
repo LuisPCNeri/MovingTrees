@@ -25,7 +25,6 @@ public class FaultHandler {
                 && Objects.equals(vehicle.getLastFaultSeverity(), severity);
 
         vehicle.updateTelemetryFault(faultType, severity);
-        vehicle.markPendingMaintenance(true);
 
         boolean notificationSent = false;
         if (!repeatedFault) {

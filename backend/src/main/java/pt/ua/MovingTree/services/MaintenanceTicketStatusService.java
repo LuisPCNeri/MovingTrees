@@ -3,6 +3,7 @@ package pt.ua.MovingTree.services;
 import java.time.Clock;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pt.ua.MovingTree.domain.FaultHandler;
 import pt.ua.MovingTree.domain.MaintenanceTicketStatusTransitions;
 import pt.ua.MovingTree.dtos.AdvanceMaintenanceTicketStatusRequest;
 import pt.ua.MovingTree.dtos.MaintenanceTicketResponse;
@@ -28,6 +29,8 @@ public class MaintenanceTicketStatusService {
     private final MaintenanceTicketHistoryService historyService;
     private final MaintenanceTicketOperatorAccessService operatorAccessService;
     private final VehicleLifecycleService vehicleLifecycleService;
+    private final FaultHandler faultHandler;
+    private final AvailabilityRecomputationService availabilityRecomputationService;
     private final CallerContext callerContext;
     private final Clock clock;
 
@@ -37,6 +40,8 @@ public class MaintenanceTicketStatusService {
             MaintenanceTicketHistoryService historyService,
             MaintenanceTicketOperatorAccessService operatorAccessService,
             VehicleLifecycleService vehicleLifecycleService,
+            FaultHandler faultHandler,
+            AvailabilityRecomputationService availabilityRecomputationService,
             CallerContext callerContext,
             Clock clock) {
         this.ticketRepository = ticketRepository;
@@ -44,6 +49,8 @@ public class MaintenanceTicketStatusService {
         this.historyService = historyService;
         this.operatorAccessService = operatorAccessService;
         this.vehicleLifecycleService = vehicleLifecycleService;
+        this.faultHandler = faultHandler;
+        this.availabilityRecomputationService = availabilityRecomputationService;
         this.callerContext = callerContext;
         this.clock = clock;
     }
@@ -79,26 +86,22 @@ public class MaintenanceTicketStatusService {
                 null,
                 null);
         if (request.status() == MaintenanceTicketStatus.CLOSED) {
-            restoreVehicleAvailabilityIfUnblocked(saved);
+            clearFaultAndRecomputeAvailability(saved);
         }
         return MaintenanceTicketResponse.from(saved);
     }
 
-    private void restoreVehicleAvailabilityIfUnblocked(MaintenanceTicket ticket) {
+    private void clearFaultAndRecomputeAvailability(MaintenanceTicket ticket) {
         Vehicle vehicle = ticket.getVehicle();
-        if (!vehicle.isActive()
-                || hasInsufficientBattery(vehicle)
-                || ticketRepository.existsByVehicle_IdAndStatusNot(
-                        vehicle.getId(), MaintenanceTicketStatus.CLOSED)) {
-            return;
+        if (!ticketRepository.existsByVehicle_IdAndStatusNot(
+                vehicle.getId(), MaintenanceTicketStatus.CLOSED)) {
+            faultHandler.clearFault(vehicle);
         }
-        vehicleLifecycleService.restoreAvailability(vehicle, "Maintenance ticket closed");
-    }
-
-    private boolean hasInsufficientBattery(Vehicle vehicle) {
-        Double batteryPercent = vehicle.getBatteryPercent();
-        Integer minimumPercent = vehicle.getMunicipality().getMinReservationBatteryPercent();
-        return batteryPercent == null || minimumPercent == null || batteryPercent < minimumPercent;
+        availabilityRecomputationService.recompute(vehicle, "Maintenance ticket closed");
+        if (vehicle.isActive()
+                && availabilityRecomputationService.findBlockers(vehicle).isEmpty()) {
+            vehicleLifecycleService.restoreAvailability(vehicle, "Maintenance ticket closed");
+        }
     }
 
     private AppUser requireAssignedTechnician(MaintenanceTicket ticket, Long municipalityId) {
