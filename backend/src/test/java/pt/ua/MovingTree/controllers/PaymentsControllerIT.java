@@ -4,9 +4,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -35,7 +37,7 @@ class PaymentsControllerIT extends PostgresIntegrationTest {
         Fixture municipalityB = fixture("payments-b-" + suffix);
         Instant from = Instant.parse("2026-03-01T00:00:00Z");
         Instant to = Instant.parse("2026-04-01T00:00:00Z");
-        long movementAId = insertMovement(municipalityA, "12.50", from.plusSeconds(60), "A deposit");
+        insertMovement(municipalityA, "12.50", from.plusSeconds(60), "A deposit");
         insertMovement(municipalityA, "15.00", to.plusSeconds(60), "A outside period");
         insertMovement(municipalityB, "99.00", from.plusSeconds(120), "B deposit");
 
@@ -61,16 +63,31 @@ class PaymentsControllerIT extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.content[0].teamId").value(municipalityA.teamId()))
                 .andExpect(jsonPath("$.content[0].amount").value(12.50));
+    }
+
+    @Test
+    @DisplayName("Shows test transaction details and hides movements from another municipality")
+    @Requirement("MT-42")
+    void showsTestFlagAndHidesForeignPaymentMovement() throws Exception {
+        String suffix = UUID.randomUUID().toString();
+        Fixture municipalityA = fixture("payments-detail-a-" + suffix);
+        Fixture municipalityB = fixture("payments-detail-b-" + suffix);
+        Instant occurredAt = Instant.parse("2026-03-10T12:30:00Z");
+        long movementAId = insertMovement(municipalityA, "12.50", occurredAt, "A test deposit");
+        long movementBId = insertMovement(municipalityB, "99.00", occurredAt, "B test deposit");
 
         mockMvc.perform(get("/payments/{id}", movementAId)
                         .session(session(municipalityA.municipalityId())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(movementAId))
+                .andExpect(jsonPath("$.teamName").value(municipalityA.teamName()))
+                .andExpect(jsonPath("$.workerName").value(municipalityA.workerName()))
+                .andExpect(jsonPath("$.vehicleSerial").value(municipalityA.vehicleSerial()))
+                .andExpect(jsonPath("$.date").value(occurredAt.toString()))
+                .andExpect(jsonPath("$.type").value("DEPOSIT_HOLD"))
+                .andExpect(jsonPath("$.amount").value(12.50))
                 .andExpect(jsonPath("$.testTransaction").value(true));
 
-        long movementBId = jdbc.queryForObject("""
-                select id from ledger_entry where municipality_id = ? and amount = 99.00
-                """, Long.class, municipalityB.municipalityId());
         mockMvc.perform(get("/payments/{id}", movementBId)
                         .session(session(municipalityA.municipalityId())))
                 .andExpect(status().isNotFound());
