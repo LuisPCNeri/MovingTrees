@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -37,6 +38,7 @@ import pt.ua.MovingTree.dtos.StartImmediateReservationRequest;
 import pt.ua.MovingTree.entities.AppUser;
 import pt.ua.MovingTree.entities.Hub;
 import pt.ua.MovingTree.entities.Municipality;
+import pt.ua.MovingTree.entities.MunicipalRuleVersion;
 import pt.ua.MovingTree.entities.Reservation;
 import pt.ua.MovingTree.entities.Team;
 import pt.ua.MovingTree.entities.Vehicle;
@@ -91,13 +93,23 @@ class ReservationServiceTest {
     private ReservationStatusHistoryService statusHistoryService;
     @Mock
     private TripPaymentProcessor paymentProcessor;
+    @Mock
+    private MunicipalRulesService municipalRulesService;
 
     private BatteryTelemetryStore batteryTelemetryStore;
     private ReservationService service;
+    private MunicipalRuleVersion ruleVersion;
 
     @BeforeEach
     void setUp() {
         batteryTelemetryStore = new BatteryTelemetryStore();
+        Municipality municipality = new Municipality("reservation-rules-test");
+        ruleVersion = new MunicipalRuleVersion(
+                municipality, 1, NOW, 120, 25, 15, null, null,
+                java.math.BigDecimal.ZERO, java.math.BigDecimal.ZERO, 90);
+        ReflectionTestUtils.setField(ruleVersion, "id", 100L);
+        lenient().when(municipalRulesService.current(any(), any())).thenReturn(ruleVersion);
+        lenient().when(municipalRulesService.restrictions(ruleVersion)).thenReturn(List.of());
         service = new ReservationService(
                 reservationRepository,
                 vehicleRepository,
@@ -112,6 +124,7 @@ class ReservationServiceTest {
                 batteryTelemetryStore,
                 statusHistoryService,
                 paymentProcessor,
+                municipalRulesService,
                 FIXED_CLOCK);
     }
 
@@ -153,7 +166,7 @@ class ReservationServiceTest {
 
     @Test
     @DisplayName("Rejects immediate use when duration exceeds the municipal maximum")
-    @Requirement({"MT-37", "MT-50"})
+    @Requirement("MT-37")
     void rejectsImmediateUseExceedingMaxDuration() {
         stubValidImmediateFixture(80.0);
 
@@ -704,7 +717,7 @@ class ReservationServiceTest {
         when(callerGuard.requireCallerUserId()).thenReturn(5L);
         when(userRepository.findByMunicipality_IdAndId(1L, 5L)).thenReturn(Optional.of(user));
         when(vehicleRepository.findForReservation(10L, 1L)).thenReturn(Optional.of(vehicle));
-        when(restrictionRepository.isRestricted(1L, 2L, 3L)).thenReturn(false);
+        when(restrictionRepository.isRestricted(1L, 2L, 3L, 100L)).thenReturn(false);
 
         return new Fixture(vehicle);
     }
