@@ -399,9 +399,9 @@ session that includes the caller's user identity, so team restrictions can be
 applied. The municipality and user are read from the session.
 
 Only vehicles that are active, not soft-deleted, have status `AVAILABLE`, are
-not pending maintenance, and whose battery is at or above the municipality's
-minimum reservation battery are returned. Vehicle types restricted for the
-caller's team are excluded. Results are ordered by `uniqueSerial`.
+not pending maintenance, have no active telemetry fault, and whose battery is
+at or above the municipality's minimum reservation battery are returned.
+Vehicle types restricted for the caller's team are excluded. Results are ordered by `uniqueSerial`.
 
 Optional query parameters:
 - `typeId` narrows the result to one vehicle type in the caller's municipality.
@@ -507,8 +507,9 @@ Request body:
 ```
 
 Only bookable vehicles at the hub are considered: active, not soft-deleted,
-status `AVAILABLE`, not pending maintenance, with a battery level at or above
-the municipality's minimum reservation battery and with a vehicle type that is
+status `AVAILABLE`, not pending maintenance, without an active telemetry fault,
+with a battery level at or above the municipality's minimum reservation battery
+and with a vehicle type that is
 not restricted for the caller's team. A bookable vehicle is suggested when its
 type `maxLoad` is greater than or equal to `loadKg` and its type `autonomy` is
 greater than or equal to `distanceKm` (both expressed in the request units,
@@ -961,9 +962,9 @@ allowed; overlapping reservations for the same vehicle return `409`.
 The initial municipal defaults are a maximum duration of 120 minutes, minimum
 battery of 25%, and a 15-minute pickup window. The reservation stores a snapshot
 of these values. Deactivated vehicles, vehicles in `MAINTENANCE`, low-battery
-vehicles, vehicle types restricted for the user's team, and periods exceeding
-the configured maximum return `422` with the violated rule in
-`fieldErrors.reason`.
+vehicles, vehicles with an active telemetry fault or another pending availability
+block, vehicle types restricted for the user's team, and periods exceeding the
+configured maximum return `422` with the violated rule in `fieldErrors.reason`.
 Battery eligibility uses the latest `battery_level` received from the simulator
 over MQTT, not the vehicle's configured battery capacity. A vehicle without a
 simulator battery reading cannot be reserved.
