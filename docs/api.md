@@ -218,7 +218,8 @@ Errors use this response body:
 | `POST` | `/tickets/{id}/interventions` | Record an inspection, repair, or battery replacement on an assigned ticket | `201` |
 | `PATCH` | `/tickets/{id}/assign` | Assign an open ticket to an active technician in the same municipality | `200` |
 | `PATCH` | `/tickets/{id}/status` | Advance a ticket to the next status in the repair workflow | `200` |
-| `GET` | `/notifications` | List the current fleet operator's in-app maintenance deadline notifications | `200` |
+| `GET` | `/notifications` | List the current user's in-app notifications with optional unread filter and paging | `200` |
+| `GET` | `/notifications/maintenance` | List the current fleet operator's in-app maintenance deadline notifications | `200` |
 
 ## Hubs
 
@@ -1564,8 +1565,46 @@ described above.
 
 The deadline monitor creates an in-app notification once when an open ticket
 enters its 24-hour deadline window and once when it becomes overdue. Closed
-tickets are ignored. `GET /notifications` returns the authenticated operator's
-notifications, newest first; each notification includes the ticket ID, alert type,
-message, and signed remaining seconds.
+tickets are ignored. `GET /notifications/maintenance` returns the authenticated
+operator's maintenance notifications, newest first; each notification includes
+the ticket ID, alert type, message, and signed remaining seconds.
 Automatic fault tickets also create a `TICKET_CREATED` notification for each
 active fleet operator in the vehicle's municipality.
+
+## Notifications
+
+`GET /notifications` returns the current user's in-app notifications, newest
+first. Notifications are private to their recipient; the current user's identity
+is read from the session.
+
+| Query parameter | Description |
+| --- | --- |
+| `unread` | Optional; `true` returns only unread notifications, default `false` |
+| `page` | Zero-based page number; default `0` |
+| `size` | Page size from `1` to `100`; default `20` |
+
+Entries are ordered by `createdAt` descending and then by notification `id`
+descending, so notifications created at the same time keep a stable order across
+pages. Each entry includes its type, reference, read state, and creation time.
+Vehicle fault notifications use type `VEHICLE_FAULT` and the vehicle serial as
+their reference.
+
+```json
+{
+  "content": [
+    {
+      "id": 7,
+      "type": "VEHICLE_FAULT",
+      "reference": "MT-EB-01",
+      "read": false,
+      "createdAt": "2026-01-01T09:00:00Z"
+    }
+  ],
+  "page": 0,
+  "size": 20,
+  "totalElements": 1,
+  "totalPages": 1
+}
+```
+
+Missing or invalid paging parameters return `400`.
