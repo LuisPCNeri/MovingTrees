@@ -24,6 +24,7 @@ import pt.ua.MovingTree.exceptions.InvalidReservationPeriodException;
 import pt.ua.MovingTree.exceptions.ForbiddenOperationException;
 import pt.ua.MovingTree.exceptions.TripNotFoundException;
 import pt.ua.MovingTree.services.TripService;
+import pt.ua.MovingTree.services.TripLifecycleService;
 
 @WebMvcTest(controllers = TripsController.class)
 @Import(ApiExceptionHandler.class)
@@ -34,6 +35,8 @@ class TripsControllerTest {
 
     @MockitoBean
     private TripService tripService;
+    @MockitoBean
+    private TripLifecycleService lifecycleService;
 
     @Test
     @DisplayName("GET /trips returns a paginated trip list")

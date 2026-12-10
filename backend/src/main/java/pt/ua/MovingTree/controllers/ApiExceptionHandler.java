@@ -46,6 +46,8 @@ import pt.ua.MovingTree.exceptions.ReservationNotCancellableException;
 import pt.ua.MovingTree.exceptions.ReservationNotFoundException;
 import pt.ua.MovingTree.exceptions.ReservationRuleViolationException;
 import pt.ua.MovingTree.exceptions.TripNotFoundException;
+import pt.ua.MovingTree.exceptions.TripConflictException;
+import pt.ua.MovingTree.exceptions.MunicipalityNotFoundException;
 import pt.ua.MovingTree.exceptions.TicketPhotoNotFoundException;
 import pt.ua.MovingTree.exceptions.TicketPhotoStorageException;
 import pt.ua.MovingTree.exceptions.TicketPhotoTooLargeException;
@@ -148,6 +150,7 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler({
         UserNotFoundException.class,
+        MunicipalityNotFoundException.class,
         VehicleTypeNotFoundException.class,
         VehicleNotFoundException.class,
         HubNotFoundException.class,
@@ -175,10 +178,12 @@ public class ApiExceptionHandler {
         return ApiError.of(exception.getMessage());
     }
 
-    @ExceptionHandler({DuplicateUsernameException.class, DataIntegrityViolationException.class})
+    @ExceptionHandler({
+        DuplicateUsernameException.class, DataIntegrityViolationException.class, TripConflictException.class
+    })
     @ResponseStatus(HttpStatus.CONFLICT)
     public ApiError handleConflict(RuntimeException exception) {
-        if (exception instanceof DuplicateUsernameException) {
+        if (exception instanceof DuplicateUsernameException || exception instanceof TripConflictException) {
             return ApiError.of(exception.getMessage());
         }
         return ApiError.of("User conflicts with existing data");

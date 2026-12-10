@@ -5,6 +5,7 @@ import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pt.ua.MovingTree.dtos.PagedResponse;
@@ -19,6 +20,7 @@ import pt.ua.MovingTree.exceptions.InvalidTripFilterException;
 import pt.ua.MovingTree.exceptions.ForbiddenOperationException;
 import pt.ua.MovingTree.exceptions.TripNotFoundException;
 import pt.ua.MovingTree.repositories.ReservationRepository;
+import pt.ua.MovingTree.repositories.TripRepository;
 import pt.ua.MovingTree.security.CallerGuard;
 
 @Service
@@ -30,10 +32,19 @@ public class TripService {
     private static final long NO_HUB_FILTER = -1L;
 
     private final ReservationRepository reservationRepository;
+    private final TripRepository tripRepository;
     private final CallerGuard callerGuard;
+
+    @Autowired
+    public TripService(ReservationRepository reservationRepository, TripRepository tripRepository, CallerGuard callerGuard) {
+        this.reservationRepository = reservationRepository;
+        this.tripRepository = tripRepository;
+        this.callerGuard = callerGuard;
+    }
 
     public TripService(ReservationRepository reservationRepository, CallerGuard callerGuard) {
         this.reservationRepository = reservationRepository;
+        this.tripRepository = null;
         this.callerGuard = callerGuard;
     }
 
@@ -53,13 +64,25 @@ public class TripService {
         }
 
         CallerGuard.CallerIdentity caller = callerGuard.requireFieldWorkerTripViewer();
+        PageRequest pageRequest = PageRequest.of(page, size,
+                Sort.by(Sort.Order.desc(tripRepository == null ? "startAt" : "startedAt"),
+                        Sort.Order.desc("id")));
+        if (tripRepository != null) {
+            return PagedResponse.from(tripRepository.findForCaller(
+                            caller.municipalityId(),
+                            caller.userId(),
+                            status,
+                            from == null ? PERIOD_START : from,
+                            to == null ? PERIOD_END : to,
+                            hubId == null ? NO_HUB_FILTER : hubId,
+                            pageRequest)
+                    .map(TripResponse::from));
+        }
         List<ReservationStatus> reservationStatuses = status == null
                 ? List.of(ReservationStatus.IN_PROGRESS, ReservationStatus.COMPLETED)
                 : status == TripStatus.ACTIVE
                         ? List.of(ReservationStatus.IN_PROGRESS)
                         : List.of(ReservationStatus.COMPLETED);
-        PageRequest pageRequest = PageRequest.of(page, size,
-                Sort.by(Sort.Order.desc("startAt"), Sort.Order.desc("id")));
         Page<TripResponse> trips = reservationRepository.findTripsForCaller(
                         caller.municipalityId(),
                         caller.userId(),
@@ -74,6 +97,19 @@ public class TripService {
 
     public TripChargesResponse getCharges(Long tripId) {
         CallerGuard.CallerIdentity caller = callerGuard.requireFieldWorkerTripViewer();
+        if (tripRepository != null) {
+            var actualTrip = tripRepository.findWithDetailsByIdAndMunicipality_Id(tripId, caller.municipalityId());
+            if (actualTrip.isPresent()) {
+                var trip = actualTrip.get();
+                if (!trip.getUser().getId().equals(caller.userId())) {
+                    throw new ForbiddenOperationException("You do not have permission to view this trip");
+                }
+                return TripChargesResponse.from(
+                        tripId,
+                        trip.getReservation().getDepositCharge(),
+                        trip.getReservation().getOvertimeCharge());
+            }
+        }
         Reservation trip = reservationRepository
                 .findWithDetailsByIdAndMunicipality_Id(tripId, caller.municipalityId())
                 .orElseThrow(() -> new TripNotFoundException(tripId));

@@ -13,7 +13,7 @@ public final class VehicleStatusTransitions {
             VehicleStatus.RESERVED,
             EnumSet.of(VehicleStatus.IN_USE, VehicleStatus.AVAILABLE),
             VehicleStatus.IN_USE,
-            EnumSet.of(VehicleStatus.AVAILABLE),
+            EnumSet.of(VehicleStatus.AVAILABLE, VehicleStatus.MAINTENANCE),
             VehicleStatus.MAINTENANCE,
             EnumSet.of(VehicleStatus.OUT_OF_SERVICE),
             VehicleStatus.OUT_OF_SERVICE,

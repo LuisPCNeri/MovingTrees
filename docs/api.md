@@ -198,11 +198,18 @@ Errors use this response body:
 | `PUT` | `/users/{id}` | Update a user's role and/or team | `200` |
 | `PATCH` | `/users/{id}/status` | Activate or deactivate a user | `200` |
 | `GET` | `/teams` | List the municipality's teams | `200` |
+| `GET` | `/municipalities/me/payment-config` | Read municipal deposit and overtime configuration | `200` |
+| `PUT` | `/municipalities/me/payment-config` | Update municipal deposit and overtime configuration | `200` |
+| `GET` | `/municipalities/me/payment-config` | Read municipal deposit and overtime configuration | `200` |
+| `PUT` | `/municipalities/me/payment-config` | Update municipal deposit and overtime configuration | `200` |
 | `POST` | `/recommendations` | Recommend vehicles at a hub for a load and distance | `200` |
 | `POST` | `/reservations` | Create a scheduled reservation | `201` |
 | `POST` | `/reservations/immediate` | Start an immediate use reservation | `201` |
 | `GET` | `/reservations` | List reservations visible to the caller | `200` |
 | `GET` | `/trips` | List the signed-in field worker's active and past trips | `200` |
+| `POST` | `/trips` | Start a trip from a valid reservation | `201` |
+| `GET` | `/trips/{id}` | View trip details as its owner or a fleet operator | `200` |
+| `POST` | `/trips/{id}/end` | End a trip at a hub in the vehicle's municipality | `200` |
 | `GET` | `/trips/{id}/charges` | View the deposit, overtime, and total for one of the caller's trips | `200` |
 | `GET` | `/reservations/{id}` | View reservation details | `200` |
 | `GET` | `/reservations/{id}/history` | View a reservation's status history | `200` |
@@ -1121,14 +1128,27 @@ municipality simply produces no matching trips. The endpoint requires a
 belonging to other users are never returned. Charge amounts are returned when
 available from the trip record.
 
-The current data model stores reservation `startAt`/`endAt` and the vehicle's
-current hub assignment; it does not yet store actual trip duration, distance,
-or a historical trip hub. The period and hub filters therefore use those
-reservation/current-assignment values until the trip lifecycle data from US-11
-is available. The current backend also has no production action that changes a
-reservation to `IN_PROGRESS` or records its actual return hub, so active trips
-cannot yet be created through the API. Charge fields remain zero until the
-payment processing in US-13 records deposit or overtime amounts.
+### Start, view, and end a trip
+
+`POST /trips` accepts `{"reservationId": 42}` from the active field worker. The
+reservation must belong to the caller, be confirmed, be within its reserved
+time window, and have a vehicle in `RESERVED` status. The reservation and
+vehicle are advanced to `IN_PROGRESS` and `IN_USE`, and a trip is created in
+the same transaction.
+
+`GET /trips/{id}` is visible to the trip's field-worker owner and fleet
+operators in the same municipality. Other field workers receive `403`; trips
+outside the caller's municipality return `404`. An active trip has a null
+`endedAt`.
+
+`POST /trips/{id}/end` accepts `{"hubId": 4}`. The destination must be in the
+vehicle's municipality. Distance is the sum of Haversine distances between
+consecutive GPS telemetry samples within the trip interval, or zero when fewer
+than two samples exist. The trip and reservation are completed, the vehicle is
+assigned to the destination hub, and occupancy alerts are recalculated. An open
+maintenance ticket leaves the vehicle in maintenance; otherwise it becomes
+available. Payment processing is invoked through a no-op adapter pending the
+payment story.
 
 ```http
 GET /trips?status=PAST&from=2030-01-01T08:00:00Z&to=2030-01-08T08:00:00Z&hubId=4&page=0&size=20
@@ -1458,6 +1478,40 @@ the session role `MUNICIPAL_ADMINISTRATOR`.
   }
 ]
 ```
+
+## Municipal payment configuration
+
+`GET /municipalities/me/payment-config` and `PUT
+/municipalities/me/payment-config` require a `MUNICIPAL_ADMINISTRATOR` session.
+The municipality is always taken from that session. Values are decimal EUR
+amounts; `overtimeRatePerMinute` is charged for each whole minute beyond the
+municipality's current maximum trip duration. Both values default to zero and
+must be non-negative.
+
+```json
+{
+  "depositAmount": 10.00,
+  "overtimeRatePerMinute": 0.50
+}
+```
+
+The response and request contain non-negative `depositAmount` and
+`overtimeRatePerMinute` values in EUR. Both default to zero. Configuration
+changes affect reservations created afterwards; at trip close the current
+municipal overtime rate and maximum trip duration are used.
+
+Every team has a payment account whose balance is derived from its ledger
+entries. Ledger entries identify the municipality, team account, worker,
+vehicle, type, signed amount, and an immutable rule snapshot. Deposit holds and
+overtime charges are positive debits; deposit releases are negative credits.
+Every entry has `testTransaction: true`. The adapter only records test ledger
+entries; there is no real payment provider or money-transfer path.
+
+Creating a scheduled reservation or immediate use records a deposit hold using
+the current deposit setting in the same transaction. If the payment adapter
+fails, the reservation creation rolls back. Closing a trip releases the held
+deposit and charges overtime per whole minute beyond the municipality's current
+maximum trip duration. No overtime entry is created when there is no overtime.
 
 ## Maintenance tickets
 
