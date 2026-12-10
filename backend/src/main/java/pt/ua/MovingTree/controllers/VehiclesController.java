@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import pt.ua.MovingTree.dtos.CreateVehicleRequest;
+import pt.ua.MovingTree.dtos.MaintenanceInterventionResponse;
 import pt.ua.MovingTree.dtos.VehicleResponse;
 import pt.ua.MovingTree.dtos.PagedResponse;
 import pt.ua.MovingTree.dtos.UpdateVehicleActivationRequest;
@@ -26,6 +27,7 @@ import pt.ua.MovingTree.dtos.TransferVehicleRequest;
 import pt.ua.MovingTree.enums.TelemetryEventType;
 import pt.ua.MovingTree.enums.VehicleStatus;
 import pt.ua.MovingTree.services.VehicleAvailabilityService;
+import pt.ua.MovingTree.services.VehicleMaintenanceHistoryService;
 import pt.ua.MovingTree.services.VehicleService;
 import pt.ua.MovingTree.services.VehicleStatusHistoryService;
 import pt.ua.MovingTree.services.telemetry.TelemetryHistoryService;
@@ -36,16 +38,19 @@ public class VehiclesController {
     private final VehicleService vehicleService;
     private final VehicleStatusHistoryService statusHistoryService;
     private final VehicleAvailabilityService availabilityService;
+    private final VehicleMaintenanceHistoryService maintenanceHistoryService;
     private final TelemetryHistoryService telemetryHistoryService;
 
     public VehiclesController(
             VehicleService vehicleService,
             VehicleStatusHistoryService statusHistoryService,
             VehicleAvailabilityService availabilityService,
+            VehicleMaintenanceHistoryService maintenanceHistoryService,
             TelemetryHistoryService telemetryHistoryService) {
         this.vehicleService = vehicleService;
         this.statusHistoryService = statusHistoryService;
         this.availabilityService = availabilityService;
+        this.maintenanceHistoryService = maintenanceHistoryService;
         this.telemetryHistoryService = telemetryHistoryService;
     }
 
@@ -76,6 +81,14 @@ public class VehiclesController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         return statusHistoryService.list(id, page, size);
+    }
+
+    @GetMapping("/{id}/maintenance-history")
+    public PagedResponse<MaintenanceInterventionResponse> maintenanceHistory(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return maintenanceHistoryService.list(id, page, size);
     }
 
     @GetMapping("/{id}/telemetry")

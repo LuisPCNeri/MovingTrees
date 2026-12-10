@@ -18,11 +18,15 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import pt.ua.MovingTree.dtos.BookedIntervalResponse;
+import pt.ua.MovingTree.dtos.MaintenanceInterventionResponse;
+import pt.ua.MovingTree.dtos.PagedResponse;
 import pt.ua.MovingTree.dtos.VehicleAvailabilityResponse;
+import pt.ua.MovingTree.enums.MaintenanceInterventionType;
 import pt.ua.MovingTree.exceptions.ForbiddenOperationException;
 import pt.ua.MovingTree.exceptions.InvalidReservationPeriodException;
 import pt.ua.MovingTree.exceptions.VehicleNotFoundException;
 import pt.ua.MovingTree.services.VehicleAvailabilityService;
+import pt.ua.MovingTree.services.VehicleMaintenanceHistoryService;
 import pt.ua.MovingTree.services.VehicleService;
 import pt.ua.MovingTree.services.VehicleStatusHistoryService;
 import pt.ua.MovingTree.services.telemetry.TelemetryHistoryService;
@@ -43,6 +47,8 @@ class VehiclesControllerTest {
     private VehicleStatusHistoryService statusHistoryService;
     @MockitoBean
     private VehicleAvailabilityService availabilityService;
+    @MockitoBean
+    private VehicleMaintenanceHistoryService maintenanceHistoryService;
     @MockitoBean
     private TelemetryHistoryService telemetryHistoryService;
 
@@ -144,5 +150,22 @@ class VehiclesControllerTest {
                         .param("from", FROM.toString())
                         .param("to", TO.toString()))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("GET /vehicles/{id}/maintenance-history returns recorded interventions")
+    void maintenanceHistoryReturnsInterventions() throws Exception {
+        when(maintenanceHistoryService.list(10L, 0, 20)).thenReturn(new PagedResponse<>(
+                List.of(new MaintenanceInterventionResponse(
+                        61L, 42L, 10L, MaintenanceInterventionType.BATTERY_REPLACEMENT,
+                        "Swapped the battery", 23L, "Paulo Worker", FROM)),
+                0, 20, 1, 1));
+
+        mockMvc.perform(get("/vehicles/{id}/maintenance-history", 10L))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].ticketId").value(42))
+                .andExpect(jsonPath("$.content[0].type").value("BATTERY_REPLACEMENT"))
+                .andExpect(jsonPath("$.content[0].performedByName").value("Paulo Worker"));
     }
 }

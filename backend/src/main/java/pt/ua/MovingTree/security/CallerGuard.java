@@ -42,6 +42,15 @@ public class CallerGuard {
         return callerContext.municipalityId();
     }
 
+    public CallerIdentity requireFieldTechnician() {
+        Long municipalityId = callerContext.municipalityId();
+        Long userId = callerContext.userId();
+        if (callerContext.role() != AppUserRole.FIELD_TECHNICIAN || municipalityId == null || userId == null) {
+            throw new ForbiddenOperationException("Only field technicians can access their maintenance queue");
+        }
+        return new CallerIdentity(municipalityId, AppUserRole.FIELD_TECHNICIAN, userId);
+    }
+
     public CallerIdentity requireFieldWorkerTripViewer() {
         Long municipalityId = callerContext.municipalityId();
         Long userId = callerContext.userId();

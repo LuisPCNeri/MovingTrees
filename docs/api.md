@@ -176,6 +176,7 @@ Errors use this response body:
 | `GET` | `/vehicles` | List the municipality's vehicles | `200` |
 | `GET` | `/vehicles/{id}` | Get a vehicle | `200` |
 | `GET` | `/vehicles/{id}/status-history` | View a vehicle's status history | `200` |
+| `GET` | `/vehicles/{id}/maintenance-history` | View a vehicle's recorded maintenance interventions | `200` |
 | `GET` | `/vehicles/{id}/availability` | List booked intervals for a vehicle | `200` |
 | `PUT` | `/vehicles/{id}` | Update a vehicle | `200` |
 | `PATCH` | `/vehicles/{id}/activation` | Activate or deactivate a vehicle | `200` |
@@ -211,6 +212,9 @@ Errors use this response body:
 | `GET` | `/tickets/{id}` | View ticket details and its chronological history | `200` |
 | `GET` | `/tickets/{id}/photo` | View a ticket photo as an operator or assigned technician | `200` |
 | `GET` | `/technicians` | List active technicians in the operator's municipality for assignment | `200` |
+| `GET` | `/technician/tickets` | List the signed-in technician's open assigned tickets ordered by urgency and deadline | `200` |
+| `GET` | `/tickets/{id}/interventions` | List a ticket's interventions in chronological order | `200` |
+| `POST` | `/tickets/{id}/interventions` | Record an inspection, repair, or battery replacement on an assigned ticket | `201` |
 | `PATCH` | `/tickets/{id}/assign` | Assign an open ticket to an active technician in the same municipality | `200` |
 | `PATCH` | `/tickets/{id}/status` | Advance a ticket to the next status in the repair workflow | `200` |
 | `GET` | `/notifications` | List the current fleet operator's in-app maintenance deadline notifications | `200` |
@@ -820,6 +824,17 @@ vehicles from another municipality return `404`. Unlike `GET /vehicles/{id}`,
 this endpoint also returns history for soft-deleted vehicles so their past
 status changes remain auditable.
 
+### View a vehicle's maintenance history
+
+`GET /vehicles/{id}/maintenance-history` returns the interventions recorded on
+the vehicle's maintenance tickets in chronological order. It is available to the
+signed-in fleet operator and accepts the same `page` and `size` parameters and
+validation rules as the status-history endpoint.
+
+Each entry includes the ticket ID, vehicle ID, intervention type, notes, the
+technician who performed it, and the recorded timestamp. Unknown vehicles and
+vehicles from another municipality return `404`.
+
 ### Transfer a vehicle
 
 `POST /vehicles/{id}/transfer` moves an idle vehicle to another hub in the
@@ -1426,8 +1441,12 @@ promotes the ticket without extending its existing deadline. A different fault
 creates a separate ticket.
 
 Any maintenance ticket whose status is not `CLOSED` blocks new reservations for
-its vehicle. Closing the ticket removes that blocker; the remaining reservation
-rules still apply.
+its vehicle. Closing the final ticket for a vehicle in `MAINTENANCE` restores its
+lifecycle status to `AVAILABLE` when the vehicle is active, its battery meets the
+municipality's minimum reservation level, and no other non-closed ticket exists.
+The system transition is recorded in vehicle status history. If any of these
+conditions is not met, the vehicle stays in `MAINTENANCE`; the remaining
+reservation rules still apply.
 
 ```json
 {
@@ -1444,9 +1463,10 @@ deadline has passed and the ticket is not closed; `overdue=false` includes
 tickets whose deadline has not passed and closed tickets.
 Each ticket summary includes its `source` (`MANUAL` or `TELEMETRY`).
 
-`GET /tickets/{id}` returns the ticket and its complete chronological history.
-A ticket outside the caller's municipality is returned as `404 Not Found`.
-Telemetry fault entries use `eventType: "TELEMETRY_LINKED"` and include
+`GET /tickets/{id}` returns the ticket, its complete chronological history, and
+the interventions recorded for it. A ticket outside the caller's municipality is
+returned as `404 Not Found`. Telemetry fault entries use
+`eventType: "TELEMETRY_LINKED"` and include
 `telemetryEventId`, `telemetryEventType`, `telemetryEventTime`, `faultType`, and
 `faultSeverity`. Their event snapshots remain available in ticket history after
 the source telemetry rows expire from the 30-day telemetry store.
@@ -1460,10 +1480,40 @@ returns `404 Not Found`.
 `GET /technicians` is available to fleet operators and returns active
 `FIELD_TECHNICIAN` users from their municipality, ordered by name.
 
+`GET /technician/tickets` is available to a signed-in `FIELD_TECHNICIAN` and
+returns the tickets assigned to that caller in their municipality. Closed tickets
+are excluded. Results are ordered by urgency (`CRITICAL`, `HIGH`, `MEDIUM`,
+`LOW`), then by repair deadline and ticket ID. Each entry includes the fault
+type, vehicle ID and serial, and the vehicle's current hub ID and name.
+
+`GET /tickets/{id}/interventions` lists the interventions recorded for a ticket
+in chronological order, then by intervention ID. It is available to the active
+fleet operator in the ticket's municipality and to the active technician assigned
+to that ticket. A ticket outside the caller's municipality returns `404`;
+callers without access or technicians not assigned to the ticket receive `403`.
+
+`POST /tickets/{id}/interventions` records work performed on an assigned ticket.
+Only the active `FIELD_TECHNICIAN` assigned to the ticket may call it. The
+request requires an intervention `type` of `INSPECTION`, `REPAIR`, or
+`BATTERY_REPLACEMENT`; `notes` are optional except for `REPAIR`, where a
+non-blank value of up to 2,000 characters is required. The intervention is
+stored in the ticket details and the vehicle's maintenance history. Unknown
+tickets return `404`, callers without access return `403`, and `CLOSED` tickets
+return `409`.
+
+```json
+{
+  "type": "REPAIR",
+  "notes": "Replaced the front brake pad"
+}
+```
+
 `PATCH /tickets/{id}/status` accepts `IN_PROGRESS`, `RESOLVED`, or `CLOSED` as
 the next status. Only sequential transitions are allowed. The fleet operator
 or the active technician assigned to the ticket may advance it; each transition
-records its timestamp and appears in ticket history.
+records its timestamp and appears in ticket history. Closing the last
+non-closed ticket can also return a vehicle in `MAINTENANCE` to `AVAILABLE`, as
+described above.
 
 The deadline monitor creates an in-app notification once when an open ticket
 enters its 24-hour deadline window and once when it becomes overdue. Closed

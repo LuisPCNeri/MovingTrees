@@ -1,6 +1,7 @@
 package pt.ua.MovingTree.controllers;
 
 import java.net.URI;
+import java.util.List;
 import jakarta.validation.Valid;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -24,6 +25,8 @@ import pt.ua.MovingTree.dtos.AssignMaintenanceTicketRequest;
 import pt.ua.MovingTree.dtos.AdvanceMaintenanceTicketStatusRequest;
 import pt.ua.MovingTree.dtos.MaintenanceTicketResponse;
 import pt.ua.MovingTree.dtos.MaintenanceTicketDetailsResponse;
+import pt.ua.MovingTree.dtos.MaintenanceInterventionResponse;
+import pt.ua.MovingTree.dtos.RecordMaintenanceInterventionRequest;
 import pt.ua.MovingTree.dtos.PagedResponse;
 import pt.ua.MovingTree.enums.MaintenanceTicketSeverity;
 import pt.ua.MovingTree.enums.MaintenanceTicketStatus;
@@ -31,6 +34,8 @@ import pt.ua.MovingTree.services.MaintenanceTicketCreationService;
 import pt.ua.MovingTree.services.MaintenanceTicketQueryService;
 import pt.ua.MovingTree.services.MaintenanceTicketAssignmentService;
 import pt.ua.MovingTree.services.MaintenanceTicketStatusService;
+import pt.ua.MovingTree.services.MaintenanceInterventionService;
+import pt.ua.MovingTree.services.MaintenanceInterventionQueryService;
 import pt.ua.MovingTree.services.FieldProblemReportService;
 import pt.ua.MovingTree.services.MaintenanceTicketPhotoQueryService;
 
@@ -41,6 +46,8 @@ public class TicketsController {
     private final MaintenanceTicketQueryService queryService;
     private final MaintenanceTicketAssignmentService assignmentService;
     private final MaintenanceTicketStatusService statusService;
+    private final MaintenanceInterventionService interventionService;
+    private final MaintenanceInterventionQueryService interventionQueryService;
     private final FieldProblemReportService reportService;
     private final MaintenanceTicketPhotoQueryService photoQueryService;
 
@@ -49,12 +56,16 @@ public class TicketsController {
             MaintenanceTicketQueryService queryService,
             MaintenanceTicketAssignmentService assignmentService,
             MaintenanceTicketStatusService statusService,
+            MaintenanceInterventionService interventionService,
+            MaintenanceInterventionQueryService interventionQueryService,
             FieldProblemReportService reportService,
             MaintenanceTicketPhotoQueryService photoQueryService) {
         this.creationService = creationService;
         this.queryService = queryService;
         this.assignmentService = assignmentService;
         this.statusService = statusService;
+        this.interventionService = interventionService;
+        this.interventionQueryService = interventionQueryService;
         this.reportService = reportService;
         this.photoQueryService = photoQueryService;
     }
@@ -86,6 +97,23 @@ public class TicketsController {
     public MaintenanceTicketResponse advance(
             @PathVariable Long id, @Valid @RequestBody AdvanceMaintenanceTicketStatusRequest request) {
         return statusService.advance(id, request);
+    }
+
+    @GetMapping("/{id}/interventions")
+    public List<MaintenanceInterventionResponse> listInterventions(@PathVariable Long id) {
+        return interventionQueryService.list(id);
+    }
+
+    @PostMapping("/{id}/interventions")
+    public ResponseEntity<MaintenanceInterventionResponse> recordIntervention(
+            @PathVariable Long id,
+            @Valid @RequestBody RecordMaintenanceInterventionRequest request) {
+        MaintenanceInterventionResponse created = interventionService.record(id, request);
+        URI location = ServletUriComponentsBuilder.fromCurrentRequest()
+                .path("/{interventionId}")
+                .buildAndExpand(created.id())
+                .toUri();
+        return ResponseEntity.created(location).body(created);
     }
 
     @PostMapping

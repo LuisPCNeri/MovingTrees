@@ -1,5 +1,6 @@
 package pt.ua.MovingTree.services;
 
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pt.ua.MovingTree.domain.VehicleStatusTransitions;
@@ -28,6 +29,16 @@ public class VehicleLifecycleService {
         vehicle.changeStatus(target);
         vehicleRepository.save(vehicle);
         return statusEventRepository.save(new VehicleStatusEvent(vehicle, from, target, reason));
+    }
+
+    public Optional<VehicleStatusEvent> restoreAvailability(Vehicle vehicle, String reason) {
+        if (vehicle.getStatus() != VehicleStatus.MAINTENANCE) {
+            return Optional.empty();
+        }
+        vehicle.changeStatus(VehicleStatus.AVAILABLE);
+        vehicleRepository.save(vehicle);
+        return Optional.of(statusEventRepository.save(
+                new VehicleStatusEvent(vehicle, VehicleStatus.MAINTENANCE, VehicleStatus.AVAILABLE, reason)));
     }
 
     public VehicleStatusEvent recordInitialStatus(Vehicle vehicle, String reason) {
