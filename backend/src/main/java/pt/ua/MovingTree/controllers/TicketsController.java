@@ -1,6 +1,7 @@
 package pt.ua.MovingTree.controllers;
 
 import java.net.URI;
+import java.util.List;
 import jakarta.validation.Valid;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -34,6 +35,7 @@ import pt.ua.MovingTree.services.MaintenanceTicketQueryService;
 import pt.ua.MovingTree.services.MaintenanceTicketAssignmentService;
 import pt.ua.MovingTree.services.MaintenanceTicketStatusService;
 import pt.ua.MovingTree.services.MaintenanceInterventionService;
+import pt.ua.MovingTree.services.MaintenanceInterventionQueryService;
 import pt.ua.MovingTree.services.FieldProblemReportService;
 import pt.ua.MovingTree.services.MaintenanceTicketPhotoQueryService;
 
@@ -45,6 +47,7 @@ public class TicketsController {
     private final MaintenanceTicketAssignmentService assignmentService;
     private final MaintenanceTicketStatusService statusService;
     private final MaintenanceInterventionService interventionService;
+    private final MaintenanceInterventionQueryService interventionQueryService;
     private final FieldProblemReportService reportService;
     private final MaintenanceTicketPhotoQueryService photoQueryService;
 
@@ -54,6 +57,7 @@ public class TicketsController {
             MaintenanceTicketAssignmentService assignmentService,
             MaintenanceTicketStatusService statusService,
             MaintenanceInterventionService interventionService,
+            MaintenanceInterventionQueryService interventionQueryService,
             FieldProblemReportService reportService,
             MaintenanceTicketPhotoQueryService photoQueryService) {
         this.creationService = creationService;
@@ -61,6 +65,7 @@ public class TicketsController {
         this.assignmentService = assignmentService;
         this.statusService = statusService;
         this.interventionService = interventionService;
+        this.interventionQueryService = interventionQueryService;
         this.reportService = reportService;
         this.photoQueryService = photoQueryService;
     }
@@ -92,6 +97,11 @@ public class TicketsController {
     public MaintenanceTicketResponse advance(
             @PathVariable Long id, @Valid @RequestBody AdvanceMaintenanceTicketStatusRequest request) {
         return statusService.advance(id, request);
+    }
+
+    @GetMapping("/{id}/interventions")
+    public List<MaintenanceInterventionResponse> listInterventions(@PathVariable Long id) {
+        return interventionQueryService.list(id);
     }
 
     @PostMapping("/{id}/interventions")
