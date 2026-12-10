@@ -158,4 +158,9 @@ public class Vehicle {
         this.lastFaultType = faultType;
         this.lastFaultSeverity = severity;
     }
+
+    public void clearTelemetryFault() {
+        this.lastFaultType = null;
+        this.lastFaultSeverity = null;
+    }
 }
