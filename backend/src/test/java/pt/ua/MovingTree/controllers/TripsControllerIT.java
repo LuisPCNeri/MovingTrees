@@ -20,6 +20,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.ObjectMapper;
 import pt.ua.MovingTree.security.HttpSessionCallerContext;
 import pt.ua.MovingTree.support.PostgresIntegrationTest;
 
@@ -32,6 +33,9 @@ class TripsControllerIT extends PostgresIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
 
     @Test
     @DisplayName("Starting a valid reservation creates a trip and puts its vehicle in use")
@@ -80,6 +84,48 @@ class TripsControllerIT extends PostgresIntegrationTest {
 
         mockMvc.perform(get("/trips/{id}", tripId).session(session(fixture)))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("Ending a trip moves the vehicle to its destination and recalculates hub alerts")
+    @Requirement("MT-39")
+    void endingTripMovesVehicleAndRecalculatesOccupancy() throws Exception {
+        Fixture fixture = fixture();
+        long vehicleId = fixture.firstVehicleId();
+        jdbc.update("update vehicle set status = 'RESERVED' where id = ?", vehicleId);
+        jdbc.update("update hub set min_occupancy = 1 where id = ?", fixture.firstHubId());
+        jdbc.update("update hub set max_occupancy = 0 where id = ?", fixture.secondHubId());
+        Instant now = Instant.now();
+        long reservationId = jdbc.queryForObject("""
+                insert into reservation (
+                    municipality_id, vehicle_id, user_id, team_id, start_at, end_at, status,
+                    max_duration_minutes_snapshot, min_battery_percent_snapshot, pickup_window_minutes_snapshot
+                ) values (?, ?, ?, ?, ?, ?, 'CONFIRMED', 120, 25, 15) returning id
+                """, Long.class, fixture.municipalityId(), vehicleId, fixture.callerId(), fixture.teamId(),
+                java.sql.Timestamp.from(now.minusSeconds(60)), java.sql.Timestamp.from(now.plusSeconds(3600)));
+        MockHttpSession session = session(fixture);
+        var started = mockMvc.perform(post("/trips").session(session)
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"reservationId\":" + reservationId + "}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long tripId = objectMapper.readTree(started.getResponse().getContentAsString()).path("id").asLong();
+
+        mockMvc.perform(post("/trips/{id}/end", tripId).session(session)
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"hubId\":" + fixture.secondHubId() + "}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PAST"))
+                .andExpect(jsonPath("$.endHubId").value(fixture.secondHubId()));
+
+        assertEquals("AVAILABLE", jdbc.queryForObject(
+                "select status from vehicle where id = ?", String.class, vehicleId));
+        assertEquals(fixture.secondHubId(), jdbc.queryForObject(
+                "select hub_id from vehicle where id = ?", Long.class, vehicleId));
+        assertEquals(2, jdbc.queryForObject("""
+                select count(*) from occupancy_alert where cleared_at is null
+                  and hub_id in (?, ?)
+                """, Integer.class, fixture.firstHubId(), fixture.secondHubId()));
     }
 
     @Test
