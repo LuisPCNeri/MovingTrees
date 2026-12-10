@@ -59,6 +59,7 @@ public class ReservationService {
     private final EntityManager entityManager;
     private final BatteryTelemetryStore batteryTelemetryStore;
     private final ReservationStatusHistoryService statusHistoryService;
+    private final TripPaymentProcessor paymentProcessor;
     private final Clock clock;
 
     public ReservationService(
@@ -74,6 +75,7 @@ public class ReservationService {
             EntityManager entityManager,
             BatteryTelemetryStore batteryTelemetryStore,
             ReservationStatusHistoryService statusHistoryService,
+            TripPaymentProcessor paymentProcessor,
             Clock clock) {
         this.reservationRepository = reservationRepository;
         this.vehicleRepository = vehicleRepository;
@@ -87,6 +89,7 @@ public class ReservationService {
         this.entityManager = entityManager;
         this.batteryTelemetryStore = batteryTelemetryStore;
         this.statusHistoryService = statusHistoryService;
+        this.paymentProcessor = paymentProcessor;
         this.clock = clock;
     }
 
@@ -248,6 +251,7 @@ public class ReservationService {
             throw new ReservationConflictException();
         }
         statusHistoryService.record(saved, ReservationStatus.CONFIRMED);
+        paymentProcessor.holdDeposit(saved);
         if (immediate) {
             vehicleLifecycleService.changeStatus(vehicle, VehicleStatus.RESERVED, "Immediate use started");
         } else {

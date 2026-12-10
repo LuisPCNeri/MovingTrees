@@ -89,6 +89,8 @@ class ReservationServiceTest {
     private EntityManager entityManager;
     @Mock
     private ReservationStatusHistoryService statusHistoryService;
+    @Mock
+    private TripPaymentProcessor paymentProcessor;
 
     private BatteryTelemetryStore batteryTelemetryStore;
     private ReservationService service;
@@ -109,6 +111,7 @@ class ReservationServiceTest {
                 entityManager,
                 batteryTelemetryStore,
                 statusHistoryService,
+                paymentProcessor,
                 FIXED_CLOCK);
     }
 
@@ -142,6 +145,7 @@ class ReservationServiceTest {
         assertEquals(NOW.plus(Duration.ofMinutes(15)), response.pickupDeadline());
         assertEquals(VehicleStatus.RESERVED, fixture.vehicle().getStatus());
         verify(statusHistoryService).record(any(Reservation.class), eq(ReservationStatus.CONFIRMED));
+        verify(paymentProcessor).holdDeposit(any(Reservation.class));
         verify(vehicleLifecycleService)
                 .changeStatus(fixture.vehicle(), VehicleStatus.RESERVED, "Immediate use started");
         verify(lifecycleScheduler, never()).synchronize(any());
