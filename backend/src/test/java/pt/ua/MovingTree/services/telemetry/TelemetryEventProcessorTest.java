@@ -22,6 +22,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
+import pt.ua.MovingTree.domain.FaultHandler;
 import pt.ua.MovingTree.domain.TelemetryEvent;
 import pt.ua.MovingTree.domain.VehicleTelemetryUpdatedEvent;
 import pt.ua.MovingTree.entities.Hub;
@@ -32,8 +33,9 @@ import pt.ua.MovingTree.enums.TelemetryEventType;
 import pt.ua.MovingTree.enums.VehicleStatus;
 import pt.ua.MovingTree.repositories.TelemetryEventRepository;
 import pt.ua.MovingTree.repositories.VehicleRepository;
-import pt.ua.MovingTree.services.BatteryTelemetryStore;
 import pt.ua.MovingTree.services.AutomaticMaintenanceTicketService;
+import pt.ua.MovingTree.services.AvailabilityRecomputationService;
+import pt.ua.MovingTree.services.BatteryTelemetryStore;
 
 @ExtendWith(MockitoExtension.class)
 class TelemetryEventProcessorTest {
@@ -50,6 +52,10 @@ class TelemetryEventProcessorTest {
     private ApplicationEventPublisher eventPublisher;
     @Mock
     private AutomaticMaintenanceTicketService automaticMaintenanceTicketService;
+    @Mock
+    private FaultHandler faultHandler;
+    @Mock
+    private AvailabilityRecomputationService availabilityRecomputationService;
 
     @InjectMocks
     private TelemetryEventProcessor processor;

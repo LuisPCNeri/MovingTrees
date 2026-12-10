@@ -228,6 +228,11 @@ public class ReservationService {
                     "Maintenance", "vehicle has an open maintenance ticket");
         }
 
+        if (vehicle.getLastFaultType() != null || vehicle.isPendingMaintenance()) {
+            throw new ReservationRuleViolationException(
+                    "Vehicle availability", "vehicle is currently unavailable");
+        }
+
         if (reservationRepository.existsOverlapping(
                 vehicle.getId(), period.startAt(), period.endAt(), ACTIVE_STATUSES)) {
             throw new ReservationConflictException();

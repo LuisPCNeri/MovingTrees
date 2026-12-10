@@ -6,6 +6,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pt.ua.MovingTree.domain.FaultHandler;
 import pt.ua.MovingTree.domain.TelemetryEvent;
 import pt.ua.MovingTree.domain.VehicleTelemetryUpdatedEvent;
 import pt.ua.MovingTree.dtos.LiveVehicleResponse;
@@ -13,8 +14,9 @@ import pt.ua.MovingTree.entities.TelemetryEventEntity;
 import pt.ua.MovingTree.entities.Vehicle;
 import pt.ua.MovingTree.repositories.TelemetryEventRepository;
 import pt.ua.MovingTree.repositories.VehicleRepository;
-import pt.ua.MovingTree.services.BatteryTelemetryStore;
 import pt.ua.MovingTree.services.AutomaticMaintenanceTicketService;
+import pt.ua.MovingTree.services.AvailabilityRecomputationService;
+import pt.ua.MovingTree.services.BatteryTelemetryStore;
 
 @Service
 public class TelemetryEventProcessor {
@@ -25,18 +27,24 @@ public class TelemetryEventProcessor {
     private final BatteryTelemetryStore batteryTelemetryStore;
     private final ApplicationEventPublisher eventPublisher;
     private final AutomaticMaintenanceTicketService automaticMaintenanceTicketService;
+    private final FaultHandler faultHandler;
+    private final AvailabilityRecomputationService availabilityRecomputationService;
 
     public TelemetryEventProcessor(
             VehicleRepository vehicleRepository,
             TelemetryEventRepository telemetryEventRepository,
             BatteryTelemetryStore batteryTelemetryStore,
             ApplicationEventPublisher eventPublisher,
-            AutomaticMaintenanceTicketService automaticMaintenanceTicketService) {
+            AutomaticMaintenanceTicketService automaticMaintenanceTicketService,
+            FaultHandler faultHandler,
+            AvailabilityRecomputationService availabilityRecomputationService) {
         this.vehicleRepository = vehicleRepository;
         this.telemetryEventRepository = telemetryEventRepository;
         this.batteryTelemetryStore = batteryTelemetryStore;
         this.eventPublisher = eventPublisher;
         this.automaticMaintenanceTicketService = automaticMaintenanceTicketService;
+        this.faultHandler = faultHandler;
+        this.availabilityRecomputationService = availabilityRecomputationService;
     }
 
     @Transactional
@@ -77,6 +85,7 @@ public class TelemetryEventProcessor {
         if (event.type() == pt.ua.MovingTree.enums.TelemetryEventType.FAULT) {
             automaticMaintenanceTicketService.createFromFault(vehicle, persistedEvent);
         }
+        availabilityRecomputationService.recompute(vehicle, "Telemetry " + event.type());
         return true;
     }
 
@@ -98,7 +107,8 @@ public class TelemetryEventProcessor {
                     (String) event.payload().get("hub_id"),
                     (Boolean) event.payload().get("moving"));
             case LOCK -> vehicle.updateTelemetryLock((Boolean) event.payload().get("locked"));
-            case FAULT -> vehicle.updateTelemetryFault(
+            case FAULT -> faultHandler.handleFault(
+                    vehicle,
                     (String) event.payload().get("fault_type"),
                     (String) event.payload().get("severity"));
             case HEARTBEAT -> {

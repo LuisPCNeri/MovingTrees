@@ -178,6 +178,7 @@ Errors use this response body:
 | `GET` | `/vehicles/{id}/status-history` | View a vehicle's status history | `200` |
 | `GET` | `/vehicles/{id}/maintenance-history` | View a vehicle's recorded maintenance interventions | `200` |
 | `GET` | `/vehicles/{id}/availability` | List booked intervals for a vehicle | `200` |
+| `GET` | `/vehicles/{id}/availability-log` | View automatic availability blocks and recoveries for a vehicle | `200` |
 | `PUT` | `/vehicles/{id}` | Update a vehicle | `200` |
 | `PATCH` | `/vehicles/{id}/activation` | Activate or deactivate a vehicle | `200` |
 | `DELETE` | `/vehicles/{id}` | Soft-delete an idle vehicle | `204` |
@@ -224,7 +225,9 @@ Errors use this response body:
 | `POST` | `/tickets/{id}/interventions` | Record an inspection, repair, or battery replacement on an assigned ticket | `201` |
 | `PATCH` | `/tickets/{id}/assign` | Assign an open ticket to an active technician in the same municipality | `200` |
 | `PATCH` | `/tickets/{id}/status` | Advance a ticket to the next status in the repair workflow | `200` |
-| `GET` | `/notifications` | List the current fleet operator's in-app maintenance deadline notifications | `200` |
+| `GET` | `/notifications` | List the current user's in-app notifications with optional unread filter and paging | `200` |
+| `PATCH` | `/notifications/{id}/read` | Mark one of the current user's notifications as read | `204` |
+| `GET` | `/notifications/maintenance` | List the current fleet operator's in-app maintenance deadline notifications | `200` |
 
 ## Hubs
 
@@ -406,9 +409,9 @@ session that includes the caller's user identity, so team restrictions can be
 applied. The municipality and user are read from the session.
 
 Only vehicles that are active, not soft-deleted, have status `AVAILABLE`, are
-not pending maintenance, and whose battery is at or above the municipality's
-minimum reservation battery are returned. Vehicle types restricted for the
-caller's team are excluded. Results are ordered by `uniqueSerial`.
+not pending maintenance, have no active telemetry fault, and whose battery is
+at or above the municipality's minimum reservation battery are returned.
+Vehicle types restricted for the caller's team are excluded. Results are ordered by `uniqueSerial`.
 
 Optional query parameters:
 - `typeId` narrows the result to one vehicle type in the caller's municipality.
@@ -514,8 +517,9 @@ Request body:
 ```
 
 Only bookable vehicles at the hub are considered: active, not soft-deleted,
-status `AVAILABLE`, not pending maintenance, with a battery level at or above
-the municipality's minimum reservation battery and with a vehicle type that is
+status `AVAILABLE`, not pending maintenance, without an active telemetry fault,
+with a battery level at or above the municipality's minimum reservation battery
+and with a vehicle type that is
 not restricted for the caller's team. A bookable vehicle is suggested when its
 type `maxLoad` is greater than or equal to `loadKg` and its type `autonomy` is
 greater than or equal to `distanceKm` (both expressed in the request units,
@@ -929,6 +933,51 @@ booked periods are merged. Soft-deleted or foreign-municipality vehicles return
 }
 ```
 
+### View a vehicle's availability log
+
+`GET /vehicles/{id}/availability-log` returns the automatic availability
+blocks and recoveries recorded for a vehicle in chronological order. It requires
+a `FLEET_OPERATOR` session for the vehicle's municipality.
+
+| Query parameter | Description |
+| --- | --- |
+| `page` | Zero-based page number; default `0` |
+| `size` | Page size from `1` to `100`; default `20` |
+
+Entries are ordered by `occurredAt` ascending and then by event `id` ascending,
+so events recorded at the same timestamp keep a stable order across pages.
+Automatic blocks include the reason, such as insufficient battery, an active
+fault, or an open maintenance ticket. Recovery entries have `toStatus` set to
+`AVAILABLE`.
+
+```json
+{
+  "content": [
+    {
+      "id": 1,
+      "fromStatus": "AVAILABLE",
+      "toStatus": "UNAVAILABLE",
+      "reason": "Vehicle unavailable: insufficient battery",
+      "occurredAt": "2026-01-01T08:00:00Z"
+    },
+    {
+      "id": 2,
+      "fromStatus": "UNAVAILABLE",
+      "toStatus": "AVAILABLE",
+      "reason": "Telemetry BATTERY",
+      "occurredAt": "2026-01-01T09:00:00Z"
+    }
+  ],
+  "page": 0,
+  "size": 20,
+  "totalElements": 2,
+  "totalPages": 1
+}
+```
+
+Unknown vehicles and vehicles from another municipality return `404`. The log
+remains available for soft-deleted vehicles.
+
 ### Delete a vehicle
 
 `DELETE /vehicles/{id}` sets `deleted = true` without removing the row or its
@@ -968,9 +1017,9 @@ allowed; overlapping reservations for the same vehicle return `409`.
 The initial municipal defaults are a maximum duration of 120 minutes, minimum
 battery of 25%, and a 15-minute pickup window. The reservation stores a snapshot
 of these values. Deactivated vehicles, vehicles in `MAINTENANCE`, low-battery
-vehicles, vehicle types restricted for the user's team, and periods exceeding
-the configured maximum return `422` with the violated rule in
-`fieldErrors.reason`.
+vehicles, vehicles with an active telemetry fault or another pending availability
+block, vehicle types restricted for the user's team, and periods exceeding the
+configured maximum return `422` with the violated rule in `fieldErrors.reason`.
 Battery eligibility uses the latest `battery_level` received from the simulator
 over MQTT, not the vehicle's configured battery capacity. A vehicle without a
 simulator battery reading cannot be reserved.
@@ -1571,8 +1620,51 @@ described above.
 
 The deadline monitor creates an in-app notification once when an open ticket
 enters its 24-hour deadline window and once when it becomes overdue. Closed
-tickets are ignored. `GET /notifications` returns the authenticated operator's
-notifications, newest first; each notification includes the ticket ID, alert type,
-message, and signed remaining seconds.
+tickets are ignored. `GET /notifications/maintenance` returns the authenticated
+operator's maintenance notifications, newest first; each notification includes
+the ticket ID, alert type, message, and signed remaining seconds.
 Automatic fault tickets also create a `TICKET_CREATED` notification for each
 active fleet operator in the vehicle's municipality.
+
+## Notifications
+
+`GET /notifications` returns the current user's in-app notifications, newest
+first. Notifications are private to their recipient; the current user's identity
+is read from the session.
+
+| Query parameter | Description |
+| --- | --- |
+| `unread` | Optional; `true` returns only unread notifications, default `false` |
+| `page` | Zero-based page number; default `0` |
+| `size` | Page size from `1` to `100`; default `20` |
+
+Entries are ordered by `createdAt` descending and then by notification `id`
+descending, so notifications created at the same time keep a stable order across
+pages. Each entry includes its type, reference, read state, and creation time.
+Vehicle fault notifications use type `VEHICLE_FAULT` and the vehicle serial as
+their reference.
+
+`PATCH /notifications/{id}/read` marks one of the current user's notifications
+as read and returns `204 No Content`. Repeating the request for an already read
+notification also returns `204`. An unknown notification returns `404`, while
+a notification owned by another user returns `403` and is not changed.
+
+```json
+{
+  "content": [
+    {
+      "id": 7,
+      "type": "VEHICLE_FAULT",
+      "reference": "MT-EB-01",
+      "read": false,
+      "createdAt": "2026-01-01T09:00:00Z"
+    }
+  ],
+  "page": 0,
+  "size": 20,
+  "totalElements": 1,
+  "totalPages": 1
+}
+```
+
+Missing or invalid paging parameters return `400`.
