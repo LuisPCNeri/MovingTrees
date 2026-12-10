@@ -130,6 +130,11 @@ jobs:
           echo "::error::Could not download the Maven distribution after 3 attempts."
           exit 1
       - run: ./mvnw --batch-mode --no-transfer-progress verify
+      - name: Analyze with SonarCloud
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: ./mvnw --batch-mode --no-transfer-progress sonar:sonar
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4
