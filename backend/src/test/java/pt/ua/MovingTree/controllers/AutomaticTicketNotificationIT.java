@@ -65,7 +65,7 @@ class AutomaticTicketNotificationIT extends PostgresIntegrationTest {
 
         var ticket = ticketService.createFromFault(vehicle, event).orElseThrow();
 
-        mockMvc.perform(get("/notifications").session(operatorSession(fixture)))
+        mockMvc.perform(get("/notifications/maintenance").session(operatorSession(fixture)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].ticketId").value(ticket.getId()))
                 .andExpect(jsonPath("$[0].type").value("TICKET_CREATED"))
