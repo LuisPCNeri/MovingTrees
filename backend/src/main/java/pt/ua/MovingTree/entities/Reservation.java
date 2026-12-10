@@ -107,6 +107,14 @@ public class Reservation {
         this.status = ReservationStatus.IN_PROGRESS;
     }
 
+    public void recordDepositCharge(BigDecimal amount) {
+        this.depositCharge = amount;
+    }
+
+    public void recordOvertimeCharge(BigDecimal amount) {
+        this.overtimeCharge = amount;
+    }
+
     public void cancel() {
         this.status = ReservationStatus.CANCELLED;
     }
