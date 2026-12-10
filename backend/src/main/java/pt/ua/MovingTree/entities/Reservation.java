@@ -103,6 +103,10 @@ public class Reservation {
         this.status = ReservationStatus.COMPLETED;
     }
 
+    public void startTrip() {
+        this.status = ReservationStatus.IN_PROGRESS;
+    }
+
     public void cancel() {
         this.status = ReservationStatus.CANCELLED;
     }

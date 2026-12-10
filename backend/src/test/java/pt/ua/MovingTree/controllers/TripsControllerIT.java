@@ -2,6 +2,7 @@ package pt.ua.MovingTree.controllers;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -9,6 +10,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.UUID;
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,6 +18,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import pt.ua.MovingTree.security.HttpSessionCallerContext;
 import pt.ua.MovingTree.support.PostgresIntegrationTest;
@@ -29,6 +32,35 @@ class TripsControllerIT extends PostgresIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Test
+    @DisplayName("Starting a valid reservation creates a trip and puts its vehicle in use")
+    @Requirement("MT-39")
+    void startsReservationAsTripAndMarksVehicleInUse() throws Exception {
+        Fixture fixture = fixture();
+        long vehicleId = fixture.firstVehicleId();
+        jdbc.update("update vehicle set status = 'RESERVED' where id = ?", vehicleId);
+        Instant now = Instant.now();
+        long reservationId = jdbc.queryForObject("""
+                insert into reservation (
+                    municipality_id, vehicle_id, user_id, team_id, start_at, end_at, status,
+                    max_duration_minutes_snapshot, min_battery_percent_snapshot, pickup_window_minutes_snapshot
+                ) values (?, ?, ?, ?, ?, ?, 'CONFIRMED', 120, 25, 15) returning id
+                """, Long.class, fixture.municipalityId(), vehicleId, fixture.callerId(), fixture.teamId(),
+                java.sql.Timestamp.from(now.minusSeconds(60)), java.sql.Timestamp.from(now.plusSeconds(3600)));
+
+        mockMvc.perform(post("/trips").session(session(fixture))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reservationId\":" + reservationId + "}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.originHubId").value(fixture.firstHubId()));
+
+        assertEquals("IN_USE", jdbc.queryForObject(
+                "select status from vehicle where id = ?", String.class, vehicleId));
+        assertEquals(1, jdbc.queryForObject(
+                "select count(*) from trip where reservation_id = ?", Integer.class, reservationId));
+    }
 
     @Test
     @DisplayName("Returns only the caller's trips with status, hub, period, and page filters")
