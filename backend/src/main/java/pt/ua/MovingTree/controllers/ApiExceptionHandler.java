@@ -51,6 +51,7 @@ import pt.ua.MovingTree.exceptions.TripConflictException;
 import pt.ua.MovingTree.exceptions.MunicipalityNotFoundException;
 import pt.ua.MovingTree.exceptions.InvalidMunicipalRulesException;
 import pt.ua.MovingTree.exceptions.InvalidDashboardPeriodException;
+import pt.ua.MovingTree.exceptions.DashboardAlertNotFoundException;
 import pt.ua.MovingTree.exceptions.TicketPhotoNotFoundException;
 import pt.ua.MovingTree.exceptions.TicketPhotoStorageException;
 import pt.ua.MovingTree.exceptions.TicketPhotoTooLargeException;
@@ -174,6 +175,7 @@ public class ApiExceptionHandler {
         MaintenanceTicketNotFoundException.class,
         NotificationNotFoundException.class,
         PaymentMovementNotFoundException.class,
+        DashboardAlertNotFoundException.class,
         TechnicianNotFoundException.class,
         TicketPhotoNotFoundException.class
     })
