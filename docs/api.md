@@ -198,8 +198,8 @@ Errors use this response body:
 | `PUT` | `/users/{id}` | Update a user's role and/or team | `200` |
 | `PATCH` | `/users/{id}/status` | Activate or deactivate a user | `200` |
 | `GET` | `/teams` | List the municipality's teams | `200` |
-| `GET` | `/municipalities/me/payment-config` | Read municipal deposit and overtime configuration | `200` |
-| `PUT` | `/municipalities/me/payment-config` | Update municipal deposit and overtime configuration | `200` |
+| `GET` | `/payments` | List municipal payment movements, optionally filtered by team and period | `200` |
+| `GET` | `/payments/{id}` | View a payment movement in the caller's municipality | `200` |
 | `GET` | `/municipalities/me/payment-config` | Read municipal deposit and overtime configuration | `200` |
 | `PUT` | `/municipalities/me/payment-config` | Update municipal deposit and overtime configuration | `200` |
 | `POST` | `/recommendations` | Recommend vehicles at a hub for a load and distance | `200` |
@@ -1478,6 +1478,47 @@ the session role `MUNICIPAL_ADMINISTRATOR`.
   }
 ]
 ```
+
+## Payment history
+
+`GET /payments` lists ledger movements for the authenticated municipal
+administrator's municipality. `GET /payments/{id}` returns one movement and
+returns `404` when the ID does not exist in that municipality. Both endpoints
+require a `MUNICIPAL_ADMINISTRATOR` session; municipality IDs are never accepted
+from request parameters.
+
+The list supports these query parameters:
+
+| Query parameter | Description |
+| --- | --- |
+| `teamId` | Optional positive team ID; a team outside the caller's municipality produces no matches |
+| `from` | Optional ISO-8601 instant, inclusive; defaults to the start of the ledger timeline |
+| `to` | Optional ISO-8601 instant, exclusive; defaults to the end of the ledger timeline |
+| `page` | Zero-based page number; default `0` |
+| `size` | Page size from `1` to `100`; default `20` |
+
+When both bounds are provided, `from` must be earlier than `to`; otherwise the
+API returns `400`. The list uses the standard paged response shape. Each list
+item and detail response has this shape:
+
+```json
+{
+  "id": 17,
+  "teamId": 3,
+  "teamName": "Parks and Gardens",
+  "workerId": 8,
+  "workerName": "Paulo Silva",
+  "vehicleId": 12,
+  "vehicleSerial": "MT-EB-12",
+  "date": "2026-03-10T12:30:00Z",
+  "type": "OVERTIME_CHARGE",
+  "amount": 2.50,
+  "testTransaction": true
+}
+```
+
+`testTransaction: true` identifies a test ledger entry. It has no real
+monetary effect; this backend does not connect to a real payment provider.
 
 ## Municipal payment configuration
 
