@@ -199,6 +199,8 @@ Errors use this response body:
 | `GET` | `/teams` | List the municipality's teams | `200` |
 | `GET` | `/municipalities/me/payment-config` | Read municipal deposit and overtime configuration | `200` |
 | `PUT` | `/municipalities/me/payment-config` | Update municipal deposit and overtime configuration | `200` |
+| `GET` | `/municipalities/me/payment-config` | Read municipal deposit and overtime configuration | `200` |
+| `PUT` | `/municipalities/me/payment-config` | Update municipal deposit and overtime configuration | `200` |
 | `POST` | `/recommendations` | Recommend vehicles at a hub for a load and distance | `200` |
 | `POST` | `/reservations` | Create a scheduled reservation | `201` |
 | `POST` | `/reservations/immediate` | Start an immediate use reservation | `201` |
@@ -1444,10 +1446,23 @@ must be non-negative.
 }
 ```
 
-Changing configuration affects new deposit holds immediately. The overtime rate
-and maximum duration in effect when a trip closes are captured in its ledger
-entries. All transactions are marked as test transactions; no real payment
-provider or money-transfer path is used.
+The response and request contain non-negative `depositAmount` and
+`overtimeRatePerMinute` values in EUR. Both default to zero. Configuration
+changes affect reservations created afterwards; at trip close the current
+municipal overtime rate and maximum trip duration are used.
+
+Every team has a payment account whose balance is derived from its ledger
+entries. Ledger entries identify the municipality, team account, worker,
+vehicle, type, signed amount, and an immutable rule snapshot. Deposit holds and
+overtime charges are positive debits; deposit releases are negative credits.
+Every entry has `testTransaction: true`. The adapter only records test ledger
+entries; there is no real payment provider or money-transfer path.
+
+Creating a scheduled reservation or immediate use records a deposit hold using
+the current deposit setting in the same transaction. If the payment adapter
+fails, the reservation creation rolls back. Closing a trip releases the held
+deposit and charges overtime per whole minute beyond the municipality's current
+maximum trip duration. No overtime entry is created when there is no overtime.
 
 ## Maintenance tickets
 
