@@ -8,9 +8,11 @@ import pt.ua.MovingTree.dtos.AdvanceMaintenanceTicketStatusRequest;
 import pt.ua.MovingTree.dtos.MaintenanceTicketResponse;
 import pt.ua.MovingTree.entities.AppUser;
 import pt.ua.MovingTree.entities.MaintenanceTicket;
+import pt.ua.MovingTree.entities.Vehicle;
 import pt.ua.MovingTree.enums.AppUserRole;
 import pt.ua.MovingTree.enums.AppUserStatus;
 import pt.ua.MovingTree.enums.MaintenanceTicketEventType;
+import pt.ua.MovingTree.enums.MaintenanceTicketStatus;
 import pt.ua.MovingTree.exceptions.ForbiddenOperationException;
 import pt.ua.MovingTree.exceptions.MaintenanceTicketConflictException;
 import pt.ua.MovingTree.exceptions.MaintenanceTicketNotFoundException;
@@ -25,6 +27,7 @@ public class MaintenanceTicketStatusService {
     private final AppUserRepository userRepository;
     private final MaintenanceTicketHistoryService historyService;
     private final MaintenanceTicketOperatorAccessService operatorAccessService;
+    private final VehicleLifecycleService vehicleLifecycleService;
     private final CallerContext callerContext;
     private final Clock clock;
 
@@ -33,12 +36,14 @@ public class MaintenanceTicketStatusService {
             AppUserRepository userRepository,
             MaintenanceTicketHistoryService historyService,
             MaintenanceTicketOperatorAccessService operatorAccessService,
+            VehicleLifecycleService vehicleLifecycleService,
             CallerContext callerContext,
             Clock clock) {
         this.ticketRepository = ticketRepository;
         this.userRepository = userRepository;
         this.historyService = historyService;
         this.operatorAccessService = operatorAccessService;
+        this.vehicleLifecycleService = vehicleLifecycleService;
         this.callerContext = callerContext;
         this.clock = clock;
     }
@@ -73,7 +78,27 @@ public class MaintenanceTicketStatusService {
                 request.status(),
                 null,
                 null);
+        if (request.status() == MaintenanceTicketStatus.CLOSED) {
+            restoreVehicleAvailabilityIfUnblocked(saved);
+        }
         return MaintenanceTicketResponse.from(saved);
+    }
+
+    private void restoreVehicleAvailabilityIfUnblocked(MaintenanceTicket ticket) {
+        Vehicle vehicle = ticket.getVehicle();
+        if (!vehicle.isActive()
+                || hasInsufficientBattery(vehicle)
+                || ticketRepository.existsByVehicle_IdAndStatusNot(
+                        vehicle.getId(), MaintenanceTicketStatus.CLOSED)) {
+            return;
+        }
+        vehicleLifecycleService.restoreAvailability(vehicle, "Maintenance ticket closed");
+    }
+
+    private boolean hasInsufficientBattery(Vehicle vehicle) {
+        Double batteryPercent = vehicle.getBatteryPercent();
+        Integer minimumPercent = vehicle.getMunicipality().getMinReservationBatteryPercent();
+        return batteryPercent == null || minimumPercent == null || batteryPercent < minimumPercent;
     }
 
     private AppUser requireAssignedTechnician(MaintenanceTicket ticket, Long municipalityId) {
