@@ -20,12 +20,14 @@ import pt.ua.MovingTree.dtos.VehicleResponse;
 import pt.ua.MovingTree.dtos.PagedResponse;
 import pt.ua.MovingTree.dtos.UpdateVehicleActivationRequest;
 import pt.ua.MovingTree.dtos.UpdateVehicleRequest;
+import pt.ua.MovingTree.dtos.VehicleAvailabilityLogResponse;
 import pt.ua.MovingTree.dtos.VehicleAvailabilityResponse;
 import pt.ua.MovingTree.dtos.VehicleStatusHistoryResponse;
 import pt.ua.MovingTree.dtos.TelemetryHistoryResponse;
 import pt.ua.MovingTree.dtos.TransferVehicleRequest;
 import pt.ua.MovingTree.enums.TelemetryEventType;
 import pt.ua.MovingTree.enums.VehicleStatus;
+import pt.ua.MovingTree.services.VehicleAvailabilityLogService;
 import pt.ua.MovingTree.services.VehicleAvailabilityService;
 import pt.ua.MovingTree.services.VehicleMaintenanceHistoryService;
 import pt.ua.MovingTree.services.VehicleService;
@@ -38,6 +40,7 @@ public class VehiclesController {
     private final VehicleService vehicleService;
     private final VehicleStatusHistoryService statusHistoryService;
     private final VehicleAvailabilityService availabilityService;
+    private final VehicleAvailabilityLogService availabilityLogService;
     private final VehicleMaintenanceHistoryService maintenanceHistoryService;
     private final TelemetryHistoryService telemetryHistoryService;
 
@@ -45,11 +48,13 @@ public class VehiclesController {
             VehicleService vehicleService,
             VehicleStatusHistoryService statusHistoryService,
             VehicleAvailabilityService availabilityService,
+            VehicleAvailabilityLogService availabilityLogService,
             VehicleMaintenanceHistoryService maintenanceHistoryService,
             TelemetryHistoryService telemetryHistoryService) {
         this.vehicleService = vehicleService;
         this.statusHistoryService = statusHistoryService;
         this.availabilityService = availabilityService;
+        this.availabilityLogService = availabilityLogService;
         this.maintenanceHistoryService = maintenanceHistoryService;
         this.telemetryHistoryService = telemetryHistoryService;
     }
@@ -108,6 +113,14 @@ public class VehiclesController {
             @RequestParam Instant from,
             @RequestParam Instant to) {
         return availabilityService.getAvailability(id, from, to);
+    }
+
+    @GetMapping("/{id}/availability-log")
+    public PagedResponse<VehicleAvailabilityLogResponse> availabilityLog(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return availabilityLogService.list(id, page, size);
     }
 
     @PutMapping("/{id}")
