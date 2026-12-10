@@ -6,7 +6,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -33,7 +32,6 @@ class NotificationReadIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Marks a notification read, decreases the unread count, and is idempotent")
-    @Requirement("MT-180")
     void marksNotificationReadAndDecreasesUnreadCount() throws Exception {
         Fixture fixture = fixture("notification-read");
         long notificationId = insertNotification(
@@ -75,7 +73,6 @@ class NotificationReadIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Returns 403 and leaves another user's notification unread")
-    @Requirement("MT-180")
     void rejectsNotificationOwnedByAnotherUser() throws Exception {
         Fixture fixture = fixture("notification-read-forbidden");
         long notificationId = insertNotification(
@@ -92,7 +89,6 @@ class NotificationReadIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Returns 404 for an unknown notification")
-    @Requirement("MT-180")
     void returnsNotFoundForUnknownNotification() throws Exception {
         Fixture fixture = fixture("notification-read-not-found");
 

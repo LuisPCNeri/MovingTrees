@@ -8,7 +8,6 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -35,7 +34,6 @@ class NotificationReadServiceTest {
 
     @Test
     @DisplayName("Marks the current user's unread notification as read")
-    @Requirement("MT-180")
     void marksNotificationAsRead() {
         when(callerGuard.requireCallerUserId()).thenReturn(7L);
         Notification notification = notification(2L, 7L, false);
@@ -49,7 +47,6 @@ class NotificationReadServiceTest {
 
     @Test
     @DisplayName("Marking an already read notification is idempotent")
-    @Requirement("MT-180")
     void markingAlreadyReadNotificationIsIdempotent() {
         when(callerGuard.requireCallerUserId()).thenReturn(7L);
         Notification notification = notification(2L, 7L, true);
@@ -64,7 +61,6 @@ class NotificationReadServiceTest {
 
     @Test
     @DisplayName("Rejects a notification owned by another user")
-    @Requirement("MT-180")
     void rejectsNotificationOwnedByAnotherUser() {
         when(callerGuard.requireCallerUserId()).thenReturn(7L);
         Notification notification = notification(2L, 8L, false);
@@ -77,7 +73,6 @@ class NotificationReadServiceTest {
 
     @Test
     @DisplayName("Rejects an unknown notification")
-    @Requirement("MT-180")
     void rejectsUnknownNotification() {
         when(callerGuard.requireCallerUserId()).thenReturn(7L);
         when(notificationRepository.findById(2L)).thenReturn(Optional.empty());

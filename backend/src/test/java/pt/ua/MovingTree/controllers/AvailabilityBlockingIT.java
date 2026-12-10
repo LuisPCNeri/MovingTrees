@@ -157,7 +157,6 @@ class AvailabilityBlockingIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Availability log endpoint matches the automatic block and recovery events")
-    @Requirement("MT-45")
     void availabilityLogMatchesAutomaticBlockAndRecoveryEvents() throws Exception {
         Fixture fixture = fixture("availability-log-events");
         Instant eventTime = Instant.now().minusSeconds(10).truncatedTo(ChronoUnit.MICROS);

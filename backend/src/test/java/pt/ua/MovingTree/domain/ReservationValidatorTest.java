@@ -32,7 +32,7 @@ class ReservationValidatorTest {
 
     @Test
     @DisplayName("Rejects a vehicle with pending maintenance")
-    @Requirement("MT-37")
+    @Requirement({"MT-37", "MT-45"})
     void rejectsPendingMaintenance() {
         ReservationRuleViolationException exception = assertThrows(
                 ReservationRuleViolationException.class,

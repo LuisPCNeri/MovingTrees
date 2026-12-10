@@ -7,7 +7,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
@@ -46,7 +45,6 @@ class VehicleAvailabilityLogServiceTest {
 
     @Test
     @DisplayName("Returns availability entries in repository chronological order")
-    @Requirement("MT-45")
     void returnsAvailabilityEntriesInChronologicalOrder() {
         when(callerGuard.requireFleetOperator()).thenReturn(10L);
         when(vehicleRepository.existsByIdAndMunicipality_Id(7L, 10L)).thenReturn(true);

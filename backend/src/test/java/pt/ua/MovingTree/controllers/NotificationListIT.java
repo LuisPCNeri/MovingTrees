@@ -4,7 +4,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -31,7 +30,6 @@ class NotificationListIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Returns only the current user's notifications and applies the unread filter")
-    @Requirement("MT-180")
     void returnsOnlyCurrentUsersNotificationsWithUnreadFilter() throws Exception {
         Fixture fixture = fixture("notification-list");
         long unreadId = insertNotification(fixture.operatorId(), "VEHICLE_FAULT",

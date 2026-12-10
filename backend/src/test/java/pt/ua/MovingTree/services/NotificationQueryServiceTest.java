@@ -9,7 +9,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
@@ -43,7 +42,6 @@ class NotificationQueryServiceTest {
 
     @Test
     @DisplayName("Returns only unread notifications for the current user when unread filter is enabled")
-    @Requirement("MT-180")
     void returnsOnlyUnreadNotificationsWhenFilterEnabled() {
         when(callerGuard.requireCallerUserId()).thenReturn(7L);
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
@@ -65,7 +63,6 @@ class NotificationQueryServiceTest {
 
     @Test
     @DisplayName("Returns all notifications for the current user when unread filter is disabled")
-    @Requirement("MT-180")
     void returnsAllNotificationsWhenFilterDisabled() {
         when(callerGuard.requireCallerUserId()).thenReturn(7L);
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
