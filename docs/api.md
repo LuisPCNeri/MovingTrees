@@ -211,6 +211,7 @@ Errors use this response body:
 | `GET` | `/tickets/{id}` | View ticket details and its chronological history | `200` |
 | `GET` | `/tickets/{id}/photo` | View a ticket photo as an operator or assigned technician | `200` |
 | `GET` | `/technicians` | List active technicians in the operator's municipality for assignment | `200` |
+| `GET` | `/technician/tickets` | List the signed-in technician's open assigned tickets ordered by urgency and deadline | `200` |
 | `PATCH` | `/tickets/{id}/assign` | Assign an open ticket to an active technician in the same municipality | `200` |
 | `PATCH` | `/tickets/{id}/status` | Advance a ticket to the next status in the repair workflow | `200` |
 | `GET` | `/notifications` | List the current fleet operator's in-app maintenance deadline notifications | `200` |
@@ -1459,6 +1460,12 @@ returns `404 Not Found`.
 
 `GET /technicians` is available to fleet operators and returns active
 `FIELD_TECHNICIAN` users from their municipality, ordered by name.
+
+`GET /technician/tickets` is available to a signed-in `FIELD_TECHNICIAN` and
+returns the tickets assigned to that caller in their municipality. Closed tickets
+are excluded. Results are ordered by urgency (`CRITICAL`, `HIGH`, `MEDIUM`,
+`LOW`), then by repair deadline and ticket ID. Each entry includes the fault
+type, vehicle ID and serial, and the vehicle's current hub ID and name.
 
 `PATCH /tickets/{id}/status` accepts `IN_PROGRESS`, `RESOLVED`, or `CLOSED` as
 the next status. Only sequential transitions are allowed. The fleet operator
