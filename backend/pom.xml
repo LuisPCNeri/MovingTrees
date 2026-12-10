@@ -33,9 +33,6 @@
         <wiremock.version>3.10.0</wiremock.version>
         <playwright.version>1.49.0</playwright.version>
         <!-- TODO NEED TO CHANGE PROJECT KEY -->
-        <sonar.projectKey>your-project-key</sonar.projectKey>
-        <sonar.organization>your-org</sonar.organization>
-        <sonar.host.url>https://sonarcloud.io</sonar.host.url>
 	</properties>
 	<dependencies>
 		<dependency>
