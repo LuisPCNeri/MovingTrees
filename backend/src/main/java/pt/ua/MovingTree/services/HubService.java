@@ -30,18 +30,21 @@ public class HubService {
     private final VehicleRepository vehicleRepository;
     private final OccupancyAlertRepository occupancyAlertRepository;
     private final CallerGuard callerGuard;
+    private final MunicipalRulesService municipalRulesService;
 
     public HubService(
             HubRepository hubRepository,
             MunicipalityRepository municipalityRepository,
             VehicleRepository vehicleRepository,
             OccupancyAlertRepository occupancyAlertRepository,
-            CallerGuard callerGuard) {
+            CallerGuard callerGuard,
+            MunicipalRulesService municipalRulesService) {
         this.hubRepository = hubRepository;
         this.municipalityRepository = municipalityRepository;
         this.vehicleRepository = vehicleRepository;
         this.occupancyAlertRepository = occupancyAlertRepository;
         this.callerGuard = callerGuard;
+        this.municipalRulesService = municipalRulesService;
     }
 
     public HubResponse register(CreateHubRequest request) {
@@ -52,6 +55,8 @@ public class HubService {
         Municipality municipality = municipalityRepository.getReferenceById(municipalityId);
         Hub hub = new Hub(
                 municipality, request.name(), request.latitude(), request.longitude(), request.greenSpace());
+        var rules = municipalRulesService.currentNow(municipalityId);
+        hub.updateOccupancyLimits(rules.getHubMinimumOccupancy(), rules.getHubMaximumOccupancy());
         Hub saved = hubRepository.save(hub);
         return HubResponse.from(saved, hubRepository.countVehiclesByHubId(saved.getId()));
     }

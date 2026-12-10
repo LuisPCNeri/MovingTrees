@@ -60,6 +60,7 @@ public class ReservationService {
     private final BatteryTelemetryStore batteryTelemetryStore;
     private final ReservationStatusHistoryService statusHistoryService;
     private final TripPaymentProcessor paymentProcessor;
+    private final MunicipalRulesService municipalRulesService;
     private final Clock clock;
 
     public ReservationService(
@@ -76,6 +77,7 @@ public class ReservationService {
             BatteryTelemetryStore batteryTelemetryStore,
             ReservationStatusHistoryService statusHistoryService,
             TripPaymentProcessor paymentProcessor,
+            MunicipalRulesService municipalRulesService,
             Clock clock) {
         this.reservationRepository = reservationRepository;
         this.vehicleRepository = vehicleRepository;
@@ -90,6 +92,7 @@ public class ReservationService {
         this.batteryTelemetryStore = batteryTelemetryStore;
         this.statusHistoryService = statusHistoryService;
         this.paymentProcessor = paymentProcessor;
+        this.municipalRulesService = municipalRulesService;
         this.clock = clock;
     }
 
@@ -203,11 +206,11 @@ public class ReservationService {
             lifecycleScheduler.synchronize(period.startAt());
         }
         var municipality = vehicle.getMunicipality();
+        var rules = municipalRulesService.current(municipalityId, clock.instant());
         boolean restricted = restrictionRepository.isRestricted(
-                municipalityId, user.getTeam().getId(), vehicle.getVehicleType().getId());
-        int maxDurationMinutes = municipality.getMaxReservationDurationMinutes();
-        int minBatteryPercent = municipality.getMinReservationBatteryPercent();
-        int pickupWindowMinutes = municipality.getReservationPickupWindowMinutes();
+                municipalityId, user.getTeam().getId(), vehicle.getVehicleType().getId(), rules.getId());
+        int maxDurationMinutes = rules.getMaxTripDurationMinutes();
+        int minBatteryPercent = rules.getMinimumBatteryPercent();
 
         Double batteryPercent = batteryTelemetryStore
                 .latest(municipality.getName(), vehicle.getUniqueSerial())
@@ -245,9 +248,8 @@ public class ReservationService {
                 user.getTeam(),
                 period.startAt(),
                 period.endAt(),
-                maxDurationMinutes,
-                minBatteryPercent,
-                pickupWindowMinutes);
+                rules,
+                rules.snapshot(municipalRulesService.restrictions(rules)));
         Reservation saved;
         try {
             saved = reservationRepository.saveAndFlush(reservation);
