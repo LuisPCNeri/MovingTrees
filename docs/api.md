@@ -213,6 +213,7 @@ Errors use this response body:
 | `GET` | `/tickets/{id}/photo` | View a ticket photo as an operator or assigned technician | `200` |
 | `GET` | `/technicians` | List active technicians in the operator's municipality for assignment | `200` |
 | `GET` | `/technician/tickets` | List the signed-in technician's open assigned tickets ordered by urgency and deadline | `200` |
+| `GET` | `/tickets/{id}/interventions` | List a ticket's interventions in chronological order | `200` |
 | `POST` | `/tickets/{id}/interventions` | Record an inspection, repair, or battery replacement on an assigned ticket | `201` |
 | `PATCH` | `/tickets/{id}/assign` | Assign an open ticket to an active technician in the same municipality | `200` |
 | `PATCH` | `/tickets/{id}/status` | Advance a ticket to the next status in the repair workflow | `200` |
@@ -1480,6 +1481,12 @@ returns the tickets assigned to that caller in their municipality. Closed ticket
 are excluded. Results are ordered by urgency (`CRITICAL`, `HIGH`, `MEDIUM`,
 `LOW`), then by repair deadline and ticket ID. Each entry includes the fault
 type, vehicle ID and serial, and the vehicle's current hub ID and name.
+
+`GET /tickets/{id}/interventions` lists the interventions recorded for a ticket
+in chronological order, then by intervention ID. It is available to the active
+fleet operator in the ticket's municipality and to the active technician assigned
+to that ticket. A ticket outside the caller's municipality returns `404`;
+callers without access or technicians not assigned to the ticket receive `403`.
 
 `POST /tickets/{id}/interventions` records work performed on an assigned ticket.
 Only the active `FIELD_TECHNICIAN` assigned to the ticket may call it. The
