@@ -63,6 +63,26 @@ class TripsControllerIT extends PostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("Rejects viewing another worker's trip")
+    @Requirement("MT-39")
+    void deniesTripDetailsToAnotherWorker() throws Exception {
+        Fixture fixture = fixture();
+        long reservationId = trip(fixture, fixture.otherUserId(), fixture.secondVehicleId(),
+                "COMPLETED", "2030-01-05T10:00:00Z");
+        long tripId = jdbc.queryForObject("""
+                insert into trip (
+                    municipality_id, reservation_id, vehicle_id, user_id, origin_hub_id,
+                    started_at, ended_at, distance_km, status
+                ) values (?, ?, ?, ?, ?, '2030-01-05T10:00:00Z', '2030-01-05T11:00:00Z', 0, 'PAST')
+                returning id
+                """, Long.class, fixture.municipalityId(), reservationId, fixture.secondVehicleId(),
+                fixture.otherUserId(), fixture.secondHubId());
+
+        mockMvc.perform(get("/trips/{id}", tripId).session(session(fixture)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     @DisplayName("Returns only the caller's trips with status, hub, period, and page filters")
     void listsOnlyCallersTripsAndAppliesFilters() throws Exception {
         Fixture fixture = fixture();
