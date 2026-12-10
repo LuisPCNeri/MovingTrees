@@ -155,6 +155,32 @@ class AvailabilityBlockingIT extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.status").value("CONFIRMED"));
     }
 
+    @Test
+    @DisplayName("Availability log endpoint matches the automatic block and recovery events")
+    @Requirement("MT-45")
+    void availabilityLogMatchesAutomaticBlockAndRecoveryEvents() throws Exception {
+        Fixture fixture = fixture("availability-log-events");
+        Instant eventTime = Instant.now().minusSeconds(10).truncatedTo(ChronoUnit.MICROS);
+        assertTrue(processor.accept(battery(fixture, 18.0, eventTime)));
+        assertTrue(processor.accept(battery(fixture, 60.0, eventTime.plusSeconds(5))));
+
+        List<Map<String, Object>> events = availabilityHistory(fixture.vehicleId());
+        assertEquals(2, events.size());
+        mockMvc.perform(get("/vehicles/{id}/availability-log", fixture.vehicleId())
+                        .session(operatorSession(fixture)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(events.size()))
+                .andExpect(jsonPath("$.content.length()").value(events.size()))
+                .andExpect(jsonPath("$.content[0].fromStatus").value(events.getFirst().get("from_status")))
+                .andExpect(jsonPath("$.content[0].toStatus").value(events.getFirst().get("to_status")))
+                .andExpect(jsonPath("$.content[0].reason").value(events.getFirst().get("reason")))
+                .andExpect(jsonPath("$.content[0].occurredAt").isString())
+                .andExpect(jsonPath("$.content[1].fromStatus").value(events.getLast().get("from_status")))
+                .andExpect(jsonPath("$.content[1].toStatus").value(events.getLast().get("to_status")))
+                .andExpect(jsonPath("$.content[1].reason").value(events.getLast().get("reason")))
+                .andExpect(jsonPath("$.content[1].occurredAt").isString());
+    }
+
     private TelemetryEvent battery(Fixture fixture, double level, Instant eventTime) {
         return new TelemetryEvent(
                 fixture.municipalityName(),

@@ -20,11 +20,14 @@ import org.springframework.test.web.servlet.MockMvc;
 import pt.ua.MovingTree.dtos.BookedIntervalResponse;
 import pt.ua.MovingTree.dtos.MaintenanceInterventionResponse;
 import pt.ua.MovingTree.dtos.PagedResponse;
+import pt.ua.MovingTree.dtos.VehicleAvailabilityLogResponse;
 import pt.ua.MovingTree.dtos.VehicleAvailabilityResponse;
+import pt.ua.MovingTree.enums.AvailabilityStatus;
 import pt.ua.MovingTree.enums.MaintenanceInterventionType;
 import pt.ua.MovingTree.exceptions.ForbiddenOperationException;
 import pt.ua.MovingTree.exceptions.InvalidReservationPeriodException;
 import pt.ua.MovingTree.exceptions.VehicleNotFoundException;
+import pt.ua.MovingTree.services.VehicleAvailabilityLogService;
 import pt.ua.MovingTree.services.VehicleAvailabilityService;
 import pt.ua.MovingTree.services.VehicleMaintenanceHistoryService;
 import pt.ua.MovingTree.services.VehicleService;
@@ -48,9 +51,42 @@ class VehiclesControllerTest {
     @MockitoBean
     private VehicleAvailabilityService availabilityService;
     @MockitoBean
+    private VehicleAvailabilityLogService availabilityLogService;
+    @MockitoBean
     private VehicleMaintenanceHistoryService maintenanceHistoryService;
     @MockitoBean
     private TelemetryHistoryService telemetryHistoryService;
+
+    @Test
+    @DisplayName("GET /vehicles/{id}/availability-log returns 200 with ordered entries")
+    void availabilityLogReturns200() throws Exception {
+        Instant blockedAt = Instant.parse("2030-01-01T08:00:00Z");
+        Instant recoveredAt = Instant.parse("2030-01-01T09:00:00Z");
+        when(availabilityLogService.list(10L, 0, 20)).thenReturn(new PagedResponse<>(
+                List.of(
+                        new VehicleAvailabilityLogResponse(1L, AvailabilityStatus.AVAILABLE,
+                                AvailabilityStatus.UNAVAILABLE, "Vehicle unavailable: insufficient battery",
+                                blockedAt),
+                        new VehicleAvailabilityLogResponse(2L, AvailabilityStatus.UNAVAILABLE,
+                                AvailabilityStatus.AVAILABLE, "Telemetry BATTERY", recoveredAt)),
+                0, 20, 2, 1));
+
+        mockMvc.perform(get("/vehicles/{id}/availability-log", 10L))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.content[0].toStatus").value("UNAVAILABLE"))
+                .andExpect(jsonPath("$.content[1].toStatus").value("AVAILABLE"));
+    }
+
+    @Test
+    @DisplayName("GET /vehicles/{id}/availability-log returns 404 for a missing vehicle")
+    void availabilityLogReturns404ForMissingVehicle() throws Exception {
+        when(availabilityLogService.list(10L, 0, 20)).thenThrow(new VehicleNotFoundException(10L));
+
+        mockMvc.perform(get("/vehicles/{id}/availability-log", 10L))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Vehicle not found: 10"));
+    }
 
     @Test
     @DisplayName("GET /vehicles/{id}/availability returns 200 with booked intervals")
