@@ -178,6 +178,7 @@ Errors use this response body:
 | `GET` | `/vehicles/{id}/status-history` | View a vehicle's status history | `200` |
 | `GET` | `/vehicles/{id}/maintenance-history` | View a vehicle's recorded maintenance interventions | `200` |
 | `GET` | `/vehicles/{id}/availability` | List booked intervals for a vehicle | `200` |
+| `GET` | `/vehicles/{id}/availability-log` | View automatic availability blocks and recoveries for a vehicle | `200` |
 | `PUT` | `/vehicles/{id}` | Update a vehicle | `200` |
 | `PATCH` | `/vehicles/{id}/activation` | Activate or deactivate a vehicle | `200` |
 | `DELETE` | `/vehicles/{id}` | Soft-delete an idle vehicle | `204` |
@@ -922,6 +923,51 @@ booked periods are merged. Soft-deleted or foreign-municipality vehicles return
   ]
 }
 ```
+
+### View a vehicle's availability log
+
+`GET /vehicles/{id}/availability-log` returns the automatic availability
+blocks and recoveries recorded for a vehicle in chronological order. It requires
+a `FLEET_OPERATOR` session for the vehicle's municipality.
+
+| Query parameter | Description |
+| --- | --- |
+| `page` | Zero-based page number; default `0` |
+| `size` | Page size from `1` to `100`; default `20` |
+
+Entries are ordered by `occurredAt` ascending and then by event `id` ascending,
+so events recorded at the same timestamp keep a stable order across pages.
+Automatic blocks include the reason, such as insufficient battery, an active
+fault, or an open maintenance ticket. Recovery entries have `toStatus` set to
+`AVAILABLE`.
+
+```json
+{
+  "content": [
+    {
+      "id": 1,
+      "fromStatus": "AVAILABLE",
+      "toStatus": "UNAVAILABLE",
+      "reason": "Vehicle unavailable: insufficient battery",
+      "occurredAt": "2026-01-01T08:00:00Z"
+    },
+    {
+      "id": 2,
+      "fromStatus": "UNAVAILABLE",
+      "toStatus": "AVAILABLE",
+      "reason": "Telemetry BATTERY",
+      "occurredAt": "2026-01-01T09:00:00Z"
+    }
+  ],
+  "page": 0,
+  "size": 20,
+  "totalElements": 2,
+  "totalPages": 1
+}
+```
+
+Unknown vehicles and vehicles from another municipality return `404`. The log
+remains available for soft-deleted vehicles.
 
 ### Delete a vehicle
 
