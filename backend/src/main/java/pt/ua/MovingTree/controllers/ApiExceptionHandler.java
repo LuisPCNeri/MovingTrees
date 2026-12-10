@@ -48,6 +48,7 @@ import pt.ua.MovingTree.exceptions.ReservationRuleViolationException;
 import pt.ua.MovingTree.exceptions.TripNotFoundException;
 import pt.ua.MovingTree.exceptions.TripConflictException;
 import pt.ua.MovingTree.exceptions.MunicipalityNotFoundException;
+import pt.ua.MovingTree.exceptions.InvalidMunicipalRulesException;
 import pt.ua.MovingTree.exceptions.TicketPhotoNotFoundException;
 import pt.ua.MovingTree.exceptions.TicketPhotoStorageException;
 import pt.ua.MovingTree.exceptions.TicketPhotoTooLargeException;
@@ -55,6 +56,12 @@ import pt.ua.MovingTree.exceptions.UnsupportedTicketPhotoTypeException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
+    @ExceptionHandler(InvalidMunicipalRulesException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ApiError handleInvalidMunicipalRules(InvalidMunicipalRulesException exception) {
+        return new ApiError("Validation failed", Map.of("rules", exception.getMessage()));
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ApiError handleValidation(MethodArgumentNotValidException exception) {

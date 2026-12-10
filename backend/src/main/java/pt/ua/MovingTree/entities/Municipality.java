@@ -60,4 +60,17 @@ public class Municipality {
         this.depositAmount = depositAmount;
         this.overtimeRatePerMinute = overtimeRatePerMinute;
     }
+
+    public void updateMunicipalRuleValues(
+            int maxDurationMinutes,
+            int minBatteryPercent,
+            int pickupWindowMinutes,
+            BigDecimal depositAmount,
+            BigDecimal overtimeRatePerMinute) {
+        this.maxReservationDurationMinutes = maxDurationMinutes;
+        this.minReservationBatteryPercent = minBatteryPercent;
+        this.reservationPickupWindowMinutes = pickupWindowMinutes;
+        this.depositAmount = depositAmount;
+        this.overtimeRatePerMinute = overtimeRatePerMinute;
+    }
 }

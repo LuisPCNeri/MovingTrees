@@ -13,9 +13,14 @@ import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import pt.ua.MovingTree.enums.ReservationStatus;
 
 @Entity
@@ -46,6 +51,14 @@ public class Reservation {
     @ManyToOne(optional = false)
     @JoinColumn(name = "team_id", nullable = false, updatable = false)
     private Team team;
+
+    @ManyToOne
+    @JoinColumn(name = "rule_version_id", updatable = false)
+    private MunicipalRuleVersion ruleVersion;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "rule_snapshot", columnDefinition = "jsonb", updatable = false)
+    private Map<String, Object> ruleSnapshot;
 
     @Column(name = "start_at", nullable = false, updatable = false)
     private Instant startAt;
@@ -97,6 +110,24 @@ public class Reservation {
         this.pickupWindowMinutesSnapshot = pickupWindowMinutesSnapshot;
         this.depositCharge = BigDecimal.ZERO;
         this.overtimeCharge = BigDecimal.ZERO;
+    }
+
+    public Reservation(
+            Municipality municipality,
+            Vehicle vehicle,
+            AppUser user,
+            Team team,
+            Instant startAt,
+            Instant endAt,
+            MunicipalRuleVersion ruleVersion,
+            Map<String, Object> ruleSnapshot) {
+        this(
+                municipality, vehicle, user, team, startAt, endAt,
+                ruleVersion.getMaxTripDurationMinutes(),
+                ruleVersion.getMinimumBatteryPercent(),
+                ruleVersion.getPickupWindowMinutes());
+        this.ruleVersion = ruleVersion;
+        this.ruleSnapshot = Collections.unmodifiableMap(new LinkedHashMap<>(ruleSnapshot));
     }
 
     public void complete() {

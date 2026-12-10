@@ -17,6 +17,8 @@ public interface HubRepository extends JpaRepository<Hub, Long> {
     @EntityGraph(attributePaths = "municipality")
     List<Hub> findAllByMunicipality_IdOrderByNameAsc(Long municipalityId);
 
+    List<Hub> findAllByMunicipality_Id(Long municipalityId);
+
     @Query("""
             select new pt.ua.MovingTree.dtos.HubOccupancyRow(
                 h.id, h.name, h.latitude, h.longitude, h.greenSpace, m.name, count(v.id))
