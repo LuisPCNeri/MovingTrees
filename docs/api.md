@@ -1519,15 +1519,58 @@ item and detail response has this shape:
 
 `testTransaction: true` identifies a test ledger entry. It has no real
 monetary effect; this backend does not connect to a real payment provider.
+## Versioned municipal rules
+
+`GET /municipalities/me/rules`, `PUT /municipalities/me/rules`, and
+`GET /municipalities/me/rules/history` require a `MUNICIPAL_ADMINISTRATOR`
+session. The municipality is always taken from that session; the API does not
+accept a municipality ID as a target.
+
+`PUT` creates a complete, immutable rules version effective immediately at the
+server timestamp. `GET` returns the version in force now; history is ordered
+newest version first. Existing municipalities are migrated to version 1 using
+their current reservation/payment settings and team/type restrictions. Existing
+hub limits are converted to the most common min/max pair in that municipality;
+new municipalities start with no hub limits. The initial availability target
+is 90%.
+
+```json
+{
+  "maxTripDurationMinutes": 120,
+  "minimumBatteryPercent": 25,
+  "pickupWindowMinutes": 15,
+  "hubMinimumOccupancy": 2,
+  "hubMaximumOccupancy": 5,
+  "depositAmount": 10.00,
+  "overtimeRatePerMinute": 0.50,
+  "availabilityTargetPercent": 90,
+  "restrictedVehicleTypes": [
+    { "teamId": 4, "vehicleTypeIds": [12] }
+  ]
+}
+```
+
+`maxTripDurationMinutes` and `pickupWindowMinutes` must be positive;
+`minimumBatteryPercent` and `availabilityTargetPercent` are from 0 to 100;
+hub occupancy limits may be omitted or non-negative and the minimum cannot
+exceed the maximum. Deposit and overtime amounts are non-negative EUR amounts.
+Restricted teams and vehicle types must belong to the caller's municipality.
+The restriction list replaces the previous list in the new version.
+
+Reservations store both the selected version and a full rule snapshot. Deposit
+holds and subsequent ledger entries retain the same snapshot. A later rules
+change therefore applies only to reservations created after that version took
+effect; trip overtime uses the maximum duration and rate from the reservation's
+snapshot.
 
 ## Municipal payment configuration
 
 `GET /municipalities/me/payment-config` and `PUT
 /municipalities/me/payment-config` require a `MUNICIPAL_ADMINISTRATOR` session.
-The municipality is always taken from that session. Values are decimal EUR
-amounts; `overtimeRatePerMinute` is charged for each whole minute beyond the
-municipality's current maximum trip duration. Both values default to zero and
-must be non-negative.
+The PUT creates a new municipal rules version, preserving all other current
+rules. Values are decimal EUR amounts; `overtimeRatePerMinute` is charged for
+each whole minute beyond the maximum duration captured by the reservation.
+Both values default to zero and must be non-negative.
 
 ```json
 {
@@ -1538,8 +1581,8 @@ must be non-negative.
 
 The response and request contain non-negative `depositAmount` and
 `overtimeRatePerMinute` values in EUR. Both default to zero. Configuration
-changes affect reservations created afterwards; at trip close the current
-municipal overtime rate and maximum trip duration are used.
+changes affect reservations created afterwards; trip close uses the overtime
+rate and maximum duration captured in that reservation's rules version.
 
 Every team has a payment account whose balance is derived from its ledger
 entries. Ledger entries identify the municipality, team account, worker,
@@ -1549,10 +1592,11 @@ Every entry has `testTransaction: true`. The adapter only records test ledger
 entries; there is no real payment provider or money-transfer path.
 
 Creating a scheduled reservation or immediate use records a deposit hold using
-the current deposit setting in the same transaction. If the payment adapter
+the deposit setting in the current rules version in the same transaction. If the payment adapter
 fails, the reservation creation rolls back. Closing a trip releases the held
-deposit and charges overtime per whole minute beyond the municipality's current
-maximum trip duration. No overtime entry is created when there is no overtime.
+deposit and charges overtime per whole minute beyond the maximum duration
+captured when the reservation was created. No overtime entry is created when
+there is no overtime.
 
 ## Maintenance tickets
 

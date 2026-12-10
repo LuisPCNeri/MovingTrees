@@ -13,6 +13,8 @@ import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Map;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -48,6 +50,10 @@ public class LedgerEntry {
     @ManyToOne(optional = false)
     @JoinColumn(name = "vehicle_id", nullable = false, updatable = false)
     private Vehicle vehicle;
+
+    @ManyToOne
+    @JoinColumn(name = "rule_version_id", updatable = false)
+    private MunicipalRuleVersion ruleVersion;
 
     @ManyToOne
     @JoinColumn(name = "reservation_id", updatable = false)
@@ -88,11 +94,12 @@ public class LedgerEntry {
         this.team = teamAccount.getTeam();
         this.worker = worker;
         this.vehicle = vehicle;
+        this.ruleVersion = reservation == null ? null : reservation.getRuleVersion();
         this.reservation = reservation;
         this.trip = trip;
         this.type = type;
         this.amount = amount;
         this.testTransaction = true;
-        this.ruleSnapshot = Map.copyOf(ruleSnapshot);
+        this.ruleSnapshot = Collections.unmodifiableMap(new LinkedHashMap<>(ruleSnapshot));
     }
 }
