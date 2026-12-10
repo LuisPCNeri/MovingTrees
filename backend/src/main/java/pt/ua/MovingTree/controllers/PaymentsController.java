@@ -2,6 +2,7 @@ package pt.ua.MovingTree.controllers;
 
 import java.time.Instant;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -26,5 +27,10 @@ public class PaymentsController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         return paymentQueryService.list(teamId, from, to, page, size);
+    }
+
+    @GetMapping("/{id}")
+    public PaymentMovementResponse get(@PathVariable Long id) {
+        return paymentQueryService.get(id);
     }
 }

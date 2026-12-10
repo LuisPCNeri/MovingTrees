@@ -20,6 +20,7 @@ import pt.ua.MovingTree.enums.LedgerEntryType;
 import pt.ua.MovingTree.exceptions.ForbiddenOperationException;
 import pt.ua.MovingTree.exceptions.InvalidPagingException;
 import pt.ua.MovingTree.exceptions.InvalidReservationPeriodException;
+import pt.ua.MovingTree.exceptions.PaymentMovementNotFoundException;
 import pt.ua.MovingTree.services.PaymentQueryService;
 
 @WebMvcTest(controllers = PaymentsController.class)
@@ -84,5 +85,21 @@ class PaymentsControllerTest {
                 .andExpect(status().isBadRequest());
         mockMvc.perform(get("/payments").param("size", "101"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void getsPaymentMovementByIdAndReturns404WhenNotFound() throws Exception {
+        when(paymentQueryService.get(3L)).thenReturn(new PaymentMovementResponse(
+                3L, 4L, "Maintenance", 7L, "Ana", 9L, "MT-9",
+                Instant.parse("2026-01-01T00:00:00Z"), LedgerEntryType.DEPOSIT_HOLD,
+                new BigDecimal("20.00"), true));
+        when(paymentQueryService.get(999L)).thenThrow(new PaymentMovementNotFoundException(999L));
+
+        mockMvc.perform(get("/payments/3"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(3))
+                .andExpect(jsonPath("$.testTransaction").value(true));
+        mockMvc.perform(get("/payments/999"))
+                .andExpect(status().isNotFound());
     }
 }

@@ -20,6 +20,7 @@ import pt.ua.MovingTree.exceptions.ForbiddenOperationException;
 import pt.ua.MovingTree.exceptions.InvalidPagingException;
 import pt.ua.MovingTree.exceptions.InvalidReservationPeriodException;
 import pt.ua.MovingTree.exceptions.InvalidTripFilterException;
+import pt.ua.MovingTree.exceptions.PaymentMovementNotFoundException;
 import pt.ua.MovingTree.repositories.LedgerEntryRepository;
 import pt.ua.MovingTree.security.CallerGuard;
 
@@ -110,5 +111,15 @@ class PaymentQueryServiceTest {
                 org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
                 org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
                 org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void detailLookupIsScopedToCallerMunicipality() {
+        when(callerGuard.requireMunicipalAdministrator()).thenReturn(11L);
+        when(ledgerRepository.findByIdAndMunicipality_Id(42L, 11L)).thenReturn(java.util.Optional.empty());
+
+        assertThrows(PaymentMovementNotFoundException.class, () -> service.get(42L));
+
+        verify(ledgerRepository).findByIdAndMunicipality_Id(42L, 11L);
     }
 }

@@ -35,7 +35,7 @@ class PaymentsControllerIT extends PostgresIntegrationTest {
         Fixture municipalityB = fixture("payments-b-" + suffix);
         Instant from = Instant.parse("2026-03-01T00:00:00Z");
         Instant to = Instant.parse("2026-04-01T00:00:00Z");
-        insertMovement(municipalityA, "12.50", from.plusSeconds(60), "A deposit");
+        long movementAId = insertMovement(municipalityA, "12.50", from.plusSeconds(60), "A deposit");
         insertMovement(municipalityA, "15.00", to.plusSeconds(60), "A outside period");
         insertMovement(municipalityB, "99.00", from.plusSeconds(120), "B deposit");
 
@@ -61,6 +61,19 @@ class PaymentsControllerIT extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.content[0].teamId").value(municipalityA.teamId()))
                 .andExpect(jsonPath("$.content[0].amount").value(12.50));
+
+        mockMvc.perform(get("/payments/{id}", movementAId)
+                        .session(session(municipalityA.municipalityId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(movementAId))
+                .andExpect(jsonPath("$.testTransaction").value(true));
+
+        long movementBId = jdbc.queryForObject("""
+                select id from ledger_entry where municipality_id = ? and amount = 99.00
+                """, Long.class, municipalityB.municipalityId());
+        mockMvc.perform(get("/payments/{id}", movementBId)
+                        .session(session(municipalityA.municipalityId())))
+                .andExpect(status().isNotFound());
     }
 
     @Test
@@ -109,13 +122,14 @@ class PaymentsControllerIT extends PostgresIntegrationTest {
                 name + " team", name + " worker", name + " serial");
     }
 
-    private void insertMovement(Fixture fixture, String amount, Instant createdAt, String rule) {
-        jdbc.update("""
+    private long insertMovement(Fixture fixture, String amount, Instant createdAt, String rule) {
+        return jdbc.queryForObject("""
                 insert into ledger_entry (
                     municipality_id, team_account_id, team_id, worker_id, vehicle_id,
                     entry_type, amount, test_transaction, rule_snapshot, created_at
                 ) values (?, ?, ?, ?, ?, 'DEPOSIT_HOLD', ?, true, jsonb_build_object('rule', ?), ?)
-                """, fixture.municipalityId(), fixture.accountId(), fixture.teamId(), fixture.workerId(),
+                returning id
+                """, Long.class, fixture.municipalityId(), fixture.accountId(), fixture.teamId(), fixture.workerId(),
                 fixture.vehicleId(), new java.math.BigDecimal(amount), rule, Timestamp.from(createdAt));
     }
 

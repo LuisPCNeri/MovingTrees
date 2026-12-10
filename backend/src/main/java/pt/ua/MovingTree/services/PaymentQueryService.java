@@ -10,6 +10,7 @@ import pt.ua.MovingTree.dtos.PaymentMovementResponse;
 import pt.ua.MovingTree.exceptions.InvalidPagingException;
 import pt.ua.MovingTree.exceptions.InvalidReservationPeriodException;
 import pt.ua.MovingTree.exceptions.InvalidTripFilterException;
+import pt.ua.MovingTree.exceptions.PaymentMovementNotFoundException;
 import pt.ua.MovingTree.repositories.LedgerEntryRepository;
 import pt.ua.MovingTree.security.CallerGuard;
 
@@ -53,5 +54,12 @@ public class PaymentQueryService {
                         to == null ? PERIOD_END : to,
                         pageable)
                 .map(PaymentMovementResponse::from));
+    }
+
+    public PaymentMovementResponse get(Long movementId) {
+        Long municipalityId = callerGuard.requireMunicipalAdministrator();
+        return ledgerEntryRepository.findByIdAndMunicipality_Id(movementId, municipalityId)
+                .map(PaymentMovementResponse::from)
+                .orElseThrow(() -> new PaymentMovementNotFoundException(movementId));
     }
 }
