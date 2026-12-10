@@ -21,6 +21,8 @@ import pt.ua.MovingTree.dtos.AdvanceMaintenanceTicketStatusRequest;
 import pt.ua.MovingTree.entities.AppUser;
 import pt.ua.MovingTree.entities.MaintenanceTicket;
 import pt.ua.MovingTree.entities.Municipality;
+import pt.ua.MovingTree.domain.FaultHandler;
+import pt.ua.MovingTree.domain.VehicleActivationBlocker;
 import pt.ua.MovingTree.entities.Vehicle;
 import pt.ua.MovingTree.enums.AppUserRole;
 import pt.ua.MovingTree.enums.MaintenanceTicketEventType;
@@ -45,6 +47,9 @@ class MaintenanceTicketStatusServiceTest {
     private final MaintenanceTicketOperatorAccessService operatorAccess =
             mock(MaintenanceTicketOperatorAccessService.class);
     private final VehicleLifecycleService vehicleLifecycleService = mock(VehicleLifecycleService.class);
+    private final FaultHandler faultHandler = mock(FaultHandler.class);
+    private final AvailabilityRecomputationService availabilityRecomputationService =
+            mock(AvailabilityRecomputationService.class);
     private final CallerContext callerContext = mock(CallerContext.class);
     private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
 
@@ -57,7 +62,7 @@ class MaintenanceTicketStatusServiceTest {
     void setUp() {
         service = new MaintenanceTicketStatusService(
                 ticketRepository, userRepository, historyService, operatorAccess,
-                vehicleLifecycleService, callerContext, clock);
+                vehicleLifecycleService, faultHandler, availabilityRecomputationService, callerContext, clock);
         operator = mock(AppUser.class);
         Municipality municipality = mock(Municipality.class);
         when(municipality.getMinReservationBatteryPercent()).thenReturn(25);
@@ -109,6 +114,7 @@ class MaintenanceTicketStatusServiceTest {
                 TICKET_ID, new AdvanceMaintenanceTicketStatusRequest(MaintenanceTicketStatus.CLOSED));
 
         assertEquals(MaintenanceTicketStatus.CLOSED, response.status());
+        verify(faultHandler).clearFault(vehicle);
         verify(vehicleLifecycleService).restoreAvailability(vehicle, "Maintenance ticket closed");
     }
 
@@ -119,9 +125,12 @@ class MaintenanceTicketStatusServiceTest {
         resolveTicket();
         when(ticketRepository.existsByVehicle_IdAndStatusNot(10L, MaintenanceTicketStatus.CLOSED))
                 .thenReturn(true);
+        when(availabilityRecomputationService.findBlockers(vehicle))
+                .thenReturn(java.util.Set.of(VehicleActivationBlocker.OPEN_MAINTENANCE_TICKET));
 
         service.advance(TICKET_ID, new AdvanceMaintenanceTicketStatusRequest(MaintenanceTicketStatus.CLOSED));
 
+        verify(faultHandler, never()).clearFault(any());
         verify(vehicleLifecycleService, never()).restoreAvailability(any(), any());
     }
 
@@ -130,9 +139,10 @@ class MaintenanceTicketStatusServiceTest {
     @Requirement("MT-48")
     void lowBatteryKeepsVehicleBlocked() {
         resolveTicket();
-        when(vehicle.getBatteryPercent()).thenReturn(10.0);
         when(ticketRepository.existsByVehicle_IdAndStatusNot(10L, MaintenanceTicketStatus.CLOSED))
                 .thenReturn(false);
+        when(availabilityRecomputationService.findBlockers(vehicle))
+                .thenReturn(java.util.Set.of(VehicleActivationBlocker.INSUFFICIENT_BATTERY));
 
         service.advance(TICKET_ID, new AdvanceMaintenanceTicketStatusRequest(MaintenanceTicketStatus.CLOSED));
 

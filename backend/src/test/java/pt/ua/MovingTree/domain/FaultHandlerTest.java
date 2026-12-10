@@ -54,7 +54,7 @@ class FaultHandlerTest {
 
         assertEquals("brake_failure", vehicle.getLastFaultType());
         assertEquals("critical", vehicle.getLastFaultSeverity());
-        assertTrue(vehicle.isPendingMaintenance());
+        assertFalse(vehicle.isPendingMaintenance());
         assertFalse(result.repeatedFault());
         assertTrue(result.notificationSent());
         assertTrue(result.changesAvailability());
@@ -74,7 +74,7 @@ class FaultHandlerTest {
         assertFalse(repeated.notificationSent());
         assertFalse(repeated.changesAvailability());
         assertNull(repeated.targetAvailability());
-        assertTrue(vehicle.isPendingMaintenance());
+        assertFalse(vehicle.isPendingMaintenance());
         verify(notificationService, times(1)).notifyOperators(
                 any(Vehicle.class), eq(FaultHandler.FAULT_NOTIFICATION_TYPE), eq("MT-1"));
     }
@@ -126,6 +126,7 @@ class FaultHandlerTest {
     @DisplayName("Keeps the vehicle unavailable while the fault remains active")
     @Requirement("MT-45")
     void keepsUnavailableWhileFaultRemainsActive() {
+        vehicle.markPendingMaintenance(true);
         handler.handleFault(vehicle, "gps_failure", "medium");
 
         assertFalse(handler.canRestoreAvailability(vehicle, false));
@@ -163,6 +164,7 @@ class FaultHandlerTest {
     @Requirement("MT-45")
     void doesNotRestoreAfterFaultClearsWhileMaintenanceOpen() {
         handler.handleFault(vehicle, "brake_failure", "critical");
+        vehicle.markPendingMaintenance(true);
         handler.clearFault(vehicle);
 
         assertFalse(handler.canRestoreAvailability(vehicle, true));
