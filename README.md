@@ -10,7 +10,7 @@ MovingTrees is a fleet-as-a-service platform that helps municipalities maintain 
 |---|---|---|
 | **Team Manager** | Inês Batista | 124877 |
 | **Product Owner** | Maria Quinteiro | 124996 |
-| **QA** | Luís Correia | 125264 |
+| **QA** | Luís Néri | 125264 |
 | **DevOps Master** | Marcos Costa | 125882 |
 
 ## Hot Links
