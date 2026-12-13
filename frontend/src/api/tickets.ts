@@ -33,13 +33,14 @@ export interface TicketQuery {
   severity: TicketSeverity | ''
   /** 'true' = only overdue tickets */
   overdue: '' | 'true'
+  vehicleId?: number
   page: number
 }
 
 /** One page of the municipality's tickets, soonest deadline first. */
 export function listTickets(query: TicketQuery, signal?: AbortSignal): Promise<Page<Ticket>> {
   const params = new URLSearchParams({ page: String(query.page), size: '20' })
-  for (const key of ['status', 'severity', 'overdue'] as const) if (query[key]) params.set(key, query[key])
+  for (const key of ['status', 'severity', 'overdue', 'vehicleId'] as const) if (query[key]) params.set(key, String(query[key]))
   return request(`/tickets?${params}`, { signal })
 }
 
