@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { cover } from './xray'
 
 const FLEET_OPERATOR = { id: 5, name: 'Paulo Silva', username: 'paulo@cm-aveiro.pt', role: 'FLEET_OPERATOR', status: 'ACTIVE' }
 
@@ -18,7 +19,8 @@ async function signIn(page: Page, password: string) {
   await page.getByRole('button', { name: 'Sign in' }).click()
 }
 
-test('signs in and opens the start page of the role', async ({ page }) => {
+test('signs in and opens the start page of the role', async ({ page }, testInfo) => {
+  cover(testInfo, 'MT-30')
   await mockLogin(page)
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
@@ -28,7 +30,8 @@ test('signs in and opens the start page of the role', async ({ page }) => {
   await expect(page).toHaveURL(/\/fleet\/dashboard$/)
 })
 
-test('refuses wrong credentials and stays on the sign-in page', async ({ page }) => {
+test('refuses wrong credentials and stays on the sign-in page', async ({ page }, testInfo) => {
+  cover(testInfo, 'MT-30')
   await mockLogin(page)
   await page.goto('/')
 
@@ -38,7 +41,8 @@ test('refuses wrong credentials and stays on the sign-in page', async ({ page })
   await expect(page).toHaveURL(/\/$/)
 })
 
-test('offers to sign in again from the restricted page', async ({ page }) => {
+test('offers to sign in again from the restricted page', async ({ page }, testInfo) => {
+  cover(testInfo, 'MT-30')
   await page.goto('/forbidden')
   await page.getByRole('link', { name: 'Sign in with another account' }).click()
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
