@@ -1,22 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { assignedTicket } from '../../test/tickets'
 import { mockApi } from '../../test/mockApi'
 import { TechTicketPage } from './TechTicketPage'
 
-const MINE = [
-  {
-    id: 7,
-    type: 'brake_failure',
-    severity: 'HIGH',
-    deadline: '2026-12-13T18:00:00Z',
-    status: 'IN_PROGRESS',
-    vehicleId: 3,
-    vehicleSerial: 'MT-CB-01',
-    hubId: 1,
-    hubName: 'Parque Central',
-  },
-]
+const MINE = [assignedTicket('IN_PROGRESS', '2026-12-13T18:00:00Z')]
 const intervention = (id: number, type: string, notes: string | null, performedAt: string) => ({
   id,
   ticketId: 7,
@@ -46,10 +35,13 @@ describe('TechTicketPage', () => {
     open([])
 
     const fault = await screen.findByRole('article', { name: 'Brake failure' })
-    expect(fault.textContent).toBe('High · In progressBrake failureVehicleMT-CB-01HubParque CentralRepair by 13 Dec 2026 · 18:00Due soon')
+    expect(fault.textContent).toBe(
+      'High · In progressBrake failureVehicleMT-CB-01HubParque CentralRepair by 13 Dec 2026 · 18:00Due soonRecord work or close',
+    )
     const blocks = [fault, screen.getByRole('region', { name: 'Photo' }), screen.getByRole('region', { name: 'Interventions' })]
     expect(blocks.every((b, i) => i === 0 || b.compareDocumentPosition(blocks[i - 1]) & Node.DOCUMENT_POSITION_PRECEDING)).toBe(true)
     expect(screen.getByRole('link', { name: '← My repairs' }).getAttribute('href')).toBe('/tech/tickets')
+    expect(screen.getByRole('link', { name: 'Record work or close' }).getAttribute('href')).toBe('/tech/tickets/7/intervention')
   })
 
   it('lists the interventions in order', async () => {

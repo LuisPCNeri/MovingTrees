@@ -1,5 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
-import { NOW, mockTicketsApi } from './ticketsApi'
+import { expect, test } from '@playwright/test'
+import { NOW, brakeTicket, mockReservationsApi, mockTicketsApi, reserveForAnHour } from './ticketsApi'
 import { cover } from './xray'
 
 const minutes = (n: number) => new Date(Date.parse(NOW) + n * 60_000).toISOString()
@@ -16,29 +16,6 @@ const fault = (id: number, severity: string, at: string) => ({
   faultSeverity: severity,
 })
 
-/** Paulo's side of the backend: like ReservationService, any ticket not CLOSED blocks reserving its vehicle. */
-async function mockReservationsApi(page: Page, tickets: Record<string, unknown>[]) {
-  await page.clock.setFixedTime(new Date(NOW))
-  await page.route('**/api/vehicles/1/availability?*', (route) => route.fulfill({ json: { vehicleId: 1, bookedIntervals: [] } }))
-  await page.route('**/api/reservations/immediate', (route) =>
-    tickets.some((t) => t.vehicleId === 1 && t.status !== 'CLOSED')
-      ? route.fulfill({
-          status: 422,
-          json: { message: 'Maintenance rule violated', fieldErrors: { reason: 'vehicle has an open maintenance ticket' } },
-        })
-      : route.fulfill({ status: 201, json: { id: 42 } }),
-  )
-  await page.route('**/api/reservations/42', (route) => route.fulfill({ status: 404, json: { message: 'Reservation not found' } }))
-}
-
-async function reserveForAnHour(page: Page) {
-  await page.goto('/vehicles/1/reserve')
-  const collection = await page.getByLabel('Collection').inputValue()
-  const back = new Date(new Date(collection).getTime() + 3_600_000).toLocaleString('sv').slice(0, 16).replace(' ', 'T')
-  await page.getByLabel(/^Expected return/).fill(back)
-  await page.getByRole('button', { name: 'Confirm reservation' }).click()
-}
-
 // SC-21: a simulator brake fault opens a ticket for André, Paulo cannot reserve the vehicle until André closes it
 test('an automatic ticket blocks the vehicle until it is closed', async ({ browser }, testInfo) => {
   cover(testInfo, 'MT-49')
@@ -48,21 +25,7 @@ test('an automatic ticket blocks the vehicle until it is closed', async ({ brows
   await mockReservationsApi(paulo, tickets)
 
   // the simulator reports the same brake fault three times: one ticket, every event in its history
-  tickets.push({
-    id: 1,
-    vehicleId: 1,
-    vehicleSerial: 'MT-001',
-    type: 'brake_failure',
-    severity: 'HIGH',
-    deadline: minutes(8 * 60),
-    assigneeId: null,
-    status: 'OPEN',
-    source: 'TELEMETRY',
-    createdAt: NOW,
-    closedAt: null,
-    description: null,
-    reporterName: null,
-  })
+  tickets.push(brakeTicket(null))
   history.set(1, [
     { ...fault(1, 'medium', NOW), eventType: 'CREATED', newStatus: 'OPEN', faultType: null, faultSeverity: null, telemetryEventTime: null },
     fault(2, 'medium', NOW),

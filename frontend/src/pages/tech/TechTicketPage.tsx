@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { TechnicianLayout } from '../../components/AdminLayout'
 import { DetailList } from '../../components/Details'
+import { BUTTON_PRIMARY } from '../../components/styles'
 import { DeadlineTag } from '../../components/TicketDeadline'
 import { InterventionList, TicketPhoto } from '../../components/TicketParts'
 import { useLoad } from '../../components/useLoad'
@@ -55,6 +56,9 @@ export function TechTicketPage({ id }: { id: string }) {
               Repair by {dateTime(t.deadline)}
               <DeadlineTag state={deadlineState(t, now)} />
             </p>
+            <a href={`/tech/tickets/${t.id}/intervention`} className={`mt-4 w-full ${BUTTON_PRIMARY}`}>
+              Record work or close
+            </a>
           </article>
 
           <section aria-labelledby="photo" className={CARD}>

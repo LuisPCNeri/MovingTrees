@@ -148,3 +148,15 @@ export function listMyTickets(signal?: AbortSignal): Promise<AssignedTicket[]> {
 export function listInterventions(id: string, signal?: AbortSignal): Promise<Intervention[]> {
   return request(`/tickets/${id}/interventions`, { signal })
 }
+
+export type InterventionType = Intervention['type']
+export const INTERVENTION_LABELS: Record<InterventionType, string> = {
+  INSPECTION: 'Inspection',
+  REPAIR: 'Repair',
+  BATTERY_REPLACEMENT: 'Battery replacement',
+}
+
+/** POST /tickets/{id}/interventions: only the assigned technician; notes are required for a repair. */
+export function recordIntervention(id: string, body: { type: InterventionType; notes: string | null }): Promise<Intervention> {
+  return request(`/tickets/${id}/interventions`, json('POST', body))
+}
