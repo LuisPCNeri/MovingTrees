@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { apiCalls, mockApi } from '../../test/mockApi'
 import { TicketPage } from './TicketPage'
@@ -34,6 +34,7 @@ const event = (id: number, eventType: string, extra = {}) => ({
   occurredAt: `2026-12-13T${String(8 + id).padStart(2, '0')}:00:00Z`,
   faultType: null,
   faultSeverity: null,
+  telemetryEventTime: null,
   ...extra,
 })
 const HISTORY = [
@@ -110,6 +111,36 @@ describe('TicketPage', () => {
     ])
   })
 
+  it('marks an automatic ticket and lists every repeated telemetry fault', async () => {
+    const fault = (id: number, severity: string, time: string) =>
+      event(id, 'TELEMETRY_LINKED', { actorName: null, faultType: 'brake_failure', faultSeverity: severity, telemetryEventTime: time })
+    open({
+      ticket: { ...ticket('OPEN'), source: 'TELEMETRY' },
+      history: [
+        event(1, 'CREATED', { actorName: null, newStatus: 'OPEN' }),
+        fault(2, 'medium', '2026-12-13T09:58:00Z'),
+        fault(3, 'medium', '2026-12-13T10:28:00Z'),
+        fault(4, 'high', '2026-12-13T11:58:00Z'),
+      ],
+      interventions: [],
+    })
+
+    expect((await screen.findByRole('heading', { level: 2, name: /Brake failure/ })).textContent).toBe('Brake failure on MT-CB-01Automatic')
+    const history = within(screen.getByRole('region', { name: 'History' }))
+    expect(history.getAllByRole('listitem').map((li) => li.firstChild?.textContent)).toEqual([
+      'Ticket opened',
+      'Telemetry fault: Brake failure (medium), detected 13 Dec 2026 · 09:58',
+      'Telemetry fault: Brake failure (medium), detected 13 Dec 2026 · 10:28',
+      'Telemetry fault: Brake failure (high), detected 13 Dec 2026 · 11:58',
+    ])
+  })
+
+  it('has no source tag on a manual ticket', async () => {
+    open(details('OPEN'))
+
+    expect((await screen.findByRole('heading', { level: 2, name: /Brake failure/ })).textContent).toBe('Brake failure on MT-CB-01')
+  })
+
   it('shows why an action was refused', async () => {
     mockApi((url, init) => {
       if (url === '/api/technicians') return [200, TECHNICIANS]
@@ -120,6 +151,44 @@ describe('TicketPage', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Start work' }))
 
     expect((await screen.findByRole('alert')).textContent).toBe('Ticket must move to the next status')
+  })
+
+  const report = () => ({
+    ...details('OPEN'),
+    ticket: {
+      ...ticket('OPEN'),
+      type: 'other',
+      source: 'FIELD_REPORT',
+      description: 'Front brake loses pressure',
+      reporterName: 'Paulo Reis',
+    },
+  })
+
+  it('shows the field report with vehicle, reporter, description and photo', async () => {
+    open(report())
+
+    const section = within(await screen.findByRole('region', { name: 'Field report' }))
+    expect(section.getByText('MT-CB-01 (vehicle #3)')).toBeTruthy()
+    expect(section.getByText('Paulo Reis')).toBeTruthy()
+    expect(section.getByText('Front brake loses pressure')).toBeTruthy()
+    expect(section.getByRole<HTMLImageElement>('img', { name: 'Photo reported for MT-CB-01' }).src).toMatch(/\/api\/tickets\/12\/photo$/)
+    expect(section.queryByText('No photo attached.')).toBeNull()
+  })
+
+  it('shows a placeholder when the report has no photo', async () => {
+    open(report())
+
+    fireEvent.error(await screen.findByRole('img', { name: 'Photo reported for MT-CB-01' }))
+
+    expect(await screen.findByText('No photo attached.')).toBeTruthy()
+    expect(screen.queryByRole('img')).toBeNull()
+  })
+
+  it('has no report section on a manual ticket', async () => {
+    open(details('OPEN'))
+
+    await screen.findByText('Nobody yet')
+    expect(screen.queryByRole('region', { name: 'Field report' })).toBeNull()
   })
 
   it('says so when the ticket does not exist', async () => {

@@ -49,8 +49,18 @@ describe('MaintenancePage', () => {
     open()
 
     const cells = [...(await row(2)).querySelectorAll('td')].map((c) => c.textContent)
-    expect(cells).toEqual(['#2', 'MT-EB-07', 'Motor overheat', 'Critical', 'In progress', '13 Dec 2026 · 18:00Due soon'])
+    expect(cells).toEqual(['#2', 'MT-EB-07', 'Motor overheatAutomatic', 'Critical', 'In progress', '13 Dec 2026 · 18:00Due soon'])
     expect(screen.getAllByRole('link', { name: 'MT-EB-07' })[0].getAttribute('href')).toBe('/fleet/vehicles/7')
+  })
+
+  it.each([
+    ['TELEMETRY', 'motor_overheat', 'Motor overheatAutomatic'],
+    ['FIELD_REPORT', 'other', 'OtherField report'],
+    ['MANUAL', 'brake_failure', 'Brake failure'],
+  ])('tags the source of a %s ticket', async (source, type, fault) => {
+    open([{ ...ticket(5, '2026-12-14T12:00:00Z'), type, source }])
+
+    expect((await row(5)).querySelectorAll('td')[2].textContent).toBe(fault)
   })
 
   it('highlights overdue open tickets but not closed ones', async () => {

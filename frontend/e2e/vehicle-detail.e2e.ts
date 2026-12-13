@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { routeHubs } from './fleet'
+import { routePaged } from './paged'
 import { cover } from './xray'
 
 const TYPES = [{ id: 3, name: 'Cargo Bike', batteryCapacity: 500, maxLoad: 80, autonomy: 50, municipalityId: 1 }]
@@ -141,4 +142,54 @@ test('shows a status change in the history', async ({ page }, testInfo) => {
   await expect(changes).toHaveCount(2)
   await expect(changes.first()).toContainText('Vehicle registered')
   await expect(changes.last()).toContainText('AvailableMaintenanceChanged by operator')
+})
+
+test.describe('maintenance tab', () => {
+  const ticket = (id: number, vehicleId: number, type: string, status: string) => ({
+    id,
+    vehicleId,
+    vehicleSerial: vehicleId === 7 ? 'MT-CB-01' : 'MT-SC-02',
+    type,
+    severity: 'HIGH',
+    deadline: '2026-11-22T16:00:00Z',
+    assigneeId: null,
+    status,
+    source: 'MANUAL',
+    createdAt: '2026-11-22T08:00:00Z',
+    closedAt: null,
+  })
+  // GET /tickets filtered by vehicleId, like the backend
+  const routeTickets = (page: Page, tickets: ReturnType<typeof ticket>[]) =>
+    routePaged(page, '**/api/tickets?*', tickets, (t, q) => !q.get('vehicleId') || t.vehicleId === Number(q.get('vehicleId')))
+
+  test("lists the vehicle's tickets and opens one", async ({ page }, testInfo) => {
+    cover(testInfo, 'MT-46')
+    await mockVehicleApi(page)
+    await routeTickets(page, [
+      ticket(12, 7, 'brake_failure', 'CLOSED'),
+      ticket(13, 8, 'gps_failure', 'OPEN'),
+      ticket(15, 7, 'lock_failure', 'OPEN'),
+    ])
+    await page.goto('/fleet/vehicles/7')
+
+    await page.getByRole('tab', { name: 'Maintenance' }).click()
+
+    const items = page.getByRole('tabpanel').getByRole('listitem')
+    await expect(items).toHaveCount(2)
+    await expect(items.first()).toContainText('#12Brake failureHigh · Closed')
+    await expect(items.last()).toContainText('#15Lock failureHigh · Open')
+    await items.first().getByRole('link', { name: '#12' }).click()
+    await expect(page).toHaveURL(/\/maintenance\/12$/)
+  })
+
+  test('says when the vehicle has no tickets', async ({ page }, testInfo) => {
+    cover(testInfo, 'MT-46')
+    await mockVehicleApi(page)
+    await routeTickets(page, [ticket(13, 8, 'gps_failure', 'OPEN')])
+    await page.goto('/fleet/vehicles/7')
+
+    await page.getByRole('tab', { name: 'Maintenance' }).click()
+
+    await expect(page.getByText('No maintenance tickets for this vehicle.')).toBeVisible()
+  })
 })
