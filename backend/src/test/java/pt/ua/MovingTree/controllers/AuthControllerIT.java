@@ -74,6 +74,29 @@ class AuthControllerIT extends PostgresIntegrationTest {
     }
 
     @Test
+    void logoutInvalidatesSessionAndRejectsCookieReuse() throws Exception {
+        Fixture fixture = createUser("ACTIVE", "MUNICIPAL_ADMINISTRATOR");
+        String cookie = cookiePair(login(fixture.username()));
+
+        assertEquals(200, getCurrentProfile(cookie).statusCode());
+
+        HttpResponse<String> logout = logout(cookie);
+        assertEquals(204, logout.statusCode());
+        assertEquals("", logout.body());
+
+        assertEquals(401, getCurrentProfile(cookie).statusCode());
+        assertEquals(401, logout(cookie).statusCode());
+    }
+
+    @Test
+    void logoutWithoutAuthenticatedSessionReturnsUnauthorized() throws Exception {
+        HttpResponse<String> response = logout(null);
+
+        assertEquals(401, response.statusCode());
+        assertTrue(response.body().contains("Authentication required"));
+    }
+
+    @Test
     void currentProfileRequiresSessionAndReflectsRoleAfterRelogin() throws Exception {
         HttpResponse<String> missingSession = getCurrentProfile(null);
         assertEquals(401, missingSession.statusCode());
@@ -113,6 +136,15 @@ class AuthControllerIT extends PostgresIntegrationTest {
 
     private HttpResponse<String> getCurrentProfile(String cookiePair) throws Exception {
         HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(url("/auth/me"))).GET();
+        if (cookiePair != null) {
+            request.header("Cookie", cookiePair);
+        }
+        return httpClient.send(request.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> logout(String cookiePair) throws Exception {
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(url("/auth/logout"))).POST(
+                HttpRequest.BodyPublishers.noBody());
         if (cookiePair != null) {
             request.header("Cookie", cookiePair);
         }

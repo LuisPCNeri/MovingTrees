@@ -88,6 +88,23 @@ class NotificationReadIT extends PostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("Hides a notification that belongs to another municipality")
+    void hidesNotificationFromAnotherMunicipality() throws Exception {
+        Fixture caller = fixture("notification-read-caller");
+        Fixture otherMunicipality = fixture("notification-read-other-municipality");
+        long notificationId = insertNotification(
+                otherMunicipality.operatorId(), "VEHICLE_FAULT", "vehicle:other-municipality", false,
+                "2030-01-01T10:00:00Z");
+
+        mockMvc.perform(patch("/notifications/{id}/read", notificationId)
+                        .session(operatorSession(caller)))
+                .andExpect(status().isNotFound());
+
+        assertFalse(jdbc.queryForObject(
+                "select read from notification where id = ?", Boolean.class, notificationId));
+    }
+
+    @Test
     @DisplayName("Returns 404 for an unknown notification")
     void returnsNotFoundForUnknownNotification() throws Exception {
         Fixture fixture = fixture("notification-read-not-found");
