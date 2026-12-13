@@ -31,7 +31,7 @@
         <testcontainers.version>1.21.4</testcontainers.version>
         <cucumber.version>7.20.1</cucumber.version>
         <wiremock.version>3.10.0</wiremock.version>
-        <playwright.version>1.49.0</playwright.version>
+        <playwright.version>1.65.2</playwright.version>
         <!-- TODO NEED TO CHANGE PROJECT KEY -->
         <sonar.projectKey>your-project-key</sonar.projectKey>
         <sonar.organization>your-org</sonar.organization>
