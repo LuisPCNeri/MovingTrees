@@ -18,6 +18,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.support.PostgresIntegrationTest;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -36,6 +37,7 @@ class AuthControllerIT extends PostgresIntegrationTest {
     private final HttpClient httpClient = HttpClient.newHttpClient();
 
     @Test
+    @Requirement("MT-30")
     void refusesInactiveUserStoredInDatabase() throws Exception {
         Fixture fixture = createUser("INACTIVE", "FIELD_WORKER");
 
@@ -46,6 +48,7 @@ class AuthControllerIT extends PostgresIntegrationTest {
     }
 
     @Test
+    @Requirement("MT-30")
     void successfulLoginSetsJsessionIdCookieAcceptedByProtectedEndpoint() throws Exception {
         Fixture fixture = createUser("ACTIVE", "MUNICIPAL_ADMINISTRATOR");
 
@@ -97,6 +100,7 @@ class AuthControllerIT extends PostgresIntegrationTest {
     }
 
     @Test
+    @Requirement("MT-30")
     void currentProfileRequiresSessionAndReflectsRoleAfterRelogin() throws Exception {
         HttpResponse<String> missingSession = getCurrentProfile(null);
         assertEquals(401, missingSession.statusCode());
