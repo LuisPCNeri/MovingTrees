@@ -30,7 +30,8 @@ describe('AdminLayout', () => {
       Recommendations: '/recommend',
       'My reservations': '/reservations',
       'Active trip': '/trips/active',
+      'Trip history': '/trips',
     })
-    expect(sections().getByText('Trip history').tagName).toBe('SPAN')
+    expect(sections().getByText('Report a problem').tagName).toBe('SPAN')
   })
 })
