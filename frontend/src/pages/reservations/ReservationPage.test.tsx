@@ -169,4 +169,50 @@ describe('ReservationPage', () => {
       expect((await within(await screen.findByRole('region', { name: 'History' })).findByRole('alert')).textContent).toBe('Server error')
     })
   })
+
+  describe('start trip', () => {
+    const openAt = async (h: number, m: number, trip: [number, unknown] = [201, { id: 9 }]) => {
+      vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+      vi.setSystemTime(new Date(at(h, m)))
+      const fetch = mockApi((url) => (url === '/api/trips' ? trip : url.includes('/history') ? [200, pageOf([])] : [200, reservation]))
+      render(<ReservationPage id="42" />)
+      return { fetch, button: (await screen.findByRole('button', { name: 'Start trip' })) as HTMLButtonElement }
+    }
+
+    it('waits for the start time', async () => {
+      const { button } = await openAt(9, 30)
+      expect(button.disabled).toBe(true)
+      expect(screen.getByText('You can start the trip from 09:45.')).toBeTruthy()
+    })
+
+    it('can start between the start time and the pickup deadline', async () => {
+      const { button } = await openAt(9, 50)
+      expect(button.disabled).toBe(false)
+      expect(screen.queryByText(/You can start the trip from/)).toBeNull()
+    })
+
+    it('can no longer start once the pickup time is over', async () => {
+      const { button } = await openAt(10, 5)
+      expect(button.disabled).toBe(true)
+    })
+
+    it('starts the trip and shows the reservation in progress', async () => {
+      const { fetch, button } = await openAt(9, 50)
+      await userEvent.click(button)
+
+      expect(await screen.findByText('The vehicle was collected and the trip is under way.')).toBeTruthy()
+      expect(screen.getByRole('article').textContent).toContain('In progress')
+      expect(screen.queryByRole('button', { name: 'Start trip' })).toBeNull()
+      const post = fetch.mock.calls.find(([url]) => url === '/api/trips')!
+      expect(JSON.parse(String(post[1]?.body))).toEqual({ reservationId: 42 })
+    })
+
+    it('shows why the backend would not start the trip', async () => {
+      const { button } = await openAt(9, 50, [409, { message: 'Vehicle is not reserved for this trip', fieldErrors: {} }])
+      await userEvent.click(button)
+
+      expect((await screen.findByRole('alert')).textContent).toBe('Trip not started: Vehicle is not reserved for this trip')
+      expect(button.disabled).toBe(false)
+    })
+  })
 })

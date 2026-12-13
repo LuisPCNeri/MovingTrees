@@ -1,17 +1,20 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { FieldWorkerLayout } from '../../components/AdminLayout'
 import { Breadcrumb } from '../../components/Details'
 import { ReservationStatusBadge } from '../../components/ReservationStatusBadge'
 import { ReservationSummary } from '../../components/ReservationSummary'
 import { StatusHistory } from '../../components/StatusHistory'
 import { useLoad } from '../../components/useLoad'
+import { useNow } from '../../components/useNow'
 import { RESERVATION_OUTCOMES, getReservation, listReservationHistory, type Reservation } from '../../api/reservations'
-import { dateTime, time } from '../../format'
+import { startTrip } from '../../api/trips'
+import { BUTTON_PRIMARY } from '../../components/styles'
+import { clock, dateTime, time } from '../../format'
 
 const CARD = 'mt-6 max-w-2xl rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6'
 
 export function ReservationPage({ id }: { id: string }) {
-  const { data: reservation, error } = useLoad(useCallback((signal: AbortSignal) => getReservation(id, signal), [id]))
+  const { data: reservation, setData, error } = useLoad(useCallback((signal: AbortSignal) => getReservation(id, signal), [id]))
   // 400 = id is not a number, 404 = missing or from another municipality
   const notFound = error?.status === 404 || error?.status === 400
 
@@ -22,12 +25,13 @@ export function ReservationPage({ id }: { id: string }) {
 
       {reservation ? (
         <>
-          <ReservationCard reservation={reservation} />
+          <ReservationCard reservation={reservation} onStarted={() => setData({ ...reservation, status: 'IN_PROGRESS' })} />
           <section aria-labelledby="history" className={CARD}>
             <h2 id="history" className="text-lg font-semibold">
               History
             </h2>
-            <ReservationHistory reservationId={reservation.id} />
+            {/* keyed by status so a started trip shows up in the history */}
+            <ReservationHistory key={reservation.status} reservationId={reservation.id} />
           </section>
         </>
       ) : (
@@ -44,15 +48,22 @@ function ReservationHistory({ reservationId }: { reservationId: number }) {
   return <StatusHistory load={load} entry={(change) => <ReservationStatusBadge status={change.status} />} />
 }
 
-function ReservationCard({ reservation: r }: { reservation: Reservation }) {
+function ReservationCard({ reservation: r, onStarted }: { reservation: Reservation; onStarted: () => void }) {
   return (
     <article aria-labelledby="vehicle" className={CARD}>
       <ReservationSummary reservation={r} headingId="vehicle" />
 
       {r.status === 'CONFIRMED' ? (
-        <PickupCountdown deadline={r.pickupDeadline} />
+        <Collection reservation={r} onStarted={onStarted} />
       ) : (
-        <p className="mt-5 text-sm text-slate-600">{RESERVATION_OUTCOMES[r.status]}</p>
+        <p className="mt-5 text-sm text-slate-600">
+          {RESERVATION_OUTCOMES[r.status]}{' '}
+          {r.status === 'IN_PROGRESS' && (
+            <a href="/trips/active" className="font-semibold text-brand hover:underline">
+              Go to the active trip
+            </a>
+          )}
+        </p>
       )}
 
       <dl className="mt-6 grid gap-x-4 gap-y-3 border-t border-slate-200 pt-5 text-sm sm:grid-cols-2">
@@ -69,24 +80,47 @@ function ReservationCard({ reservation: r }: { reservation: Reservation }) {
   )
 }
 
-function PickupCountdown({ deadline }: { deadline: string }) {
-  const [now, setNow] = useState(Date.now)
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [])
+/** Countdown to the pickup deadline and the start-trip button, enabled from the start time until the deadline. */
+function Collection({ reservation: r, onStarted }: { reservation: Reservation; onStarted: () => void }) {
+  const now = useNow()
+  const [starting, setStarting] = useState(false)
+  const [rejection, setRejection] = useState<string | null>(null)
 
-  const end = new Date(deadline)
+  const end = new Date(r.pickupDeadline)
+  const start = new Date(r.startAt)
+  // the backend also needs the vehicle RESERVED, which only it knows; its 409 says so
+  const tooEarly = now < start.getTime()
+  const collectable = !tooEarly && now < end.getTime() && now < Date.parse(r.endAt)
+
+  async function begin() {
+    setStarting(true)
+    setRejection(null)
+    try {
+      await startTrip(r.id)
+      onStarted()
+    } catch (err) {
+      setRejection((err as Error).message)
+      setStarting(false)
+    }
+  }
+
   const left = Math.max(0, Math.ceil((end.getTime() - now) / 1000))
-  const [h, m, s] = [Math.floor(left / 3600), Math.floor((left % 3600) / 60), left % 60]
-  const pad = (n: number) => String(n).padStart(2, '0')
 
   return (
     <div className="mt-5 rounded-lg bg-green-50 px-4 py-3 text-sm text-green-900">
       <p>Collect by {time.format(end)} to keep this reservation.</p>
       <p role="timer" aria-label="Time left to collect" className="mt-1 text-lg font-semibold tabular-nums">
-        {left === 0 ? 'Pickup time is over' : `${h ? `${h}:` : ''}${pad(m)}:${pad(s)} left`}
+        {left === 0 ? 'Pickup time is over' : `${clock(left)} left`}
       </p>
+      <button type="button" disabled={!collectable || starting} onClick={() => void begin()} className={`mt-4 ${BUTTON_PRIMARY}`}>
+        {starting ? 'Starting…' : 'Start trip'}
+      </button>
+      {tooEarly && <p className="mt-2 text-xs">You can start the trip from {time.format(start)}.</p>}
+      {rejection && (
+        <p role="alert" className="mt-3 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-red-800">
+          Trip not started: {rejection}
+        </p>
+      )}
     </div>
   )
 }

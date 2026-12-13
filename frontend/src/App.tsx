@@ -23,7 +23,11 @@ import { TechTicketsPage } from './pages/tech/TechTicketsPage'
 import { TicketPage } from './pages/maintenance/TicketPage'
 import { NewTicketPage } from './pages/maintenance/NewTicketPage'
 import { MaintenancePage } from './pages/maintenance/MaintenancePage'
+import { TripPage } from './pages/trips/TripPage'
+import { TripsPage } from './pages/trips/TripsPage'
+import { ActiveTripPage } from './pages/trips/ActiveTripPage'
 import { BrowseVehiclesPage } from './pages/vehicles/BrowseVehiclesPage'
+import { WorkerVehiclePage } from './pages/vehicles/WorkerVehiclePage'
 import { RecommendPage } from './pages/recommendations/RecommendPage'
 
 // shortcut: path switch with plain <a> links (full reloads), move to a router when navigation grows
@@ -57,7 +61,15 @@ export default function App() {
   const reservation = path.match(/^\/reservations\/([^/]+)$/)
   if (reservation) return <ReservationPage id={reservation[1]} />
   if (path === '/recommend') return <RecommendPage />
+  if (path === '/trips') return <TripsPage />
+  if (path === '/trips/active') return <ActiveTripPage />
+  // digits only, so /trips/active stays free
+  const trip = path.match(/^\/trips\/(\d+)$/)
+  if (trip) return <TripPage id={trip[1]} />
   if (path === '/vehicles') return <BrowseVehiclesPage />
+  // the hub comes in the link because field workers can only read vehicles through their hub's list
+  const workerVehicle = path.match(/^\/vehicles\/(\d+)$/)
+  if (workerVehicle) return <WorkerVehiclePage id={workerVehicle[1]} hubId={new URLSearchParams(location.search).get('hub')} />
   const reserve = path.match(/^\/vehicles\/([^/]+)\/reserve$/)
   if (reserve) return <ReserveVehiclePage id={reserve[1]} />
   if (path === '/tech/tickets') return <TechTicketsPage />
