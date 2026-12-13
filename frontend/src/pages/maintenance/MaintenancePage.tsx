@@ -5,11 +5,19 @@ import { BUTTON_PRIMARY } from '../../components/styles'
 import { Field, Select } from '../../components/form'
 import { CELL } from '../../components/Table'
 import { TableCard } from '../../components/TableCard'
+import { DeadlineTag, SourceTag } from '../../components/TicketDeadline'
 import { VehicleLink } from '../../components/VehicleList'
 import { dateTime } from '../../format'
-import { faultName, listTickets, SEVERITY_LABELS, TICKET_STATUS_LABELS, type Ticket, type TicketQuery } from '../../api/tickets'
+import {
+  deadlineState,
+  faultName,
+  listTickets,
+  SEVERITY_LABELS,
+  TICKET_STATUS_LABELS,
+  type Ticket,
+  type TicketQuery,
+} from '../../api/tickets'
 
-const DAY = 24 * 60 * 60 * 1000
 const STATUS_OPTIONS = Object.entries(TICKET_STATUS_LABELS)
 const SEVERITY_OPTIONS = Object.entries(SEVERITY_LABELS)
 
@@ -77,24 +85,26 @@ export function MaintenancePage() {
 }
 
 function TicketRow({ ticket: t, now }: { ticket: Ticket; now: number }) {
-  const left = Date.parse(t.deadline) - now
-  const open = t.status !== 'CLOSED'
-  const overdue = open && left <= 0
+  const state = deadlineState(t, now)
   return (
-    <tr className={overdue ? 'bg-red-50!' : undefined}>
-      <td className={CELL}>#{t.id}</td>
+    <tr className={state === 'overdue' ? 'bg-red-50!' : undefined}>
+      <td className={CELL}>
+        <a href={`/maintenance/${t.id}`} className="font-semibold text-blue-700 hover:underline">
+          #{t.id}
+        </a>
+      </td>
       <td className={CELL}>
         <VehicleLink vehicle={{ id: t.vehicleId, uniqueSerial: t.vehicleSerial }} />
       </td>
-      <td className={CELL}>{faultName(t.type)}</td>
+      <td className={CELL}>
+        {faultName(t.type)}
+        <SourceTag source={t.source} />
+      </td>
       <td className={CELL}>{SEVERITY_LABELS[t.severity]}</td>
       <td className={CELL}>{TICKET_STATUS_LABELS[t.status]}</td>
       <td className={CELL}>
         {dateTime(t.deadline)}
-        {overdue && <span className="ml-2 rounded-md bg-red-100 px-2 py-0.5 font-semibold text-red-800">Overdue</span>}
-        {open && !overdue && left < DAY && (
-          <span className="ml-2 rounded-md bg-amber-100 px-2 py-0.5 font-semibold text-amber-800">Due soon</span>
-        )}
+        <DeadlineTag state={state} />
       </td>
     </tr>
   )
