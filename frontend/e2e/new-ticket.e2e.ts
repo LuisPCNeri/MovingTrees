@@ -1,40 +1,6 @@
-import { expect, test, type Page } from '@playwright/test'
-import { VEHICLES } from './fleet'
-import { routePaged } from './paged'
+import { expect, test } from '@playwright/test'
+import { mockTicketsApi } from './ticketsApi'
 import { cover } from './xray'
-
-const NOW = '2026-12-13T12:00:00Z'
-const HOURS = { LOW: 72, MEDIUM: 24, HIGH: 8, CRITICAL: 2 }
-
-// Mimics GET /vehicles, POST /tickets (deadline = now + the default window for the severity) and GET /tickets in memory
-async function mockTicketsApi(page: Page) {
-  const tickets: Record<string, unknown>[] = []
-  await page.clock.setFixedTime(new Date(NOW))
-  await routePaged(page, '**/api/vehicles?*', VEHICLES, () => true)
-  await routePaged(page, '**/api/tickets?*', tickets, () => true)
-  await page.route('**/api/tickets', (route) => {
-    const { vehicleId, type, severity } = route.request().postDataJSON() as {
-      vehicleId: number
-      type: string
-      severity: keyof typeof HOURS
-    }
-    const ticket = {
-      id: tickets.length + 1,
-      vehicleId,
-      vehicleSerial: VEHICLES.find((v) => v.id === vehicleId)!.uniqueSerial,
-      type,
-      severity,
-      deadline: new Date(Date.parse(NOW) + HOURS[severity] * 3_600_000).toISOString(),
-      assigneeId: null,
-      status: 'OPEN',
-      source: 'MANUAL',
-      createdAt: NOW,
-      closedAt: null,
-    }
-    tickets.push(ticket)
-    return route.fulfill({ status: 201, json: ticket })
-  })
-}
 
 test('opens a ticket from the queue and finds it there with its deadline', async ({ page }, testInfo) => {
   cover(testInfo, 'MT-46')

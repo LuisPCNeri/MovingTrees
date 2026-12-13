@@ -61,3 +61,65 @@ export interface NewTicket {
 export function createTicket(body: NewTicket): Promise<Ticket> {
   return request('/tickets', json('POST', body))
 }
+
+export interface TicketEvent {
+  id: number
+  eventType: 'CREATED' | 'ASSIGNED' | 'STATUS_CHANGED' | 'TELEMETRY_LINKED'
+  actorName: string | null
+  previousStatus: TicketStatus | null
+  newStatus: TicketStatus | null
+  newAssigneeId: number | null
+  occurredAt: string
+  faultType: string | null
+  faultSeverity: string | null
+}
+
+export interface Intervention {
+  id: number
+  type: 'INSPECTION' | 'REPAIR' | 'BATTERY_REPLACEMENT'
+  notes: string | null
+  performedByName: string
+  performedAt: string
+}
+
+// Mirrors GET /tickets/{id}: the ticket, its chronological history and interventions
+export interface TicketDetails {
+  ticket: Ticket & { description: string | null; reporterName: string | null }
+  history: TicketEvent[]
+  interventions: Intervention[]
+}
+
+/** The status each status can move to; only sequential transitions are allowed. */
+export const NEXT_STATUS: Record<TicketStatus, TicketStatus | null> = {
+  OPEN: 'IN_PROGRESS',
+  IN_PROGRESS: 'RESOLVED',
+  RESOLVED: 'CLOSED',
+  CLOSED: null,
+}
+
+export function getTicket(id: string, signal?: AbortSignal): Promise<TicketDetails> {
+  return request(`/tickets/${id}`, { signal })
+}
+
+export function assignTicket(id: number, technicianId: number): Promise<Ticket> {
+  return request(`/tickets/${id}/assign`, json('PATCH', { technicianId }))
+}
+
+export function advanceTicket(id: number, status: TicketStatus): Promise<Ticket> {
+  return request(`/tickets/${id}/status`, json('PATCH', { status }))
+}
+
+export function listTechnicians(signal?: AbortSignal): Promise<{ id: number; name: string }[]> {
+  return request('/technicians', { signal })
+}
+
+const DAY = 24 * 60 * 60 * 1000
+export type DeadlineState = 'overdue' | 'soon' | null
+
+/** overdue = deadline passed and not closed; soon = less than a day left. */
+export function deadlineState(t: Pick<Ticket, 'deadline' | 'status'>, now: number): DeadlineState {
+  if (t.status === 'CLOSED') return null
+  const left = Date.parse(t.deadline) - now
+  if (left <= 0) return 'overdue'
+  return left < DAY ? 'soon' : null
+}
