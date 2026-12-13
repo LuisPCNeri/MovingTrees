@@ -58,8 +58,8 @@ Invalid or inactive credentials return `401` with the same generic message.
 Missing or blank credentials return `400` with field validation errors.
 
 Use the returned session cookie on subsequent requests:
-session role `FLEET_OPERATOR`, except `GET /vehicle-types` and `GET /hubs`
-which also allow active `FIELD_WORKER` callers (session must include user
+session role `FLEET_OPERATOR`, except `GET /vehicle-types` (also open to
+`MUNICIPAL_ADMINISTRATOR`) and `GET /hubs`, which also allow active `FIELD_WORKER` callers (session must include user
 identity) scoped to their municipality, and `GET /hubs/{hubId}/vehicles` which
 requires an active `FIELD_WORKER`. Reservation creation requires the `FIELD_WORKER`
 role and a user identity in the session. Vehicle recommendations also require an
@@ -169,7 +169,7 @@ Errors use this response body:
 | `POST` | `/auth/login` | Sign in and create an authenticated HTTP session | `200` |
 | `GET` | `/auth/me` | Read the current session's user profile and role-derived permissions | `200` |
 | `POST` | `/vehicle-types` | Create a vehicle type | `201` |
-| `GET` | `/vehicle-types` | List vehicle types in the caller's municipality (fleet operator or active field worker; team-restricted types are hidden for field workers) | `200` |
+| `GET` | `/vehicle-types` | List vehicle types in the caller's municipality (fleet operator, municipal administrator or active field worker; team-restricted types are hidden for field workers) | `200` |
 | `PUT` | `/vehicle-types/{id}` | Update a vehicle type | `200` |
 | `DELETE` | `/vehicle-types/{id}` | Delete an unused vehicle type | `204` |
 | `POST` | `/vehicles` | Register a vehicle | `201` |
@@ -639,7 +639,8 @@ caller is not a fleet operator or has no municipality.
 
 ## Vehicle types
 
-`GET /vehicle-types` is available to `FLEET_OPERATOR` and active `FIELD_WORKER`
+`GET /vehicle-types` is available to `FLEET_OPERATOR`, `MUNICIPAL_ADMINISTRATOR`
+(to set team restrictions in the municipal rules) and active `FIELD_WORKER`
 callers from the same municipality. For field workers, vehicle types restricted
 for the caller's team are omitted. Write operations (`POST/PUT/DELETE`) remain
 restricted to `FLEET_OPERATOR`.
