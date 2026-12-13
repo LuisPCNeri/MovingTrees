@@ -5,13 +5,12 @@ import { PeriodFields } from '../../components/PeriodFields'
 import { CELL } from '../../components/Table'
 import { TableCard } from '../../components/TableCard'
 import { useLoad } from '../../components/useLoad'
-import { dateTime, duration, euros } from '../../format'
+import { dateTime, duration, money } from '../../format'
 import { periodBounds, type Period } from '../../period'
 import { useHubs } from '../../api/hubs'
 import { getTrip, listActiveTrips, listPastTrips } from '../../api/trips'
 
 const CARD = 'mt-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6'
-const money = (eur: number) => euros(Math.round(eur * 100))
 
 export function TripsPage() {
   return (
@@ -92,7 +91,10 @@ function PastTrips() {
           row={(t) => (
             <tr key={t.id}>
               <td className={CELL}>
-                <span className="font-semibold">{t.vehicleCode}</span> · {t.vehicleName}
+                <a href={`/trips/${t.id}`} className="font-semibold text-blue-700 hover:underline">
+                  {t.vehicleCode}
+                </a>{' '}
+                · {t.vehicleName}
               </td>
               <td className={CELL}>{t.hubName}</td>
               <td className={CELL}>{dateTime(t.startAt)}</td>

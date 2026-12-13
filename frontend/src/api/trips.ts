@@ -18,9 +18,13 @@ export interface Trip {
   totalCharge: number
 }
 
-/** Returned by POST /trips and POST /trips/{id}/end. */
+/** Returned by GET /trips/{id}, POST /trips and POST /trips/{id}/end. */
 export interface TripDetails {
   id: number
+  status: 'ACTIVE' | 'PAST'
+  vehicleId: number
+  vehicleCode: string
+  originHubId: number
   endHubId: number | null
   startedAt: string
   endedAt: string | null
@@ -59,6 +63,18 @@ export function listPastTrips(query: TripQuery, signal?: AbortSignal): Promise<P
 }
 
 /** GET /trips/{id}: duration and distance, which the list does not carry. */
-export function getTrip(id: number, signal?: AbortSignal): Promise<TripDetails> {
+export function getTrip(id: number | string, signal?: AbortSignal): Promise<TripDetails> {
   return request(`/trips/${id}`, { signal })
+}
+
+/** GET /trips/{id}/charges, in EUR; zeros when nothing was charged. */
+export interface TripCharges {
+  tripId: number
+  deposit: number
+  overtime: number
+  total: number
+}
+
+export function getTripCharges(id: string, signal?: AbortSignal): Promise<TripCharges> {
+  return request(`/trips/${id}/charges`, { signal })
 }
