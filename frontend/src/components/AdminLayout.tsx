@@ -28,7 +28,7 @@ const ADMIN_NAV: Nav = [
   ['Users', Users, '/admin/users'],
   ['Rules and rates', SlidersVertical],
   ['Payments', Wallet],
-  ['Analytics', ChartColumn],
+  ['Analytics', ChartColumn, '/admin/dashboard'],
 ]
 
 const FIELD_WORKER_NAV: Nav = [
