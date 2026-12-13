@@ -37,7 +37,7 @@ const FIELD_WORKER_NAV: Nav = [
   ['My reservations', CalendarDays, '/reservations'],
   ['Active trip', Navigation],
   ['Trip history', ClockArrowLeft],
-  ['Report a problem', TriangleExclamationPoint],
+  ['Report a problem', TriangleExclamationPoint, '/report-problem'],
 ]
 
 interface Props {
