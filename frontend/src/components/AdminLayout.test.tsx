@@ -22,15 +22,16 @@ describe('AdminLayout', () => {
     expect(sections().getByText('Payments').tagName).toBe('SPAN')
   })
 
-  it('links the field worker sections that have a page', () => {
+  it('links every field worker section', () => {
     render(<FieldWorkerLayout active="Vehicles" breadcrumb="Field worker / Vehicles" children={null} />)
 
     expect(links()).toEqual({
       Vehicles: '/vehicles',
       Recommendations: '/recommend',
       'My reservations': '/reservations',
+      'Active trip': '/trips/active',
+      'Trip history': '/trips',
       'Report a problem': '/report-problem',
     })
-    expect(sections().getByText('Active trip').tagName).toBe('SPAN')
   })
 })
