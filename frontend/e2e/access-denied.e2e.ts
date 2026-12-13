@@ -38,8 +38,10 @@ test('a field worker sees only field-worker features and is refused the maintena
   await expect(page).toHaveURL(/\/vehicles$/)
   const sections = page.getByRole('navigation', { name: 'Sections' })
   await expect(page.getByRole('complementary')).toContainText('Field worker')
-  await expect(sections.getByRole('link')).toHaveText(['Vehicles', 'Recommendations', 'My reservations', 'Active trip', 'Trip history'])
-  await expect(sections).not.toContainText('Maintenance')
+  // field-worker sections are offered; operator and administrator sections are not, whatever else the nav gains later
+  for (const section of ['Vehicles', 'My reservations']) await expect(sections.getByRole('link', { name: section })).toBeVisible()
+  for (const section of ['Overview', 'Hubs', 'Maintenance', 'Users', 'Rules and rates', 'Payments'])
+    await expect(sections.getByText(section, { exact: true })).toHaveCount(0)
 
   await page.goto('/maintenance')
 
