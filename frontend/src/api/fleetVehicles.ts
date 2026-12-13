@@ -20,7 +20,11 @@ export interface FleetVehicle {
   hub: { id: number; name: string } | null
   type: { id: number; name: string; batteryCapacity: number; maxLoad: number; autonomy: number }
   municipality: { id: number; name: string }
+  /** what blocks booking it right now; empty when nothing does */
+  unavailableReasons: UnavailableReason[]
 }
+
+export type UnavailableReason = 'OPEN_MAINTENANCE_TICKET' | 'INSUFFICIENT_BATTERY' | 'ACTIVE_FAULT'
 
 /** The filters and page a vehicle list shows. */
 export interface VehicleListQuery {
