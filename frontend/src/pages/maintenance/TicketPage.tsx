@@ -3,7 +3,7 @@ import { AdminLayout } from '../../components/AdminLayout'
 import { Breadcrumb, DetailList } from '../../components/Details'
 import { Banner, Field, Select } from '../../components/form'
 import { BUTTON_PRIMARY, BUTTON_SECONDARY } from '../../components/styles'
-import { DeadlineTag } from '../../components/TicketDeadline'
+import { DeadlineTag, SourceTag } from '../../components/TicketDeadline'
 import { useLoad } from '../../components/useLoad'
 import { VehicleLink } from '../../components/VehicleList'
 import { dateTime } from '../../format'
@@ -85,6 +85,7 @@ function Ticket({
         </p>
         <h2 id="ticket" className="mt-2 text-xl font-semibold">
           {faultName(t.type)} on <VehicleLink vehicle={{ id: t.vehicleId, uniqueSerial: t.vehicleSerial }} />
+          <SourceTag source={t.source} />
         </h2>
         <p className="mt-2 text-sm text-slate-700">
           Repair by {dateTime(t.deadline)}
@@ -211,6 +212,8 @@ function describe(e: TicketEvent, technicianName: (id: number | null) => string)
     case 'STATUS_CHANGED':
       return `${e.previousStatus ? TICKET_STATUS_LABELS[e.previousStatus] : ''} → ${e.newStatus ? TICKET_STATUS_LABELS[e.newStatus] : ''}`
     case 'TELEMETRY_LINKED':
-      return `Telemetry fault: ${faultName(e.faultType ?? '')}${e.faultSeverity ? ` (${e.faultSeverity.toLowerCase()})` : ''}`
+      return `Telemetry fault: ${faultName(e.faultType ?? '')}${e.faultSeverity ? ` (${e.faultSeverity.toLowerCase()})` : ''}${
+        e.telemetryEventTime ? `, detected ${dateTime(e.telemetryEventTime)}` : ''
+      }`
   }
 }

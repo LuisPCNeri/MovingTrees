@@ -13,7 +13,7 @@ const NEXT: Record<string, string> = { OPEN: 'IN_PROGRESS', IN_PROGRESS: 'RESOLV
 /**
  * Mimics the ticket endpoints over tickets kept in memory, like the backend: POST /tickets sets the deadline from the
  * severity, PATCH assign/status record history events (status only moves to the next step), GET returns both.
- * `seed` tickets already exist when the page opens.
+ * `seed` tickets already exist when the page opens; the returned state lets a test add tickets or events later.
  */
 export async function mockTicketsApi(page: Page, seed: Record<string, unknown>[] = []) {
   const tickets = [...seed]
@@ -31,10 +31,12 @@ export async function mockTicketsApi(page: Page, seed: Record<string, unknown>[]
       occurredAt: new Date(Date.parse(NOW) + 5 * 60_000 * minutes++).toISOString(),
       faultType: null,
       faultSeverity: null,
+      telemetryEventTime: null,
       ...extra,
     })
 
-  for (const t of seed) record(t.id as number, 'CREATED', { newStatus: 'OPEN' })
+  // a seeded ticket was opened by its reporter, or by the system (no actor) for telemetry faults
+  for (const t of seed) record(t.id as number, 'CREATED', { newStatus: 'OPEN', actorName: t.reporterName ?? null })
   await page.clock.setFixedTime(new Date(NOW))
   await routePaged(page, '**/api/vehicles?*', VEHICLES, () => true)
   await routePaged(page, '**/api/tickets?*', tickets, () => true)
@@ -81,4 +83,5 @@ export async function mockTicketsApi(page: Page, seed: Record<string, unknown>[]
     }
     return route.fulfill({ json: action ? ticket : { ticket, history: history.get(id), interventions: [] } })
   })
+  return { tickets, history }
 }

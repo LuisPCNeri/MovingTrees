@@ -71,6 +71,8 @@ export interface TicketEvent {
   newStatus: TicketStatus | null
   newAssigneeId: number | null
   occurredAt: string
+  /** TELEMETRY_LINKED only: when the simulator reported the fault */
+  telemetryEventTime: string | null
   faultType: string | null
   faultSeverity: string | null
 }
