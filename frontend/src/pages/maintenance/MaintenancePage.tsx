@@ -1,18 +1,17 @@
 import { useCallback, useState } from 'react'
+import { Plus } from 'lucide-react'
 import { AdminLayout } from '../../components/AdminLayout'
+import { BUTTON_PRIMARY } from '../../components/styles'
 import { Field, Select } from '../../components/form'
 import { CELL } from '../../components/Table'
 import { TableCard } from '../../components/TableCard'
 import { VehicleLink } from '../../components/VehicleList'
 import { dateTime } from '../../format'
-import { listTickets, SEVERITY_LABELS, TICKET_STATUS_LABELS, type Ticket, type TicketQuery } from '../../api/tickets'
+import { faultName, listTickets, SEVERITY_LABELS, TICKET_STATUS_LABELS, type Ticket, type TicketQuery } from '../../api/tickets'
 
 const DAY = 24 * 60 * 60 * 1000
 const STATUS_OPTIONS = Object.entries(TICKET_STATUS_LABELS)
 const SEVERITY_OPTIONS = Object.entries(SEVERITY_LABELS)
-
-/** motor_overheat → Motor overheat */
-const faultName = (type: string) => `${type.charAt(0).toUpperCase()}${type.slice(1).replaceAll('_', ' ')}`
 
 export function MaintenancePage() {
   const [query, setQuery] = useState<TicketQuery>({ status: '', severity: '', overdue: '', page: 0 })
@@ -24,8 +23,16 @@ export function MaintenancePage() {
 
   return (
     <AdminLayout active="Maintenance" breadcrumb="Municipality / Maintenance">
-      <h1 className="text-3xl font-bold tracking-tight">Maintenance</h1>
-      <p className="mt-3 text-sm text-slate-600">Tickets ordered by deadline, soonest first.</p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">Maintenance</h1>
+          <p className="mt-3 text-sm text-slate-600">Tickets ordered by deadline, soonest first.</p>
+        </div>
+        <a href="/maintenance/new" className={BUTTON_PRIMARY}>
+          <Plus className="size-4" aria-hidden />
+          New ticket
+        </a>
+      </div>
 
       <div className="mt-6 grid gap-4 sm:max-w-3xl sm:grid-cols-3">
         <Field label="Status">
