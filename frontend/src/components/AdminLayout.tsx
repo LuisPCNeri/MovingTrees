@@ -24,7 +24,7 @@ const ADMIN_NAV: Nav = [
   ['Overview', LayoutGrid, '/fleet/dashboard'],
   ['Vehicles', Bike, '/fleet/vehicles'],
   ['Hubs', MapPin, '/hubs'],
-  ['Maintenance', Wrench],
+  ['Maintenance', Wrench, '/maintenance'],
   ['Users', Users, '/admin/users'],
   ['Rules and rates', SlidersVertical],
   ['Payments', Wallet],
