@@ -36,3 +36,8 @@ export function listPayments(query: PaymentQuery, signal?: AbortSignal): Promise
   for (const key of ['teamId', 'from', 'to'] as const) if (query[key]) params.set(key, query[key])
   return request(`/payments?${params}`, { signal })
 }
+
+/** GET /payments/{id}: 404 when the movement is missing or from another municipality. */
+export function getPayment(id: string, signal?: AbortSignal): Promise<LedgerEntry> {
+  return request(`/payments/${id}`, { signal })
+}

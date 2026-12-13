@@ -24,11 +24,15 @@ const LEDGER = [
   entry(2, TEAMS[0], '2026-12-09T12:30:00Z', 'DEPOSIT_RELEASE', -10),
   entry(3, TEAMS[0], '2026-12-09T09:45:00Z', 'DEPOSIT_HOLD', 10),
   entry(4, TEAMS[1], '2026-11-20T10:00:00Z', 'DEPOSIT_HOLD', 10),
+  entry(5, TEAMS[0], '2026-10-02T08:00:00Z', 'DEPOSIT_HOLD', 10),
 ]
 
-// Mimics GET /teams and GET /payments (teamId, then the [from, to) period, then pages)
+// Mimics GET /teams, GET /payments (teamId, then the [from, to) period, then pages) and GET /payments/{id}
 async function mockPaymentsApi(page: Page) {
   await page.route('**/api/teams', (route) => route.fulfill({ json: TEAMS }))
+  await page.route(/\/api\/payments\/\d+$/, (route) =>
+    route.fulfill({ json: LEDGER.find((p) => p.id === Number(route.request().url().split('/').at(-1))) }),
+  )
   await routePaged(
     page,
     '**/api/payments?*',
@@ -45,10 +49,10 @@ test('narrows the payment history by team and period', async ({ page }, testInfo
   cover(testInfo, 'MT-42')
   await mockPaymentsApi(page)
   await page.goto('/admin/payments')
-  await expect(page.getByText('4 records')).toBeVisible()
+  await expect(page.getByText('5 records')).toBeVisible()
 
   await page.getByLabel('Team').selectOption({ label: 'Parks and Gardens' })
-  await expect(page.getByText('3 records')).toBeVisible()
+  await expect(page.getByText('4 records')).toBeVisible()
   await expect(rows(page).nth(1)).toContainText('Parks and GardensPaulo SilvaMT-EB-12Overtime€2.50')
 
   await page.getByLabel('Team').selectOption({ label: 'All teams' })
@@ -69,4 +73,25 @@ test('shows an empty state when nothing matches and refuses a backwards period',
   await page.getByLabel('To', { exact: true }).fill('2026-12-01')
   await expect(page.getByText('Choose a date on or after the start.')).toBeVisible()
   await expect(page.getByText('Payment history')).toBeHidden()
+})
+
+// SC-14: Francisca checks the last month of Parks and Gardens and opens one movement
+test('opens a Parks and Gardens movement from the last month as a test transaction', async ({ page }, testInfo) => {
+  cover(testInfo, 'MT-42')
+  await mockPaymentsApi(page)
+  await page.goto('/admin/payments')
+
+  await page.getByLabel('Team').selectOption({ label: 'Parks and Gardens' })
+  await page.getByLabel('From', { exact: true }).fill('2026-11-13')
+  await page.getByLabel('To', { exact: true }).fill('2026-12-13')
+  await expect(page.getByText('3 records')).toBeVisible()
+  await expect(page.getByRole('table')).not.toContainText('Street Cleaning')
+  await expect(page.getByRole('table')).not.toContainText('2 Oct 2026')
+
+  await rows(page).nth(1).getByRole('link').click()
+
+  await expect(page).toHaveURL(/\/admin\/payments\/1$/)
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText('€2.50')
+  await expect(page.getByText('Test transaction, no real monetary effect.')).toBeVisible()
+  await expect(page.getByRole('article')).toContainText('Parks and GardensWorkerPaulo SilvaVehicleMT-EB-12')
 })
