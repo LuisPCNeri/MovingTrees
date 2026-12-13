@@ -24,6 +24,7 @@ describe('AdminLayout', () => {
       Users: '/admin/users',
       Payments: '/admin/payments/config',
       Analytics: '/admin/dashboard',
+      'System health': '/admin/system-health',
     })
     expect(sections().getByRole('link', { name: 'Hubs' }).getAttribute('aria-current')).toBe('page')
     expect(sections().getByText('Maintenance').tagName).toBe('SPAN')

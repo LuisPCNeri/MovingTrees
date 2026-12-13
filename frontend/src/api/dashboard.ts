@@ -46,3 +46,29 @@ export function getRepairTime(q: DashboardQuery, signal?: AbortSignal): Promise<
 export function getHubDistribution(hubId: string, signal?: AbortSignal): Promise<HubCount[]> {
   return request(`/dashboard/hub-distribution?${params({ hubId })}`, { signal })
 }
+
+export interface HealthAlert {
+  id: number
+  component: 'API' | 'TELEMETRY'
+  thresholdValue: number
+  observedValue: number
+  raisedAt: string
+}
+
+export interface TechnicalMetrics {
+  windowStart: string
+  windowEnd: string
+  requestCount: number
+  averageLatencyMs: number | null
+  p95LatencyMs: number | null
+  errorRatePercent: number | null
+  averageTelemetryDelaySeconds: number | null
+  errorRateThresholdPercent: number
+  telemetryDelayThresholdSeconds: number
+  degraded: boolean
+  activeAlerts: HealthAlert[]
+}
+
+export function getTechnicalMetrics(signal?: AbortSignal): Promise<TechnicalMetrics> {
+  return request('/dashboard/technical', { signal })
+}

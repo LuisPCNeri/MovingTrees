@@ -6,6 +6,7 @@ import {
   ClockArrowLeft,
   LayoutGrid,
   Leaf,
+  HeartPulse,
   MapPin,
   Navigation,
   SlidersVertical,
@@ -29,6 +30,7 @@ const ADMIN_NAV: Nav = [
   ['Rules and rates', SlidersVertical],
   ['Payments', Wallet, '/admin/payments/config'],
   ['Analytics', ChartColumn, '/admin/dashboard'],
+  ['System health', HeartPulse, '/admin/system-health'],
 ]
 
 const FIELD_WORKER_NAV: Nav = [

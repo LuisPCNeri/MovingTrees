@@ -1,6 +1,7 @@
 import { ForbiddenPage } from './pages/ForbiddenPage'
 import { LoginPage } from './pages/LoginPage'
 import { DashboardPage } from './pages/admin/DashboardPage'
+import { SystemHealthPage } from './pages/admin/SystemHealthPage'
 import { NewUserPage } from './pages/admin/NewUserPage'
 import { UserDetailPage } from './pages/admin/UserDetailPage'
 import { UsersPage } from './pages/admin/UsersPage'
@@ -32,6 +33,7 @@ export default function App() {
   if (path === '/forbidden') return <ForbiddenPage />
   if (path === '/admin/users') return <UsersPage />
   if (path === '/admin/dashboard') return <DashboardPage />
+  if (path === '/admin/system-health') return <SystemHealthPage />
   if (path === '/admin/users/new') return <NewUserPage />
   const detail = path.match(/^\/admin\/users\/([^/]+)$/)
   if (detail) return <UserDetailPage id={detail[1]} />
