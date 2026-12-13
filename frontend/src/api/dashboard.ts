@@ -72,3 +72,29 @@ export interface TechnicalMetrics {
 export function getTechnicalMetrics(signal?: AbortSignal): Promise<TechnicalMetrics> {
   return request('/dashboard/technical', { signal })
 }
+
+export const COMPONENT_LABELS: Record<HealthAlert['component'], string> = { API: 'API', TELEMETRY: 'Telemetry reception' }
+/** API alerts measure the 5xx error rate, telemetry alerts the reception delay. */
+export const COMPONENT_UNITS: Record<HealthAlert['component'], string> = { API: '%', TELEMETRY: ' s' }
+
+export interface RecentApiError {
+  occurredAt: string
+  httpMethod: string
+  requestPath: string
+  statusCode: number
+  latencyMs: number
+}
+
+export interface HealthAlertDetails extends Omit<HealthAlert, 'raisedAt'> {
+  status: 'DEGRADED' | 'RECOVERED'
+  raisedAt: string
+  lastCheckedAt: string
+  recoveredAt: string | null
+  recentErrors: RecentApiError[]
+}
+
+export const alertPath = (id: number | string) => `/admin/system-health/alerts/${id}`
+
+export function getHealthAlert(id: string, signal?: AbortSignal): Promise<HealthAlertDetails> {
+  return request(`/dashboard/alerts/${id}`, { signal })
+}

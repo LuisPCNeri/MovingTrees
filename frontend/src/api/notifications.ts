@@ -1,3 +1,4 @@
+import { alertPath } from './dashboard'
 import { request, type Page } from './users'
 
 // Mirrors the GET /notifications items in docs/api.md
@@ -30,6 +31,13 @@ export async function markRead(id: number): Promise<void> {
 
 const TYPES: Record<string, (reference: string) => string> = {
   VEHICLE_FAULT: (serial) => `Fault reported on ${serial}`,
+  SERVICE_HEALTH_ALERT: () => 'Service degraded: a health alert was raised',
+}
+
+/** Where a notification leads in the app; health alerts reference their backend path, /dashboard/alerts/{id}. */
+export function notificationLink({ type, reference }: Notification) {
+  const alert = type === 'SERVICE_HEALTH_ALERT' && reference.match(/^\/dashboard\/alerts\/(\d+)$/)
+  return alert ? alertPath(alert[1]) : null
 }
 
 /** A readable line for a notification; unknown types fall back to the type name and reference. */

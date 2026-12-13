@@ -43,6 +43,7 @@ describe('SystemHealthPage', () => {
     expect(alerts).toHaveLength(2)
     expect(alerts[0].textContent).toContain('7.5% observed · threshold 5%')
     expect(alerts[1].textContent).toContain('75 s observed · threshold 60 s')
+    expect(within(alerts[0]).getByRole('link', { name: 'API' }).getAttribute('href')).toBe('/admin/system-health/alerts/9')
   })
 
   it('shows a dash when nothing was measured in the window', async () => {

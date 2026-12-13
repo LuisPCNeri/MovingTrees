@@ -1,6 +1,7 @@
 import { ForbiddenPage } from './pages/ForbiddenPage'
 import { LoginPage } from './pages/LoginPage'
 import { DashboardPage } from './pages/admin/DashboardPage'
+import { HealthAlertPage } from './pages/admin/HealthAlertPage'
 import { SystemHealthPage } from './pages/admin/SystemHealthPage'
 import { NewUserPage } from './pages/admin/NewUserPage'
 import { UserDetailPage } from './pages/admin/UserDetailPage'
@@ -35,6 +36,8 @@ export default function App() {
   if (path === '/admin/users') return <UsersPage />
   if (path === '/admin/dashboard') return <DashboardPage />
   if (path === '/admin/system-health') return <SystemHealthPage />
+  const healthAlert = path.match(/^\/admin\/system-health\/alerts\/(\d+)$/)
+  if (healthAlert) return <HealthAlertPage id={healthAlert[1]} />
   if (path === '/admin/users/new') return <NewUserPage />
   const detail = path.match(/^\/admin\/users\/([^/]+)$/)
   if (detail) return <UserDetailPage id={detail[1]} />
