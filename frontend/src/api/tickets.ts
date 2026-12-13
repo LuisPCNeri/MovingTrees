@@ -126,3 +126,20 @@ export function deadlineState(t: Pick<Ticket, 'deadline' | 'status'>, now: numbe
   if (left <= 0) return 'overdue'
   return left < DAY ? 'soon' : null
 }
+
+// Mirrors GET /technician/tickets items: the caller's open tickets, most urgent first, then by deadline
+export interface AssignedTicket {
+  id: number
+  type: string
+  severity: TicketSeverity
+  deadline: string
+  status: TicketStatus
+  vehicleId: number
+  vehicleSerial: string
+  hubId: number | null
+  hubName: string | null
+}
+
+export function listMyTickets(signal?: AbortSignal): Promise<AssignedTicket[]> {
+  return request('/technician/tickets', { signal })
+}
