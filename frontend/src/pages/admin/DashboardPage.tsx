@@ -1,13 +1,13 @@
-import { useCallback, useState, type ReactNode } from 'react'
+import { useCallback, useState } from 'react'
 import { AdminLayout } from '../../components/AdminLayout'
 import { Banner, Field, Select } from '../../components/form'
+import { CARD, KpiCard as Kpi } from '../../components/KpiCard'
 import { PeriodFields } from '../../components/PeriodFields'
 import { useLoad } from '../../components/useLoad'
 import { date } from '../../format'
 import { periodBounds, type Period } from '../../period'
 import { getHubDistribution, getKpis, getRepairTime, type DashboardQuery, type HubCount, type Kpis } from '../../api/dashboard'
 
-const CARD = 'rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6'
 const pct = (n: number) => `${Math.round(n * 10) / 10}%`
 
 export function DashboardPage() {
@@ -88,16 +88,6 @@ function Results({ query }: { query: DashboardQuery }) {
         />
       </div>
     </>
-  )
-}
-
-function Kpi({ label, value, children }: { label: string; value: string; children?: ReactNode }) {
-  return (
-    <div className={CARD}>
-      <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">{label}</p>
-      <p className="mt-2 text-3xl font-semibold text-slate-900">{value}</p>
-      {children}
-    </div>
   )
 }
 

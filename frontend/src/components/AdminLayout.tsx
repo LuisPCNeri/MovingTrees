@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { NotificationBell } from './NotificationBell'
 import {
   Bike,
   CalendarDays,
@@ -6,6 +7,7 @@ import {
   ClockArrowLeft,
   LayoutGrid,
   Leaf,
+  HeartPulse,
   MapPin,
   Navigation,
   SlidersVertical,
@@ -29,6 +31,7 @@ const ADMIN_NAV: Nav = [
   ['Rules and rates', SlidersVertical],
   ['Payments', Wallet, '/admin/payments/config'],
   ['Analytics', ChartColumn, '/admin/dashboard'],
+  ['System health', HeartPulse, '/admin/system-health'],
 ]
 
 const FIELD_WORKER_NAV: Nav = [
@@ -90,6 +93,7 @@ function Shell({ nav, area, active, breadcrumb, children }: Props & { nav: Nav; 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-16 items-center border-b border-slate-200 bg-white px-4 text-xs text-slate-600 md:px-8">
           {breadcrumb}
+          <NotificationBell />
         </header>
         <main className="flex-1 px-4 py-6 md:px-8">{children}</main>
       </div>

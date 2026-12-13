@@ -67,6 +67,8 @@ class VehicleServiceTest {
     private VehicleActivationBlockerChecker activationBlockerChecker;
     @Mock
     private HubOccupancyMonitor hubOccupancyMonitor;
+    @Mock
+    private AvailabilityRecomputationService availabilityService;
     @InjectMocks
     private VehicleService service;
 
@@ -477,6 +479,23 @@ class VehicleServiceTest {
         assertTrue(response.active());
         assertTrue(vehicle.isActive());
         verify(vehicleRepository).save(vehicle);
+    }
+
+    @Test
+    @DisplayName("Shows why a vehicle is unavailable")
+    @Requirement("MT-45")
+    void showsWhyAVehicleIsUnavailable() {
+        Vehicle vehicle = vehicle(VehicleStatus.AVAILABLE);
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(1L, 42L)).thenReturn(Optional.of(vehicle));
+        when(availabilityService.findBlockers(vehicle))
+                .thenReturn(Set.of(VehicleActivationBlocker.ACTIVE_FAULT, VehicleActivationBlocker.INSUFFICIENT_BATTERY));
+
+        VehicleResponse response = service.getById(1L);
+
+        assertEquals(
+                List.of(VehicleActivationBlocker.INSUFFICIENT_BATTERY, VehicleActivationBlocker.ACTIVE_FAULT),
+                response.unavailableReasons());
     }
 
     @ParameterizedTest
