@@ -19,6 +19,7 @@ import { ReservationPage } from './pages/reservations/ReservationPage'
 import { ReserveVehiclePage } from './pages/reservations/ReserveVehiclePage'
 import { PaymentPage } from './pages/payments/PaymentPage'
 import { PaymentsPage } from './pages/payments/PaymentsPage'
+import { PaymentConfigPage } from './pages/payments/PaymentConfigPage'
 import { TripPage } from './pages/trips/TripPage'
 import { TripsPage } from './pages/trips/TripsPage'
 import { ActiveTripPage } from './pages/trips/ActiveTripPage'
@@ -37,6 +38,7 @@ export default function App() {
   if (path === '/admin/payments') return <PaymentsPage />
   const payment = path.match(/^\/admin\/payments\/(\d+)$/)
   if (payment) return <PaymentPage id={payment[1]} />
+  if (path === '/admin/payments/config') return <PaymentConfigPage />
   if (path === '/alerts') return <AlertsPage />
   if (path === '/hubs') return <HubsPage />
   if (path === '/hubs/new') return <NewHubPage />

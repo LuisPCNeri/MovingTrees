@@ -36,7 +36,12 @@ export function PaymentsPage() {
   return (
     <AdminLayout active="Payments" breadcrumb="Municipality / Payments">
       <h1 className="text-3xl font-bold tracking-tight">Payments</h1>
-      <p className="mt-3 text-sm text-slate-600">Deposits and overtime charged to your municipality's teams.</p>
+      <p className="mt-3 text-sm text-slate-600">
+        Deposits and overtime charged to your municipality's teams.{' '}
+        <a href="/admin/payments/config" className="font-semibold text-brand hover:underline">
+          Payment settings
+        </a>
+      </p>
 
       <div className="mt-6 grid max-w-3xl items-start gap-4 sm:grid-cols-3">
         <Field label="Team" error={teams.error}>

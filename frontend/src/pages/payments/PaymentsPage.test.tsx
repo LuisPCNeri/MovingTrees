@@ -84,6 +84,12 @@ describe('PaymentsPage', () => {
     expect(apiCalls(fetch).length).toBe(calls)
   })
 
+  it('links to the deposit and overtime settings', async () => {
+    open()
+
+    expect((await screen.findByRole('link', { name: 'Payment settings' })).getAttribute('href')).toBe('/admin/payments/config')
+  })
+
   it('says so when no payments match', async () => {
     open([])
 
