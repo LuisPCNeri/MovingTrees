@@ -1,8 +1,6 @@
 import { useState } from 'react'
 import { dateTime } from '../format'
-import type { Intervention } from '../api/tickets'
-
-const INTERVENTIONS = { INSPECTION: 'Inspection', REPAIR: 'Repair', BATTERY_REPLACEMENT: 'Battery replacement' }
+import { INTERVENTION_LABELS, type Intervention } from '../api/tickets'
 
 /** GET /tickets/{id}/photo; the ticket does not say whether a photo was attached, so a failed load (404) shows the placeholder. */
 export function TicketPhoto({ ticketId, vehicleSerial }: { ticketId: number; vehicleSerial: string }) {
@@ -26,7 +24,7 @@ export function InterventionList({ interventions }: { interventions: Interventio
       {interventions.map((i) => (
         <li key={i.id}>
           <p className="font-medium text-slate-900">
-            {INTERVENTIONS[i.type]}
+            {INTERVENTION_LABELS[i.type]}
             {i.notes && `: ${i.notes}`}
           </p>
           <p className="text-xs text-slate-500">
