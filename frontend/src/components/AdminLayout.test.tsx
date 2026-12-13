@@ -17,9 +17,15 @@ describe('AdminLayout', () => {
   it('links the fleet sections that have a page and marks the current one', () => {
     render(<AdminLayout active="Hubs" breadcrumb="Municipality / Hubs" children={null} />)
 
-    expect(links()).toEqual({ Overview: '/fleet/dashboard', Vehicles: '/fleet/vehicles', Hubs: '/hubs', Users: '/admin/users' })
+    expect(links()).toEqual({
+      Overview: '/fleet/dashboard',
+      Vehicles: '/fleet/vehicles',
+      Hubs: '/hubs',
+      Users: '/admin/users',
+      Payments: '/admin/payments/config',
+    })
     expect(sections().getByRole('link', { name: 'Hubs' }).getAttribute('aria-current')).toBe('page')
-    expect(sections().getByText('Payments').tagName).toBe('SPAN')
+    expect(sections().getByText('Analytics').tagName).toBe('SPAN')
   })
 
   it('links every field worker section', () => {
