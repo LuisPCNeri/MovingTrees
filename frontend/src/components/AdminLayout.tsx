@@ -26,7 +26,7 @@ const ADMIN_NAV: Nav = [
   ['Hubs', MapPin, '/hubs'],
   ['Maintenance', Wrench],
   ['Users', Users, '/admin/users'],
-  ['Rules and rates', SlidersVertical],
+  ['Rules and rates', SlidersVertical, '/admin/rules'],
   ['Payments', Wallet],
   ['Analytics', ChartColumn],
 ]

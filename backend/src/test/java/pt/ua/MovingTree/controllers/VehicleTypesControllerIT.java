@@ -171,6 +171,40 @@ class VehicleTypesControllerIT extends PostgresIntegrationTest {
 
 
     @Test
+    @DisplayName("Lets a municipal administrator list every vehicle type, including restricted ones, but not write")
+    @Requirement("MT-50")
+    void municipalAdministratorCanListAllVehicleTypes() throws Exception {
+        long municipalityId = municipality(jdbc, "vt-admin-list");
+        long teamId = pt.ua.MovingTree.support.IdentityTestData.team(jdbc, municipalityId, "vt-admin-team");
+        long tricycleId = jdbc.queryForObject("""
+                insert into vehicle_type (name, battery_capacity, max_load, autonomy, municipality_id)
+                values ('Tricycle', 900, 150, 35, ?) returning id
+                """, Long.class, municipalityId);
+        jdbc.update("""
+                insert into vehicle_type (name, battery_capacity, max_load, autonomy, municipality_id)
+                values ('Cargo', 700, 60, 50, ?)
+                """, municipalityId);
+        jdbc.update("""
+                insert into team_vehicle_type_restriction (municipality_id, team_id, vehicle_type_id)
+                values (?, ?, ?)
+                """, municipalityId, teamId, tricycleId);
+        MockHttpSession adminSession = session(AppUserRole.MUNICIPAL_ADMINISTRATOR, municipalityId);
+
+        mockMvc.perform(get("/vehicle-types").session(adminSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].name").value("Cargo"))
+                .andExpect(jsonPath("$[1].name").value("Tricycle"));
+        mockMvc.perform(post("/vehicle-types")
+                        .session(adminSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"New","batteryCapacity":1,"maxLoad":1,"autonomy":1}
+                                """))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     @DisplayName("Rejects field worker vehicle type list without user identity")
     void rejectsFieldWorkerVehicleTypeListWithoutUserIdentity() throws Exception {
         long municipalityId = municipality(jdbc, "vt-fw-no-user");
