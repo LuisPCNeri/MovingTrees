@@ -61,7 +61,11 @@ export function PaymentsPage() {
           onPage={setPage}
           row={(p) => (
             <tr key={p.id}>
-              <td className={CELL}>{dateTime(p.date)}</td>
+              <td className={CELL}>
+                <a href={`/admin/payments/${p.id}`} className="font-semibold text-blue-700 hover:underline">
+                  {dateTime(p.date)}
+                </a>
+              </td>
               <td className={CELL}>{p.teamName}</td>
               <td className={CELL}>{p.workerName}</td>
               <td className={CELL}>{p.vehicleSerial}</td>
