@@ -30,7 +30,7 @@
     "@xray-app/playwright-junit-reporter": "^0.16.0",
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
-    "eslint-plugin-react-refresh": "^0.5.7",
+    "eslint-plugin-react-refresh": "^0.5.8",
     "globals": "^17.13.0",
     "jsdom": "^29.1.1",
     "typescript": "~6.0.3",
