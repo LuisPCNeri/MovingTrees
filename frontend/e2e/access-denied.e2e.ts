@@ -38,7 +38,7 @@ test('a field worker sees only field-worker features and is refused the maintena
   await expect(page).toHaveURL(/\/vehicles$/)
   const sections = page.getByRole('navigation', { name: 'Sections' })
   await expect(page.getByRole('complementary')).toContainText('Field worker')
-  await expect(sections.getByRole('link')).toHaveText(['Vehicles', 'Recommendations', 'My reservations'])
+  await expect(sections.getByRole('link')).toHaveText(['Vehicles', 'Recommendations', 'My reservations', 'Active trip', 'Trip history'])
   await expect(sections).not.toContainText('Maintenance')
 
   await page.goto('/maintenance')

@@ -36,6 +36,7 @@ describe('LoginPage', () => {
     ['MUNICIPAL_ADMINISTRATOR', '/admin/users'],
     ['FLEET_OPERATOR', '/fleet/dashboard'],
     ['FIELD_WORKER', '/vehicles'],
+    ['FIELD_TECHNICIAN', '/tech/tickets'],
   ])('takes a %s to their start page', async (role, home) => {
     const assign = vi.fn()
     vi.stubGlobal('location', { assign })
@@ -50,7 +51,7 @@ describe('LoginPage', () => {
   it('stays put for a role that has no pages yet', async () => {
     const assign = vi.fn()
     vi.stubGlobal('location', { assign })
-    mockApi(() => [200, profile('FIELD_TECHNICIAN')])
+    mockApi(() => [200, profile('CLIENT_MANAGER')])
     render(<LoginPage />)
 
     await signIn()
@@ -85,6 +86,19 @@ describe('LoginPage', () => {
     render(<LoginPage />)
     await signIn()
     expect((await screen.findByRole('alert')).textContent).toBe('Server error')
+  })
+
+  it('signs in with Enter from the password field', async () => {
+    const assign = vi.fn()
+    vi.stubGlobal('location', { assign })
+    const fetch = mockApi(() => [200, profile('FLEET_OPERATOR')])
+    render(<LoginPage />)
+
+    await userEvent.type(screen.getByLabelText('Work email'), 'paulo@cm-aveiro.pt')
+    await userEvent.type(screen.getByLabelText('Password', { selector: 'input' }), 'secret pass{Enter}')
+
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/api/auth/login'])
+    await vi.waitFor(() => expect(assign).toHaveBeenCalledWith('/fleet/dashboard'))
   })
 
   it('shows it is signing in while waiting', async () => {

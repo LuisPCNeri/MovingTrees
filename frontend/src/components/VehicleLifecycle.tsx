@@ -3,15 +3,16 @@ import { Banner } from './form'
 import { VehicleStatusHistory } from './StatusHistory'
 import { Tabs } from './Tabs'
 import { VehicleTelemetry } from './VehicleTelemetry'
+import { VehicleTickets } from './VehicleTickets'
 import { BUTTON_DANGER, BUTTON_PRIMARY } from './styles'
 import { setVehicleActive, type FleetVehicle } from '../api/fleetVehicles'
 import type { ApiError } from '../api/users'
 
 const CARD = 'mt-6 max-w-2xl rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6'
 
-const TABS = { activation: 'Activation', history: 'Status history', telemetry: 'Telemetry' }
+const TABS = { activation: 'Activation', history: 'Status history', telemetry: 'Telemetry', maintenance: 'Maintenance' }
 
-/** Activation control, status history and telemetry; the backend refuses to deactivate a vehicle in use. */
+/** Activation control, status history, telemetry and maintenance tickets; the backend refuses to deactivate a vehicle in use. */
 export function VehicleLifecycle({ vehicle, onChange }: { vehicle: FleetVehicle; onChange: (vehicle: FleetVehicle) => void }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -45,6 +46,10 @@ export function VehicleLifecycle({ vehicle, onChange }: { vehicle: FleetVehicle;
       {tab === 'history' ? (
         <div role="tabpanel" id="panel-history" aria-labelledby="tab-history">
           <VehicleStatusHistory vehicleId={vehicle.id} />
+        </div>
+      ) : tab === 'maintenance' ? (
+        <div role="tabpanel" id="panel-maintenance" aria-labelledby="tab-maintenance">
+          <VehicleTickets vehicleId={vehicle.id} />
         </div>
       ) : tab === 'telemetry' ? (
         <div role="tabpanel" id="panel-telemetry" aria-labelledby="tab-telemetry">
