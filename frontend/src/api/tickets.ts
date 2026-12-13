@@ -143,3 +143,8 @@ export interface AssignedTicket {
 export function listMyTickets(signal?: AbortSignal): Promise<AssignedTicket[]> {
   return request('/technician/tickets', { signal })
 }
+
+/** GET /tickets/{id}/interventions: open to the operator and the assigned technician. */
+export function listInterventions(id: string, signal?: AbortSignal): Promise<Intervention[]> {
+  return request(`/tickets/${id}/interventions`, { signal })
+}

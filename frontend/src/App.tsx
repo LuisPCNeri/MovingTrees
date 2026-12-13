@@ -17,6 +17,7 @@ import { NewHubPage } from './pages/hubs/NewHubPage'
 import { ReservationsPage } from './pages/reservations/ReservationsPage'
 import { ReservationPage } from './pages/reservations/ReservationPage'
 import { ReserveVehiclePage } from './pages/reservations/ReserveVehiclePage'
+import { TechTicketPage } from './pages/tech/TechTicketPage'
 import { TechTicketsPage } from './pages/tech/TechTicketsPage'
 import { TicketPage } from './pages/maintenance/TicketPage'
 import { NewTicketPage } from './pages/maintenance/NewTicketPage'
@@ -59,5 +60,7 @@ export default function App() {
   const reserve = path.match(/^\/vehicles\/([^/]+)\/reserve$/)
   if (reserve) return <ReserveVehiclePage id={reserve[1]} />
   if (path === '/tech/tickets') return <TechTicketsPage />
+  const techTicket = path.match(/^\/tech\/tickets\/(\d+)$/)
+  if (techTicket) return <TechTicketPage id={techTicket[1]} />
   return <LoginPage />
 }

@@ -46,9 +46,9 @@ function TicketCard({ ticket: t, now }: { ticket: AssignedTicket; now: number })
       <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">
         {SEVERITY_LABELS[t.severity]} · {TICKET_STATUS_LABELS[t.status]} · #{t.id}
       </p>
-      <p className="mt-1 text-base font-semibold text-slate-900">
+      <a href={`/tech/tickets/${t.id}`} className="mt-1 block text-base font-semibold text-blue-700 hover:underline">
         {faultName(t.type)} on {t.vehicleSerial}
-      </p>
+      </a>
       <p className="mt-1 text-sm text-slate-600">{t.hubName ?? 'Not at a hub'}</p>
       <p className="mt-2 text-sm text-slate-700">
         Repair by {dateTime(t.deadline)}
