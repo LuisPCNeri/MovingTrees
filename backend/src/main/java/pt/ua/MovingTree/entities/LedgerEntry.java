@@ -18,14 +18,17 @@ import java.util.LinkedHashMap;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.Filter;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import pt.ua.MovingTree.enums.LedgerEntryType;
+import pt.ua.MovingTree.security.MunicipalityFilter;
 
 @Entity
 @Table(name = "ledger_entry")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Filter(name = MunicipalityFilter.NAME, deduceAliasInjectionPoints = false, condition = MunicipalityFilter.DIRECT_CONDITION)
 public class LedgerEntry {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

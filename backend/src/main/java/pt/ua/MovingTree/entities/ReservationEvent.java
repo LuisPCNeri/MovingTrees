@@ -14,12 +14,15 @@ import java.time.Instant;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.Filter;
 import pt.ua.MovingTree.enums.ReservationStatus;
+import pt.ua.MovingTree.security.MunicipalityFilter;
 
 @Entity
 @Table(name = "reservation_event")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Filter(name = MunicipalityFilter.NAME, deduceAliasInjectionPoints = false, condition = MunicipalityFilter.RESERVATION_CONDITION)
 public class ReservationEvent {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

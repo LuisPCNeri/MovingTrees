@@ -14,12 +14,15 @@ import java.time.Instant;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.Filter;
 import pt.ua.MovingTree.enums.VehicleStatus;
+import pt.ua.MovingTree.security.MunicipalityFilter;
 
 @Entity
 @Table(name = "vehicle_status_event")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Filter(name = MunicipalityFilter.NAME, deduceAliasInjectionPoints = false, condition = MunicipalityFilter.VEHICLE_CONDITION)
 public class VehicleStatusEvent {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

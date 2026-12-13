@@ -7,6 +7,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import pt.ua.MovingTree.security.CallerGuard;
+import pt.ua.MovingTree.security.Permission;
+import pt.ua.MovingTree.security.RequiresPermission;
 import pt.ua.MovingTree.services.telemetry.LiveFleetStreamService;
 import pt.ua.MovingTree.services.telemetry.SseLiveUpdateSink;
 
@@ -24,6 +26,7 @@ public class LiveFleetStreamController {
     }
 
     @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    @RequiresPermission(Permission.FLEET_READ)
     public SseEmitter stream(
             @RequestHeader(name = "Last-Event-ID", required = false) Long lastEventId) {
         Long municipalityId = callerGuard.requireFleetOperator();

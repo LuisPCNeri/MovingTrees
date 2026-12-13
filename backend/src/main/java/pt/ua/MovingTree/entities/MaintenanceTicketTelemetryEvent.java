@@ -15,7 +15,9 @@ import java.time.Instant;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.Filter;
 import pt.ua.MovingTree.enums.MaintenanceTicketSeverity;
+import pt.ua.MovingTree.security.MunicipalityFilter;
 
 @Entity
 @Table(name = "maintenance_ticket_telemetry_event", uniqueConstraints = @UniqueConstraint(
@@ -23,6 +25,7 @@ import pt.ua.MovingTree.enums.MaintenanceTicketSeverity;
         columnNames = {"telemetry_event_id", "telemetry_event_time"}))
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Filter(name = MunicipalityFilter.NAME, deduceAliasInjectionPoints = false, condition = MunicipalityFilter.DIRECT_CONDITION)
 public class MaintenanceTicketTelemetryEvent {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
