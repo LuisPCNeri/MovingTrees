@@ -1570,6 +1570,54 @@ change therefore applies only to reservations created after that version took
 effect; trip overtime uses the maximum duration and rate from the reservation's
 snapshot.
 
+## Municipal dashboard
+
+The following endpoints require a `MUNICIPAL_ADMINISTRATOR` session. Municipality
+scope is always derived from that session. `from` and `to` are optional ISO-8601
+instants and must be provided together; they select the half-open interval
+`[from,to)`. Without a period, the dashboard uses the available history through
+the current time. A supplied `hubId` must belong to the caller's municipality.
+
+- `GET /dashboard/kpis?from=...&to=...&hubId=...` returns utilization,
+  availability versus the current municipal target, and trips grouped by the
+  UTC date on which each trip started.
+- `GET /dashboard/repair-time?from=...&to=...&hubId=...` returns the average
+  repair duration in decimal hours for tickets closed in the selected period.
+  Duration is `closed_at - started_at`; tickets without a start time are omitted.
+  The average is `null` when no qualifying tickets exist.
+- `GET /dashboard/hub-distribution?hubId=...` returns current counts of
+  non-deleted vehicles at each hub; a hub filter returns only that hub.
+- `GET /dashboard/technical` reports API request count, average and p95
+  latency, HTTP 5xx error rate, average telemetry reception delay, and
+  municipality-scoped active health alerts for the last five minutes.
+- `GET /dashboard/alerts/{id}` returns the component, threshold, observed
+  value, state, and up to 20 recent HTTP 5xx errors for that municipality.
+  An alert belonging to another municipality returns `404`.
+
+Utilization is trip time overlapping the selected period divided by the
+selected period's hours multiplied by the current active, non-deleted fleet
+size. Availability is ready vehicle-hours divided by observed vehicle-hours;
+a vehicle is ready when its recorded vehicle status and availability status
+are both `AVAILABLE`. Historical readiness begins at the first recorded status
+event; vehicles without status history do not contribute to historical
+availability. Active/deleted state and hub assignment use their current values
+because historical activation and hub-transfer events are not retained.
+When the fleet denominator is zero, utilization is `0`, availability and
+target attainment are `null`, and `tripsPerDay` is empty.
+
+Authenticated API requests are tagged with the municipality from the session;
+only HTTP 5xx responses count toward error rate. The health monitor evaluates a
+rolling five-minute window every minute. A municipality is degraded at an API
+5xx rate of 5% or higher, or an average telemetry delay of 60 seconds or
+higher. It creates one active alert per municipality and component, sends an
+in-app notification to active municipal administrators, and recovers the alert
+when the metric falls below its threshold. Thresholds, window, and schedule
+are application settings:
+`DASHBOARD_HEALTH_ERROR_RATE_THRESHOLD_PERCENT`,
+`DASHBOARD_HEALTH_TELEMETRY_DELAY_THRESHOLD_SECONDS`,
+`DASHBOARD_HEALTH_WINDOW_SECONDS`, and
+`DASHBOARD_HEALTH_SCHEDULER_DELAY_MS`.
+
 ## Municipal payment configuration
 
 `GET /municipalities/me/payment-config` and `PUT

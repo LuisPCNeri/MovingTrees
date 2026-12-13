@@ -18,6 +18,7 @@ import { ReservationsPage } from './pages/reservations/ReservationsPage'
 import { ReservationPage } from './pages/reservations/ReservationPage'
 import { ReserveVehiclePage } from './pages/reservations/ReserveVehiclePage'
 import { NotificationsPage } from './pages/notifications/NotificationsPage'
+import { PaymentConfigPage } from './pages/payments/PaymentConfigPage'
 import { TripPage } from './pages/trips/TripPage'
 import { TripsPage } from './pages/trips/TripsPage'
 import { ActiveTripPage } from './pages/trips/ActiveTripPage'
@@ -34,6 +35,7 @@ export default function App() {
   const detail = path.match(/^\/admin\/users\/([^/]+)$/)
   if (detail) return <UserDetailPage id={detail[1]} />
   if (path === '/notifications') return <NotificationsPage />
+  if (path === '/admin/payments/config') return <PaymentConfigPage />
   if (path === '/alerts') return <AlertsPage />
   if (path === '/hubs') return <HubsPage />
   if (path === '/hubs/new') return <NewHubPage />
