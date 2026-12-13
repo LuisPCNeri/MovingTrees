@@ -4,22 +4,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { apiCalls, mockApi } from '../../test/mockApi'
+import { rulesVersion } from '../../test/rules'
 import { RulesPage } from './RulesPage'
 
-const RULES = {
-  id: 3,
-  version: 3,
-  effectiveAt: '2026-12-01T09:00:00Z',
+const RULES = rulesVersion(3, '2026-12-01T09:00:00Z', {
   maxTripDurationMinutes: 120,
-  minimumBatteryPercent: 25,
-  pickupWindowMinutes: 15,
   hubMinimumOccupancy: 2,
   hubMaximumOccupancy: 5,
-  depositAmount: 10,
-  overtimeRatePerMinute: 0.5,
-  availabilityTargetPercent: 90,
   restrictedVehicleTypes: [{ teamId: 3, vehicleTypeIds: [12] }],
-}
+})
 const TYPES = [
   { id: 11, name: 'Cargo Bike', batteryCapacity: 500, maxLoad: 80, autonomy: 50, municipalityId: 1 },
   { id: 12, name: 'Cargo Tricycle', batteryCapacity: 900, maxLoad: 150, autonomy: 35, municipalityId: 1 },

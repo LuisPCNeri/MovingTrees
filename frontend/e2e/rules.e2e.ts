@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { routeHubs } from './fleet'
+import { rulesVersion } from '../src/test/rules'
 import { cover } from './xray'
 
 const PARKS = { id: 3, name: 'Parks and Gardens' }
@@ -20,20 +21,7 @@ const VEHICLES = [bookable(1, 'MT-CB-01', CARGO), bookable(2, 'MT-TR-01', TRICYC
  * reservation longer than the maximum duration is refused with the rule in `fieldErrors.reason`.
  */
 function backend() {
-  let rules = {
-    id: 1,
-    version: 1,
-    effectiveAt: '2026-12-01T09:00:00Z',
-    maxTripDurationMinutes: 240,
-    minimumBatteryPercent: 25,
-    pickupWindowMinutes: 15,
-    hubMinimumOccupancy: null,
-    hubMaximumOccupancy: null,
-    depositAmount: 10,
-    overtimeRatePerMinute: 0.5,
-    availabilityTargetPercent: 90,
-    restrictedVehicleTypes: [] as { teamId: number; vehicleTypeIds: number[] }[],
-  }
+  let rules = rulesVersion(1, '2026-12-01T09:00:00Z')
   const allowed = (typeId: number) => !rules.restrictedVehicleTypes.some((r) => r.teamId === PARKS.id && r.vehicleTypeIds.includes(typeId))
 
   return {
