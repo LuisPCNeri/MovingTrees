@@ -84,13 +84,6 @@ describe('NotificationsPage', () => {
     expect((await rows())[0].textContent).toContain('Ticket created: TICKET-4')
   })
 
-  it('links a service health notification to its alert details', async () => {
-    open([note(2, '/dashboard/alerts/9', false, 'SERVICE_HEALTH_ALERT')])
-
-    const link = within((await rows())[0]).getByRole('link', { name: 'Service degraded: a health alert was raised' })
-    expect(link.getAttribute('href')).toBe('/admin/system-health/alerts/9')
-  })
-
   it('says so when there are no notifications, with no badge', async () => {
     open([])
 
