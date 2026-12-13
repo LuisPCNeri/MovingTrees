@@ -1,5 +1,8 @@
 package pt.ua.MovingTree.dtos;
 
+import java.util.Collection;
+import java.util.List;
+import pt.ua.MovingTree.domain.VehicleActivationBlocker;
 import pt.ua.MovingTree.entities.Vehicle;
 import pt.ua.MovingTree.enums.VehicleStatus;
 
@@ -10,8 +13,10 @@ public record VehicleResponse(
         boolean active,
         HubSummary hub,
         TypeSummary type,
-        MunicipalitySummary municipality) {
-    public static VehicleResponse from(Vehicle vehicle) {
+        MunicipalitySummary municipality,
+        List<VehicleActivationBlocker> unavailableReasons) {
+    /** {@code unavailableReasons} are the vehicle's current availability blockers; empty means it can be booked. */
+    public static VehicleResponse from(Vehicle vehicle, Collection<VehicleActivationBlocker> unavailableReasons) {
         return new VehicleResponse(
                 vehicle.getId(),
                 vehicle.getUniqueSerial(),
@@ -26,7 +31,8 @@ public record VehicleResponse(
                         vehicle.getVehicleType().getBatteryCapacity(),
                         vehicle.getVehicleType().getMaxLoad(),
                         vehicle.getVehicleType().getAutonomy()),
-                new MunicipalitySummary(vehicle.getMunicipality().getId(), vehicle.getMunicipality().getName()));
+                new MunicipalitySummary(vehicle.getMunicipality().getId(), vehicle.getMunicipality().getName()),
+                unavailableReasons.stream().sorted().toList());
     }
 
     public record HubSummary(Long id, String name) {

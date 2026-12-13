@@ -24,6 +24,7 @@ export const vehicle = (id: number, uniqueSerial: string, status: string, hub = 
   hub: { id: hub.id, name: hub.name },
   type: cargo,
   municipality: { id: municipalityId, name: 'Aveiro' },
+  unavailableReasons: [],
 })
 
 /** The number in the request path, counting segments from the end. */

@@ -11,6 +11,7 @@ const BIKE = {
   hub: { id: 1, name: 'parque-central' },
   type: { id: 3, name: 'Cargo Bike', batteryCapacity: 500, maxLoad: 80, autonomy: 50 },
   municipality: { id: 1, name: 'Aveiro' },
+  unavailableReasons: [],
 }
 
 // Mimics the vehicle endpoints for one vehicle: PUT updates it and records a status change, PATCH activation
