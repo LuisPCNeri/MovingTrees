@@ -1,5 +1,8 @@
 package pt.ua.MovingTree.dtos;
 
+import java.util.List;
+import java.util.Set;
+import pt.ua.MovingTree.domain.VehicleActivationBlocker;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import org.junit.jupiter.api.DisplayName;
@@ -24,7 +27,8 @@ class VehicleResponseTest {
         Vehicle vehicle = new Vehicle("VH-2024-001", type, hub, VehicleStatus.AVAILABLE, municipality);
         ReflectionTestUtils.setField(vehicle, "id", 11L);
 
-        VehicleResponse response = VehicleResponse.from(vehicle);
+        VehicleResponse response = VehicleResponse.from(
+                vehicle, Set.of(VehicleActivationBlocker.ACTIVE_FAULT, VehicleActivationBlocker.INSUFFICIENT_BATTERY));
 
         assertEquals(11L, response.id());
         assertEquals("VH-2024-001", response.uniqueSerial());
@@ -39,5 +43,18 @@ class VehicleResponseTest {
         assertEquals(80, response.type().autonomy());
         assertEquals(3L, response.municipality().id());
         assertEquals("Lisbon", response.municipality().name());
+        assertEquals(
+                List.of(VehicleActivationBlocker.INSUFFICIENT_BATTERY, VehicleActivationBlocker.ACTIVE_FAULT),
+                response.unavailableReasons());
+    }
+
+    @Test
+    @DisplayName("Has no unavailability reasons when nothing blocks the vehicle")
+    void hasNoUnavailabilityReasonsWhenNothingBlocksTheVehicle() {
+        Municipality municipality = new Municipality("Lisbon");
+        VehicleType type = new VehicleType("E-Scooter X1", 500, 120, 80, municipality);
+        Vehicle vehicle = new Vehicle("VH-2024-002", type, null, VehicleStatus.AVAILABLE, municipality);
+
+        assertEquals(List.of(), VehicleResponse.from(vehicle, Set.of()).unavailableReasons());
     }
 }

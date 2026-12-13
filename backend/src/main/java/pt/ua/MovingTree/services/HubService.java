@@ -31,6 +31,7 @@ public class HubService {
     private final OccupancyAlertRepository occupancyAlertRepository;
     private final CallerGuard callerGuard;
     private final MunicipalRulesService municipalRulesService;
+    private final AvailabilityRecomputationService availabilityService;
 
     public HubService(
             HubRepository hubRepository,
@@ -38,13 +39,15 @@ public class HubService {
             VehicleRepository vehicleRepository,
             OccupancyAlertRepository occupancyAlertRepository,
             CallerGuard callerGuard,
-            MunicipalRulesService municipalRulesService) {
+            MunicipalRulesService municipalRulesService,
+            AvailabilityRecomputationService availabilityService) {
         this.hubRepository = hubRepository;
         this.municipalityRepository = municipalityRepository;
         this.vehicleRepository = vehicleRepository;
         this.occupancyAlertRepository = occupancyAlertRepository;
         this.callerGuard = callerGuard;
         this.municipalRulesService = municipalRulesService;
+        this.availabilityService = availabilityService;
     }
 
     public HubResponse register(CreateHubRequest request) {
@@ -90,7 +93,7 @@ public class HubService {
         List<VehicleResponse> vehicles = vehicleRepository
                 .findAllByHub_IdAndMunicipality_IdAndDeletedFalseOrderByIdAsc(id, municipalityId)
                 .stream()
-                .map(VehicleResponse::from)
+                .map(vehicle -> VehicleResponse.from(vehicle, availabilityService.findBlockers(vehicle)))
                 .toList();
         return HubDetailsResponse.from(hub, hubRepository.countVehiclesByHubId(id), vehicles);
     }
