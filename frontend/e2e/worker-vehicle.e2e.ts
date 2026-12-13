@@ -37,7 +37,7 @@ async function mockBookable(page: Page) {
           (!min('typeId') || v.type.id === min('typeId')) &&
           v.type.maxLoad >= min('minLoad') &&
           v.type.autonomy >= min('minAutonomy'),
-      ).map(({ status: _status, ...bookable }) => bookable),
+      ),
     })
   })
 }
