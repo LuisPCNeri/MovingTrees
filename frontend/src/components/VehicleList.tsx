@@ -2,7 +2,7 @@ import { useCallback } from 'react'
 import { Field, Select } from './form'
 import { CELL } from './Table'
 import { TableCard } from './TableCard'
-import { VehicleStatusBadge } from './VehicleStatusBadge'
+import { UnavailableBadges, VehicleStatusBadge } from './VehicleStatusBadge'
 import { listVehicles, VEHICLE_STATUS_LABELS, type FleetVehicle, type VehicleListQuery, type VehicleStatus } from '../api/fleetVehicles'
 import { useHubs } from '../api/hubs'
 import { useVehicleTypes } from '../api/useVehicleTypes'
@@ -66,6 +66,7 @@ export function VehicleTable({ title, query, onPage }: { title: string; query: V
           <td className={CELL}>{v.type.maxLoad} kg</td>
           <td className={CELL}>
             <VehicleStatusBadge status={v.status} />
+            <UnavailableBadges reasons={v.unavailableReasons} />
           </td>
         </tr>
       )}

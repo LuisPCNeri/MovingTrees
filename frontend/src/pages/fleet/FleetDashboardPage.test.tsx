@@ -90,4 +90,26 @@ describe('FleetDashboardPage', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Could not load the fleet counts.')
     expect(counter('Total fleet').textContent).toBe('Total fleet—')
   })
+
+  it.each([
+    ['INSUFFICIENT_BATTERY', 'Low battery'],
+    ['ACTIVE_FAULT', 'Fault'],
+    ['OPEN_MAINTENANCE_TICKET', 'Open ticket'],
+  ])('shows a %s badge on a vehicle that cannot be booked', async (reason, label) => {
+    mockDashboard(undefined, [200, pageOf([{ ...BIKE, status: 'AVAILABLE', unavailableReasons: [reason] }])])
+    render(<FleetDashboardPage />)
+
+    const row = (await screen.findByRole('link', { name: 'MT-024' })).closest('tr')!
+    expect(row.lastElementChild!.textContent).toBe(`Available${label}`)
+  })
+
+  it('shows every reason on a vehicle with several, and none on a bookable one', async () => {
+    const blocked = { ...BIKE, unavailableReasons: ['INSUFFICIENT_BATTERY', 'ACTIVE_FAULT'] }
+    mockDashboard(undefined, [200, pageOf([blocked, { ...BIKE, id: 2, uniqueSerial: 'MT-025', status: 'AVAILABLE' }])])
+    render(<FleetDashboardPage />)
+
+    const cell = async (code: string) => (await screen.findByRole('link', { name: code })).closest('tr')!.lastElementChild!.textContent
+    expect(await cell('MT-024')).toBe('ReservedLow batteryFault')
+    expect(await cell('MT-025')).toBe('Available')
+  })
 })

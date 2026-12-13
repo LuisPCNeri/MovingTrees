@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { NotificationBell } from './NotificationBell'
 import {
   Bike,
   CalendarDays,
@@ -96,6 +97,7 @@ function Shell({ nav, area, active, breadcrumb, children }: Props & { nav: Nav; 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-16 items-center border-b border-slate-200 bg-white px-4 text-xs text-slate-600 md:px-8">
           {breadcrumb}
+          <NotificationBell />
         </header>
         <main className="flex-1 px-4 py-6 md:px-8">{children}</main>
       </div>
