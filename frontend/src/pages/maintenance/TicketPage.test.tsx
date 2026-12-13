@@ -34,6 +34,7 @@ const event = (id: number, eventType: string, extra = {}) => ({
   occurredAt: `2026-12-13T${String(8 + id).padStart(2, '0')}:00:00Z`,
   faultType: null,
   faultSeverity: null,
+  telemetryEventTime: null,
   ...extra,
 })
 const HISTORY = [
@@ -108,6 +109,36 @@ describe('TicketPage', () => {
       'Open → In progress13 Dec 2026 · 11:00 · André Lopes',
       'Telemetry fault: Brake failure (high)13 Dec 2026 · 12:00',
     ])
+  })
+
+  it('marks an automatic ticket and lists every repeated telemetry fault', async () => {
+    const fault = (id: number, severity: string, time: string) =>
+      event(id, 'TELEMETRY_LINKED', { actorName: null, faultType: 'brake_failure', faultSeverity: severity, telemetryEventTime: time })
+    open({
+      ticket: { ...ticket('OPEN'), source: 'TELEMETRY' },
+      history: [
+        event(1, 'CREATED', { actorName: null, newStatus: 'OPEN' }),
+        fault(2, 'medium', '2026-12-13T09:58:00Z'),
+        fault(3, 'medium', '2026-12-13T10:28:00Z'),
+        fault(4, 'high', '2026-12-13T11:58:00Z'),
+      ],
+      interventions: [],
+    })
+
+    expect((await screen.findByRole('heading', { level: 2, name: /Brake failure/ })).textContent).toBe('Brake failure on MT-CB-01Automatic')
+    const history = within(screen.getByRole('region', { name: 'History' }))
+    expect(history.getAllByRole('listitem').map((li) => li.firstChild?.textContent)).toEqual([
+      'Ticket opened',
+      'Telemetry fault: Brake failure (medium), detected 13 Dec 2026 · 09:58',
+      'Telemetry fault: Brake failure (medium), detected 13 Dec 2026 · 10:28',
+      'Telemetry fault: Brake failure (high), detected 13 Dec 2026 · 11:58',
+    ])
+  })
+
+  it('has no source tag on a manual ticket', async () => {
+    open(details('OPEN'))
+
+    expect((await screen.findByRole('heading', { level: 2, name: /Brake failure/ })).textContent).toBe('Brake failure on MT-CB-01')
   })
 
   it('shows why an action was refused', async () => {

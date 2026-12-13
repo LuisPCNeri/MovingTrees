@@ -71,6 +71,8 @@ export interface TicketEvent {
   newStatus: TicketStatus | null
   newAssigneeId: number | null
   occurredAt: string
+  /** TELEMETRY_LINKED only: when the simulator reported the fault */
+  telemetryEventTime: string | null
   faultType: string | null
   faultSeverity: string | null
 }
@@ -123,4 +125,38 @@ export function deadlineState(t: Pick<Ticket, 'deadline' | 'status'>, now: numbe
   const left = Date.parse(t.deadline) - now
   if (left <= 0) return 'overdue'
   return left < DAY ? 'soon' : null
+}
+
+// Mirrors GET /technician/tickets items: the caller's open tickets, most urgent first, then by deadline
+export interface AssignedTicket {
+  id: number
+  type: string
+  severity: TicketSeverity
+  deadline: string
+  status: TicketStatus
+  vehicleId: number
+  vehicleSerial: string
+  hubId: number | null
+  hubName: string | null
+}
+
+export function listMyTickets(signal?: AbortSignal): Promise<AssignedTicket[]> {
+  return request('/technician/tickets', { signal })
+}
+
+/** GET /tickets/{id}/interventions: open to the operator and the assigned technician. */
+export function listInterventions(id: string, signal?: AbortSignal): Promise<Intervention[]> {
+  return request(`/tickets/${id}/interventions`, { signal })
+}
+
+export type InterventionType = Intervention['type']
+export const INTERVENTION_LABELS: Record<InterventionType, string> = {
+  INSPECTION: 'Inspection',
+  REPAIR: 'Repair',
+  BATTERY_REPLACEMENT: 'Battery replacement',
+}
+
+/** POST /tickets/{id}/interventions: only the assigned technician; notes are required for a repair. */
+export function recordIntervention(id: string, body: { type: InterventionType; notes: string | null }): Promise<Intervention> {
+  return request(`/tickets/${id}/interventions`, json('POST', body))
 }
