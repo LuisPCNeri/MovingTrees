@@ -5,7 +5,7 @@ import { BUTTON_PRIMARY } from '../../components/styles'
 import { Field, Select } from '../../components/form'
 import { CELL } from '../../components/Table'
 import { TableCard } from '../../components/TableCard'
-import { DeadlineTag } from '../../components/TicketDeadline'
+import { DeadlineTag, SourceTag } from '../../components/TicketDeadline'
 import { VehicleLink } from '../../components/VehicleList'
 import { dateTime } from '../../format'
 import {
@@ -96,7 +96,10 @@ function TicketRow({ ticket: t, now }: { ticket: Ticket; now: number }) {
       <td className={CELL}>
         <VehicleLink vehicle={{ id: t.vehicleId, uniqueSerial: t.vehicleSerial }} />
       </td>
-      <td className={CELL}>{faultName(t.type)}</td>
+      <td className={CELL}>
+        {faultName(t.type)}
+        <SourceTag source={t.source} />
+      </td>
       <td className={CELL}>{SEVERITY_LABELS[t.severity]}</td>
       <td className={CELL}>{TICKET_STATUS_LABELS[t.status]}</td>
       <td className={CELL}>
