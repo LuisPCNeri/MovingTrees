@@ -25,6 +25,7 @@ import pt.ua.MovingTree.exceptions.InvalidMaintenanceTicketException;
 import pt.ua.MovingTree.exceptions.MaintenanceTicketNotFoundException;
 import pt.ua.MovingTree.exceptions.MaintenanceTicketConflictException;
 import pt.ua.MovingTree.exceptions.NotificationNotFoundException;
+import pt.ua.MovingTree.exceptions.PaymentMovementNotFoundException;
 import pt.ua.MovingTree.exceptions.TechnicianNotFoundException;
 import pt.ua.MovingTree.exceptions.TeamNotInMunicipalityException;
 import pt.ua.MovingTree.exceptions.UnauthenticatedException;
@@ -49,6 +50,8 @@ import pt.ua.MovingTree.exceptions.TripNotFoundException;
 import pt.ua.MovingTree.exceptions.TripConflictException;
 import pt.ua.MovingTree.exceptions.MunicipalityNotFoundException;
 import pt.ua.MovingTree.exceptions.InvalidMunicipalRulesException;
+import pt.ua.MovingTree.exceptions.InvalidDashboardPeriodException;
+import pt.ua.MovingTree.exceptions.DashboardAlertNotFoundException;
 import pt.ua.MovingTree.exceptions.TicketPhotoNotFoundException;
 import pt.ua.MovingTree.exceptions.TicketPhotoStorageException;
 import pt.ua.MovingTree.exceptions.TicketPhotoTooLargeException;
@@ -56,6 +59,12 @@ import pt.ua.MovingTree.exceptions.UnsupportedTicketPhotoTypeException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
+    @ExceptionHandler(InvalidDashboardPeriodException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ApiError handleInvalidDashboardPeriod(InvalidDashboardPeriodException exception) {
+        return ApiError.of(exception.getMessage());
+    }
+
     @ExceptionHandler(InvalidMunicipalRulesException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ApiError handleInvalidMunicipalRules(InvalidMunicipalRulesException exception) {
@@ -165,6 +174,8 @@ public class ApiExceptionHandler {
         TripNotFoundException.class,
         MaintenanceTicketNotFoundException.class,
         NotificationNotFoundException.class,
+        PaymentMovementNotFoundException.class,
+        DashboardAlertNotFoundException.class,
         TechnicianNotFoundException.class,
         TicketPhotoNotFoundException.class
     })

@@ -198,8 +198,8 @@ Errors use this response body:
 | `PUT` | `/users/{id}` | Update a user's role and/or team | `200` |
 | `PATCH` | `/users/{id}/status` | Activate or deactivate a user | `200` |
 | `GET` | `/teams` | List the municipality's teams | `200` |
-| `GET` | `/municipalities/me/payment-config` | Read municipal deposit and overtime configuration | `200` |
-| `PUT` | `/municipalities/me/payment-config` | Update municipal deposit and overtime configuration | `200` |
+| `GET` | `/payments` | List municipal payment movements, optionally filtered by team and period | `200` |
+| `GET` | `/payments/{id}` | View a payment movement in the caller's municipality | `200` |
 | `GET` | `/municipalities/me/payment-config` | Read municipal deposit and overtime configuration | `200` |
 | `PUT` | `/municipalities/me/payment-config` | Update municipal deposit and overtime configuration | `200` |
 | `POST` | `/recommendations` | Recommend vehicles at a hub for a load and distance | `200` |
@@ -723,11 +723,18 @@ Vehicle response:
   "municipality": {
     "id": 1,
     "name": "demo-municipality"
-  }
+  },
+  "unavailableReasons": []
 }
 ```
 
 The `hub.name` field contains the hub code.
+
+`unavailableReasons` lists what currently blocks the vehicle from being booked,
+in this order: `OPEN_MAINTENANCE_TICKET`, `INSUFFICIENT_BATTERY` (latest battery
+below the municipality minimum, or no reading yet), `ACTIVE_FAULT`. An empty list
+means nothing blocks it. Every vehicle response from `/vehicles` and the
+vehicles in `GET /hubs/{id}` include it.
 
 ### List vehicles
 
@@ -1480,6 +1487,46 @@ the session role `MUNICIPAL_ADMINISTRATOR`.
 ]
 ```
 
+## Payment history
+
+`GET /payments` lists ledger movements for the authenticated municipal
+administrator's municipality. `GET /payments/{id}` returns one movement and
+returns `404` when the ID does not exist in that municipality. Both endpoints
+require a `MUNICIPAL_ADMINISTRATOR` session; municipality IDs are never accepted
+from request parameters.
+
+The list supports these query parameters:
+
+| Query parameter | Description |
+| --- | --- |
+| `teamId` | Optional positive team ID; a team outside the caller's municipality produces no matches |
+| `from` | Optional ISO-8601 instant, inclusive; defaults to the start of the ledger timeline |
+| `to` | Optional ISO-8601 instant, exclusive; defaults to the end of the ledger timeline |
+| `page` | Zero-based page number; default `0` |
+| `size` | Page size from `1` to `100`; default `20` |
+
+When both bounds are provided, `from` must be earlier than `to`; otherwise the
+API returns `400`. The list uses the standard paged response shape. Each list
+item and detail response has this shape:
+
+```json
+{
+  "id": 17,
+  "teamId": 3,
+  "teamName": "Parks and Gardens",
+  "workerId": 8,
+  "workerName": "Paulo Silva",
+  "vehicleId": 12,
+  "vehicleSerial": "MT-EB-12",
+  "date": "2026-03-10T12:30:00Z",
+  "type": "OVERTIME_CHARGE",
+  "amount": 2.50,
+  "testTransaction": true
+}
+```
+
+`testTransaction: true` identifies a test ledger entry. It has no real
+monetary effect; this backend does not connect to a real payment provider.
 ## Versioned municipal rules
 
 `GET /municipalities/me/rules`, `PUT /municipalities/me/rules`, and
@@ -1523,6 +1570,54 @@ holds and subsequent ledger entries retain the same snapshot. A later rules
 change therefore applies only to reservations created after that version took
 effect; trip overtime uses the maximum duration and rate from the reservation's
 snapshot.
+
+## Municipal dashboard
+
+The following endpoints require a `MUNICIPAL_ADMINISTRATOR` session. Municipality
+scope is always derived from that session. `from` and `to` are optional ISO-8601
+instants and must be provided together; they select the half-open interval
+`[from,to)`. Without a period, the dashboard uses the available history through
+the current time. A supplied `hubId` must belong to the caller's municipality.
+
+- `GET /dashboard/kpis?from=...&to=...&hubId=...` returns utilization,
+  availability versus the current municipal target, and trips grouped by the
+  UTC date on which each trip started.
+- `GET /dashboard/repair-time?from=...&to=...&hubId=...` returns the average
+  repair duration in decimal hours for tickets closed in the selected period.
+  Duration is `closed_at - started_at`; tickets without a start time are omitted.
+  The average is `null` when no qualifying tickets exist.
+- `GET /dashboard/hub-distribution?hubId=...` returns current counts of
+  non-deleted vehicles at each hub; a hub filter returns only that hub.
+- `GET /dashboard/technical` reports API request count, average and p95
+  latency, HTTP 5xx error rate, average telemetry reception delay, and
+  municipality-scoped active health alerts for the last five minutes.
+- `GET /dashboard/alerts/{id}` returns the component, threshold, observed
+  value, state, and up to 20 recent HTTP 5xx errors for that municipality.
+  An alert belonging to another municipality returns `404`.
+
+Utilization is trip time overlapping the selected period divided by the
+selected period's hours multiplied by the current active, non-deleted fleet
+size. Availability is ready vehicle-hours divided by observed vehicle-hours;
+a vehicle is ready when its recorded vehicle status and availability status
+are both `AVAILABLE`. Historical readiness begins at the first recorded status
+event; vehicles without status history do not contribute to historical
+availability. Active/deleted state and hub assignment use their current values
+because historical activation and hub-transfer events are not retained.
+When the fleet denominator is zero, utilization is `0`, availability and
+target attainment are `null`, and `tripsPerDay` is empty.
+
+Authenticated API requests are tagged with the municipality from the session;
+only HTTP 5xx responses count toward error rate. The health monitor evaluates a
+rolling five-minute window every minute. A municipality is degraded at an API
+5xx rate of 5% or higher, or an average telemetry delay of 60 seconds or
+higher. It creates one active alert per municipality and component, sends an
+in-app notification to active municipal administrators, and recovers the alert
+when the metric falls below its threshold. Thresholds, window, and schedule
+are application settings:
+`DASHBOARD_HEALTH_ERROR_RATE_THRESHOLD_PERCENT`,
+`DASHBOARD_HEALTH_TELEMETRY_DELAY_THRESHOLD_SECONDS`,
+`DASHBOARD_HEALTH_WINDOW_SECONDS`, and
+`DASHBOARD_HEALTH_SCHEDULER_DELAY_MS`.
 
 ## Municipal payment configuration
 
