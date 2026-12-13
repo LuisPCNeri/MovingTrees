@@ -131,4 +131,46 @@ describe('VehicleLifecycle', () => {
     expect(await screen.findByText('No telemetry in this period.')).toBeTruthy()
     expect(fetch.mock.calls[0][0]).toMatch(/^\/api\/vehicles\/1\/telemetry\?/)
   })
+
+  describe('maintenance tab', () => {
+    const ticket = (id: number, type: string, severity: string, status: string, createdAt: string) => ({
+      id,
+      vehicleId: 1,
+      vehicleSerial: 'MT-024',
+      type,
+      severity,
+      deadline: createdAt,
+      assigneeId: null,
+      status,
+      source: 'MANUAL',
+      createdAt,
+      closedAt: null,
+    })
+    const openMaintenance = (tickets: unknown[]) => {
+      const fetch = mockApi(() => [200, pageOf(tickets)])
+      render(<VehicleLifecycle vehicle={vehicle()} onChange={vi.fn()} />)
+      return userEvent.click(screen.getByRole('tab', { name: 'Maintenance' })).then(() => fetch)
+    }
+
+    it('lists the vehicle tickets, each linking to its page', async () => {
+      const fetch = await openMaintenance([
+        ticket(12, 'brake_failure', 'HIGH', 'CLOSED', '2026-11-22T08:00:00Z'),
+        ticket(15, 'gps_failure', 'LOW', 'OPEN', '2026-12-01T10:30:00Z'),
+      ])
+
+      const items = await within(screen.getByRole('tabpanel')).findAllByRole('listitem')
+      expect(items.map((li) => li.textContent)).toEqual([
+        `#12Brake failureHigh · Closed${dateTime('2026-11-22T08:00:00Z')}`,
+        `#15GPS failureLow · Open${dateTime('2026-12-01T10:30:00Z')}`,
+      ])
+      expect(within(items[0]).getByRole('link', { name: '#12' }).getAttribute('href')).toBe('/maintenance/12')
+      expect(fetch.mock.calls.at(-1)?.[0]).toBe('/api/tickets?page=0&size=20&vehicleId=1')
+    })
+
+    it('says when the vehicle has no tickets', async () => {
+      await openMaintenance([])
+
+      expect(await screen.findByText('No maintenance tickets for this vehicle.')).toBeTruthy()
+    })
+  })
 })
