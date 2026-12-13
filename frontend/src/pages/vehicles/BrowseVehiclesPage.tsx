@@ -81,6 +81,12 @@ function Results({ query }: { query: HubVehiclesQuery }) {
         {data.map((v) => (
           <li key={v.id}>
             <VehicleCard vehicle={toVehicle(v)}>
+              <a
+                href={`/vehicles/${v.id}?hub=${v.hub.id}`}
+                className="mt-5 mr-6 inline-flex text-sm font-semibold text-slate-700 hover:underline"
+              >
+                Details of {v.uniqueSerial}
+              </a>
               <ReserveLink vehicleId={v.id}>Reserve {v.uniqueSerial}</ReserveLink>
             </VehicleCard>
           </li>
