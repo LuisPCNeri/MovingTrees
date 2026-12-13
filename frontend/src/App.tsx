@@ -23,6 +23,7 @@ import { TechTicketsPage } from './pages/tech/TechTicketsPage'
 import { TicketPage } from './pages/maintenance/TicketPage'
 import { NewTicketPage } from './pages/maintenance/NewTicketPage'
 import { MaintenancePage } from './pages/maintenance/MaintenancePage'
+import { PaymentConfigPage } from './pages/payments/PaymentConfigPage'
 import { TripPage } from './pages/trips/TripPage'
 import { TripsPage } from './pages/trips/TripsPage'
 import { ActiveTripPage } from './pages/trips/ActiveTripPage'
@@ -43,6 +44,7 @@ export default function App() {
   // digits only, so /maintenance/new stays free for the form
   const ticket = path.match(/^\/maintenance\/(\d+)$/)
   if (ticket) return <TicketPage id={ticket[1]} />
+  if (path === '/admin/payments/config') return <PaymentConfigPage />
   if (path === '/alerts') return <AlertsPage />
   if (path === '/hubs') return <HubsPage />
   if (path === '/hubs/new') return <NewHubPage />

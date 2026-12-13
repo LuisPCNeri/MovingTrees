@@ -23,9 +23,10 @@ describe('AdminLayout', () => {
       Hubs: '/hubs',
       Users: '/admin/users',
       Maintenance: '/maintenance',
+      Payments: '/admin/payments/config',
     })
     expect(sections().getByRole('link', { name: 'Hubs' }).getAttribute('aria-current')).toBe('page')
-    expect(sections().getByText('Payments').tagName).toBe('SPAN')
+    expect(sections().getByText('Analytics').tagName).toBe('SPAN')
   })
 
   it('links the field worker sections that have a page', () => {
