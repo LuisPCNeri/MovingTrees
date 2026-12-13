@@ -50,6 +50,8 @@ import pt.ua.MovingTree.exceptions.TripNotFoundException;
 import pt.ua.MovingTree.exceptions.TripConflictException;
 import pt.ua.MovingTree.exceptions.MunicipalityNotFoundException;
 import pt.ua.MovingTree.exceptions.InvalidMunicipalRulesException;
+import pt.ua.MovingTree.exceptions.InvalidDashboardPeriodException;
+import pt.ua.MovingTree.exceptions.DashboardAlertNotFoundException;
 import pt.ua.MovingTree.exceptions.TicketPhotoNotFoundException;
 import pt.ua.MovingTree.exceptions.TicketPhotoStorageException;
 import pt.ua.MovingTree.exceptions.TicketPhotoTooLargeException;
@@ -57,6 +59,12 @@ import pt.ua.MovingTree.exceptions.UnsupportedTicketPhotoTypeException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
+    @ExceptionHandler(InvalidDashboardPeriodException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ApiError handleInvalidDashboardPeriod(InvalidDashboardPeriodException exception) {
+        return ApiError.of(exception.getMessage());
+    }
+
     @ExceptionHandler(InvalidMunicipalRulesException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ApiError handleInvalidMunicipalRules(InvalidMunicipalRulesException exception) {
@@ -167,6 +175,7 @@ public class ApiExceptionHandler {
         MaintenanceTicketNotFoundException.class,
         NotificationNotFoundException.class,
         PaymentMovementNotFoundException.class,
+        DashboardAlertNotFoundException.class,
         TechnicianNotFoundException.class,
         TicketPhotoNotFoundException.class
     })
