@@ -13,10 +13,11 @@ const NEXT: Record<string, string> = { OPEN: 'IN_PROGRESS', IN_PROGRESS: 'RESOLV
 /**
  * Mimics the ticket endpoints over tickets kept in memory, like the backend: POST /tickets sets the deadline from the
  * severity, PATCH assign/status record history events (status only moves to the next step), GET returns both.
+ * `seed` tickets already exist when the page opens.
  */
-export async function mockTicketsApi(page: Page) {
-  const tickets: Record<string, unknown>[] = []
-  const history = new Map<number, Record<string, unknown>[]>()
+export async function mockTicketsApi(page: Page, seed: Record<string, unknown>[] = []) {
+  const tickets = [...seed]
+  const history = new Map<number, Record<string, unknown>[]>(seed.map((t) => [t.id as number, []]))
   let minutes = 0
   // each change happens a few minutes after the previous one, so the history has distinct times
   const record = (id: number, eventType: string, extra: Record<string, unknown>) =>
@@ -33,6 +34,7 @@ export async function mockTicketsApi(page: Page) {
       ...extra,
     })
 
+  for (const t of seed) record(t.id as number, 'CREATED', { newStatus: 'OPEN' })
   await page.clock.setFixedTime(new Date(NOW))
   await routePaged(page, '**/api/vehicles?*', VEHICLES, () => true)
   await routePaged(page, '**/api/tickets?*', tickets, () => true)

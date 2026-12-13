@@ -53,6 +53,13 @@ describe('MaintenancePage', () => {
     expect(screen.getAllByRole('link', { name: 'MT-EB-07' })[0].getAttribute('href')).toBe('/fleet/vehicles/7')
   })
 
+  it('marks tickets that come from a field report', async () => {
+    open([...TICKETS, { ...ticket(5, '2026-12-14T12:00:00Z'), type: 'other', source: 'FIELD_REPORT' }])
+
+    expect((await row(5)).querySelectorAll('td')[2].textContent).toBe('OtherField report')
+    expect((await row(1)).textContent).not.toContain('Field report')
+  })
+
   it('highlights overdue open tickets but not closed ones', async () => {
     open()
 

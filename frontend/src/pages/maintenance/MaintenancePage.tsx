@@ -96,7 +96,12 @@ function TicketRow({ ticket: t, now }: { ticket: Ticket; now: number }) {
       <td className={CELL}>
         <VehicleLink vehicle={{ id: t.vehicleId, uniqueSerial: t.vehicleSerial }} />
       </td>
-      <td className={CELL}>{faultName(t.type)}</td>
+      <td className={CELL}>
+        {faultName(t.type)}
+        {t.source === 'FIELD_REPORT' && (
+          <span className="ml-2 rounded-md bg-blue-100 px-2 py-0.5 text-xs font-semibold text-blue-800">Field report</span>
+        )}
+      </td>
       <td className={CELL}>{SEVERITY_LABELS[t.severity]}</td>
       <td className={CELL}>{TICKET_STATUS_LABELS[t.status]}</td>
       <td className={CELL}>

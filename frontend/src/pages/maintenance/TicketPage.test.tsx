@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { apiCalls, mockApi } from '../../test/mockApi'
 import { TicketPage } from './TicketPage'
@@ -120,6 +120,44 @@ describe('TicketPage', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Start work' }))
 
     expect((await screen.findByRole('alert')).textContent).toBe('Ticket must move to the next status')
+  })
+
+  const report = () => ({
+    ...details('OPEN'),
+    ticket: {
+      ...ticket('OPEN'),
+      type: 'other',
+      source: 'FIELD_REPORT',
+      description: 'Front brake loses pressure',
+      reporterName: 'Paulo Reis',
+    },
+  })
+
+  it('shows the field report with vehicle, reporter, description and photo', async () => {
+    open(report())
+
+    const section = within(await screen.findByRole('region', { name: 'Field report' }))
+    expect(section.getByText('MT-CB-01 (vehicle #3)')).toBeTruthy()
+    expect(section.getByText('Paulo Reis')).toBeTruthy()
+    expect(section.getByText('Front brake loses pressure')).toBeTruthy()
+    expect(section.getByRole<HTMLImageElement>('img', { name: 'Photo reported for MT-CB-01' }).src).toMatch(/\/api\/tickets\/12\/photo$/)
+    expect(section.queryByText('No photo attached.')).toBeNull()
+  })
+
+  it('shows a placeholder when the report has no photo', async () => {
+    open(report())
+
+    fireEvent.error(await screen.findByRole('img', { name: 'Photo reported for MT-CB-01' }))
+
+    expect(await screen.findByText('No photo attached.')).toBeTruthy()
+    expect(screen.queryByRole('img')).toBeNull()
+  })
+
+  it('has no report section on a manual ticket', async () => {
+    open(details('OPEN'))
+
+    await screen.findByText('Nobody yet')
+    expect(screen.queryByRole('region', { name: 'Field report' })).toBeNull()
   })
 
   it('says so when the ticket does not exist', async () => {

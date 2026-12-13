@@ -90,11 +90,6 @@ function Ticket({
           Repair by {dateTime(t.deadline)}
           <DeadlineTag state={deadlineState(t, now)} />
         </p>
-        {t.description && (
-          <p className="mt-3 text-sm text-slate-700">
-            “{t.description}”{t.reporterName && ` — ${t.reporterName}`}
-          </p>
-        )}
         <DetailList
           items={[
             ['Opened', dateTime(t.createdAt)],
@@ -134,6 +129,8 @@ function Ticket({
         {error && <Banner tone="error">{error}</Banner>}
       </article>
 
+      {t.source === 'FIELD_REPORT' && <Report ticket={t} />}
+
       <section aria-labelledby="history" className={CARD}>
         <h2 id="history" className="text-lg font-semibold">
           History
@@ -172,6 +169,36 @@ function Ticket({
         </section>
       )}
     </>
+  )
+}
+
+function Report({ ticket: t }: { ticket: TicketDetails['ticket'] }) {
+  // the ticket does not say whether a photo was attached, so a failed load (404) shows the placeholder
+  const [noPhoto, setNoPhoto] = useState(false)
+  return (
+    <section aria-labelledby="report" className={CARD}>
+      <h2 id="report" className="text-lg font-semibold">
+        Field report
+      </h2>
+      <DetailList
+        items={[
+          ['Vehicle', `${t.vehicleSerial} (vehicle #${t.vehicleId})`],
+          ['Reported by', t.reporterName ?? 'Unknown'],
+          ['Reported', dateTime(t.createdAt)],
+        ]}
+      />
+      <blockquote className="mt-4 border-l-4 border-slate-200 pl-3 text-sm whitespace-pre-line text-slate-700">{t.description}</blockquote>
+      {noPhoto ? (
+        <p className="mt-4 rounded-lg border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">No photo attached.</p>
+      ) : (
+        <img
+          src={`/api/tickets/${t.id}/photo`}
+          alt={`Photo reported for ${t.vehicleSerial}`}
+          onError={() => setNoPhoto(true)}
+          className="mt-4 max-h-96 rounded-lg border border-slate-200 object-contain"
+        />
+      )}
+    </section>
   )
 }
 
