@@ -8,6 +8,7 @@ export const BIKE = {
   hub: { id: 2, name: 'Parque Central' },
   type: { id: 3, name: 'Urban Cargo 500', batteryCapacity: 500, maxLoad: 80, autonomy: 50 },
   municipality: { id: 1, name: 'Aveiro' },
+  unavailableReasons: [],
 }
 export const CARGO = { id: 3, name: 'Urban Cargo 500', batteryCapacity: 500, maxLoad: 80, autonomy: 50, municipalityId: 1 }
 export const HUB = { id: 2, name: 'Parque Central', occupancy: 1 }

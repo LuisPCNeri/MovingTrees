@@ -722,11 +722,18 @@ Vehicle response:
   "municipality": {
     "id": 1,
     "name": "demo-municipality"
-  }
+  },
+  "unavailableReasons": []
 }
 ```
 
 The `hub.name` field contains the hub code.
+
+`unavailableReasons` lists what currently blocks the vehicle from being booked,
+in this order: `OPEN_MAINTENANCE_TICKET`, `INSUFFICIENT_BATTERY` (latest battery
+below the municipality minimum, or no reading yet), `ACTIVE_FAULT`. An empty list
+means nothing blocks it. Every vehicle response from `/vehicles` and the
+vehicles in `GET /hubs/{id}` include it.
 
 ### List vehicles
 
