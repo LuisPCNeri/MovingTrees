@@ -18,6 +18,7 @@ import { ReservationsPage } from './pages/reservations/ReservationsPage'
 import { ReservationPage } from './pages/reservations/ReservationPage'
 import { ReserveVehiclePage } from './pages/reservations/ReserveVehiclePage'
 import { BrowseVehiclesPage } from './pages/vehicles/BrowseVehiclesPage'
+import { WorkerVehiclePage } from './pages/vehicles/WorkerVehiclePage'
 import { RecommendPage } from './pages/recommendations/RecommendPage'
 
 // shortcut: path switch with plain <a> links (full reloads), move to a router when navigation grows
@@ -47,6 +48,9 @@ export default function App() {
   if (reservation) return <ReservationPage id={reservation[1]} />
   if (path === '/recommend') return <RecommendPage />
   if (path === '/vehicles') return <BrowseVehiclesPage />
+  // the hub comes in the link because field workers can only read vehicles through their hub's list
+  const workerVehicle = path.match(/^\/vehicles\/(\d+)$/)
+  if (workerVehicle) return <WorkerVehiclePage id={workerVehicle[1]} hubId={new URLSearchParams(location.search).get('hub')} />
   const reserve = path.match(/^\/vehicles\/([^/]+)\/reserve$/)
   if (reserve) return <ReserveVehiclePage id={reserve[1]} />
   return <LoginPage />
