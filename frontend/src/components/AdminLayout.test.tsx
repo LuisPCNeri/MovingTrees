@@ -25,7 +25,12 @@ describe('AdminLayout', () => {
   it('links the field worker sections that have a page', () => {
     render(<FieldWorkerLayout active="Vehicles" breadcrumb="Field worker / Vehicles" children={null} />)
 
-    expect(links()).toEqual({ Vehicles: '/vehicles', Recommendations: '/recommend', 'My reservations': '/reservations' })
-    expect(sections().getByText('Active trip').tagName).toBe('SPAN')
+    expect(links()).toEqual({
+      Vehicles: '/vehicles',
+      Recommendations: '/recommend',
+      'My reservations': '/reservations',
+      'Active trip': '/trips/active',
+    })
+    expect(sections().getByText('Trip history').tagName).toBe('SPAN')
   })
 })

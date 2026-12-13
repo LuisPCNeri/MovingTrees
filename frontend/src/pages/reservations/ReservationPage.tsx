@@ -1,14 +1,15 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { FieldWorkerLayout } from '../../components/AdminLayout'
 import { Breadcrumb } from '../../components/Details'
 import { ReservationStatusBadge } from '../../components/ReservationStatusBadge'
 import { ReservationSummary } from '../../components/ReservationSummary'
 import { StatusHistory } from '../../components/StatusHistory'
 import { useLoad } from '../../components/useLoad'
+import { useNow } from '../../components/useNow'
 import { RESERVATION_OUTCOMES, getReservation, listReservationHistory, type Reservation } from '../../api/reservations'
 import { startTrip } from '../../api/trips'
 import { BUTTON_PRIMARY } from '../../components/styles'
-import { dateTime, time } from '../../format'
+import { clock, dateTime, time } from '../../format'
 
 const CARD = 'mt-6 max-w-2xl rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6'
 
@@ -55,7 +56,14 @@ function ReservationCard({ reservation: r, onStarted }: { reservation: Reservati
       {r.status === 'CONFIRMED' ? (
         <Collection reservation={r} onStarted={onStarted} />
       ) : (
-        <p className="mt-5 text-sm text-slate-600">{RESERVATION_OUTCOMES[r.status]}</p>
+        <p className="mt-5 text-sm text-slate-600">
+          {RESERVATION_OUTCOMES[r.status]}{' '}
+          {r.status === 'IN_PROGRESS' && (
+            <a href="/trips/active" className="font-semibold text-brand hover:underline">
+              Go to the active trip
+            </a>
+          )}
+        </p>
       )}
 
       <dl className="mt-6 grid gap-x-4 gap-y-3 border-t border-slate-200 pt-5 text-sm sm:grid-cols-2">
@@ -74,13 +82,9 @@ function ReservationCard({ reservation: r, onStarted }: { reservation: Reservati
 
 /** Countdown to the pickup deadline and the start-trip button, enabled from the start time until the deadline. */
 function Collection({ reservation: r, onStarted }: { reservation: Reservation; onStarted: () => void }) {
-  const [now, setNow] = useState(Date.now)
+  const now = useNow()
   const [starting, setStarting] = useState(false)
   const [rejection, setRejection] = useState<string | null>(null)
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [])
 
   const end = new Date(r.pickupDeadline)
   const start = new Date(r.startAt)
@@ -101,14 +105,12 @@ function Collection({ reservation: r, onStarted }: { reservation: Reservation; o
   }
 
   const left = Math.max(0, Math.ceil((end.getTime() - now) / 1000))
-  const [h, m, s] = [Math.floor(left / 3600), Math.floor((left % 3600) / 60), left % 60]
-  const pad = (n: number) => String(n).padStart(2, '0')
 
   return (
     <div className="mt-5 rounded-lg bg-green-50 px-4 py-3 text-sm text-green-900">
       <p>Collect by {time.format(end)} to keep this reservation.</p>
       <p role="timer" aria-label="Time left to collect" className="mt-1 text-lg font-semibold tabular-nums">
-        {left === 0 ? 'Pickup time is over' : `${h ? `${h}:` : ''}${pad(m)}:${pad(s)} left`}
+        {left === 0 ? 'Pickup time is over' : `${clock(left)} left`}
       </p>
       <button type="button" disabled={!collectable || starting} onClick={() => void begin()} className={`mt-4 ${BUTTON_PRIMARY}`}>
         {starting ? 'Starting…' : 'Start trip'}

@@ -35,7 +35,7 @@ const FIELD_WORKER_NAV: Nav = [
   ['Vehicles', Leaf, '/vehicles'],
   ['Recommendations', Sparkles, '/recommend'],
   ['My reservations', CalendarDays, '/reservations'],
-  ['Active trip', Navigation],
+  ['Active trip', Navigation, '/trips/active'],
   ['Trip history', ClockArrowLeft],
   ['Report a problem', TriangleExclamationPoint],
 ]
