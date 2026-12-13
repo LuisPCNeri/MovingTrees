@@ -17,6 +17,9 @@ import { NewHubPage } from './pages/hubs/NewHubPage'
 import { ReservationsPage } from './pages/reservations/ReservationsPage'
 import { ReservationPage } from './pages/reservations/ReservationPage'
 import { ReserveVehiclePage } from './pages/reservations/ReserveVehiclePage'
+import { TripPage } from './pages/trips/TripPage'
+import { TripsPage } from './pages/trips/TripsPage'
+import { ActiveTripPage } from './pages/trips/ActiveTripPage'
 import { BrowseVehiclesPage } from './pages/vehicles/BrowseVehiclesPage'
 import { RecommendPage } from './pages/recommendations/RecommendPage'
 
@@ -46,6 +49,11 @@ export default function App() {
   const reservation = path.match(/^\/reservations\/([^/]+)$/)
   if (reservation) return <ReservationPage id={reservation[1]} />
   if (path === '/recommend') return <RecommendPage />
+  if (path === '/trips') return <TripsPage />
+  if (path === '/trips/active') return <ActiveTripPage />
+  // digits only, so /trips/active stays free
+  const trip = path.match(/^\/trips\/(\d+)$/)
+  if (trip) return <TripPage id={trip[1]} />
   if (path === '/vehicles') return <BrowseVehiclesPage />
   const reserve = path.match(/^\/vehicles\/([^/]+)\/reserve$/)
   if (reserve) return <ReserveVehiclePage id={reserve[1]} />

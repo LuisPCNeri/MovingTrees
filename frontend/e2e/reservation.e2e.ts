@@ -44,3 +44,41 @@ test('says when the reservation does not exist', async ({ page }) => {
   await expect(page.getByRole('alert')).toHaveText('This reservation does not exist or is not yours.')
   await expect(page.getByRole('region', { name: 'History' })).toBeHidden()
 })
+
+test.describe('start trip', () => {
+  // the reservation runs 09:45–11:45 UTC and must be collected by 10:00
+  async function openAt(page: Page, time: string, trip: { status: number; json: unknown }) {
+    await page.clock.setFixedTime(new Date(`2026-12-09T${time}:00Z`))
+    const bike = vehicle(7, 'MT-CB-01', 'RESERVED')
+    await mockReservationsApi(page, [bike], [reservation(42, bike, 'CONFIRMED')])
+    await page.route('**/api/trips', (route) => route.fulfill(trip))
+    await page.goto('/reservations/42')
+  }
+
+  test('starts the trip within the pickup window', async ({ page }, testInfo) => {
+    cover(testInfo, 'MT-39')
+    await openAt(page, '09:50', { status: 201, json: { id: 9 } })
+
+    await page.getByRole('button', { name: 'Start trip' }).click()
+
+    await expect(page.getByRole('article')).toContainText('The vehicle was collected and the trip is under way.')
+    await expect(page.getByRole('button', { name: 'Start trip' })).toBeHidden()
+  })
+
+  test('keeps the button off before the start time', async ({ page }, testInfo) => {
+    cover(testInfo, 'MT-39')
+    await openAt(page, '09:30', { status: 201, json: { id: 9 } })
+
+    await expect(page.getByRole('button', { name: 'Start trip' })).toBeDisabled()
+    await expect(page.getByRole('article')).toContainText('You can start the trip from')
+  })
+
+  test('shows why the trip could not start', async ({ page }, testInfo) => {
+    cover(testInfo, 'MT-39')
+    await openAt(page, '09:50', { status: 409, json: { message: 'Vehicle is not reserved for this trip', fieldErrors: {} } })
+
+    await page.getByRole('button', { name: 'Start trip' }).click()
+
+    await expect(page.getByRole('alert')).toHaveText('Trip not started: Vehicle is not reserved for this trip')
+  })
+})
