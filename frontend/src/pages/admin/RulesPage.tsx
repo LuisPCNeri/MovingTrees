@@ -68,7 +68,10 @@ export function RulesPage() {
       <h1 className="text-3xl font-bold tracking-tight">Rules and rates</h1>
       <p className="mt-3 text-sm text-slate-600">
         Saving creates a new version that applies to reservations made from then on.
-        {data && ` Version ${data.version} is in force since ${dateTime(data.effectiveAt)}.`}
+        {data && ` Version ${data.version} is in force since ${dateTime(data.effectiveAt)}.`}{' '}
+        <a href="/admin/rules/history" className="font-semibold text-brand hover:underline">
+          See all versions
+        </a>
       </p>
       {saved && data && <Banner tone="success">Rules saved. Version {data.version} is now in force.</Banner>}
       {data ? (
