@@ -13,6 +13,7 @@ const bike = {
   hub: { id: 1, name: 'parque-central' },
   type: { id: 3, name: 'Cargo Bike', batteryCapacity: 500, maxLoad: 80, autonomy: 50 },
   municipality: { id: 1, name: 'Aveiro' },
+  unavailableReasons: [],
 }
 
 const cargo = { id: 3, name: 'Cargo Bike', batteryCapacity: 500, maxLoad: 80, autonomy: 50, municipalityId: 1 }

@@ -4,10 +4,13 @@ import { Banner } from '../../components/form'
 import { CARD, KpiCard } from '../../components/KpiCard'
 import { useLoad } from '../../components/useLoad'
 import { dateTime, time } from '../../format'
-import { getTechnicalMetrics, type HealthAlert } from '../../api/dashboard'
-
-const COMPONENTS = { API: 'API', TELEMETRY: 'Telemetry reception' }
-const UNITS = { API: '%', TELEMETRY: ' s' }
+import {
+  alertPath,
+  COMPONENT_LABELS as COMPONENTS,
+  COMPONENT_UNITS as UNITS,
+  getTechnicalMetrics,
+  type HealthAlert,
+} from '../../api/dashboard'
 
 /** A measured value, or a dash when nothing was measured in the window. */
 const measured = (value: number | null, unit: string) => (value === null ? '—' : `${value}${unit}`)
@@ -76,7 +79,9 @@ function AlertRow({ alert }: { alert: HealthAlert }) {
   const unit = UNITS[alert.component]
   return (
     <li className="flex flex-wrap items-baseline justify-between gap-2 py-3">
-      <span className="font-medium text-slate-900">{COMPONENTS[alert.component]}</span>
+      <a href={alertPath(alert.id)} className="font-medium text-blue-700 hover:underline">
+        {COMPONENTS[alert.component]}
+      </a>
       <span className="text-slate-700">
         {alert.observedValue}
         {unit} observed · threshold {alert.thresholdValue}

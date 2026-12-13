@@ -1,6 +1,7 @@
 import { ForbiddenPage } from './pages/ForbiddenPage'
 import { LoginPage } from './pages/LoginPage'
 import { DashboardPage } from './pages/admin/DashboardPage'
+import { HealthAlertPage } from './pages/admin/HealthAlertPage'
 import { SystemHealthPage } from './pages/admin/SystemHealthPage'
 import { NewUserPage } from './pages/admin/NewUserPage'
 import { UserDetailPage } from './pages/admin/UserDetailPage'
@@ -20,6 +21,7 @@ import { ReservationsPage } from './pages/reservations/ReservationsPage'
 import { ReservationPage } from './pages/reservations/ReservationPage'
 import { ReserveVehiclePage } from './pages/reservations/ReserveVehiclePage'
 import { PaymentConfigPage } from './pages/payments/PaymentConfigPage'
+import { NotificationsPage } from './pages/notifications/NotificationsPage'
 import { TripPage } from './pages/trips/TripPage'
 import { TripsPage } from './pages/trips/TripsPage'
 import { ActiveTripPage } from './pages/trips/ActiveTripPage'
@@ -34,10 +36,13 @@ export default function App() {
   if (path === '/admin/users') return <UsersPage />
   if (path === '/admin/dashboard') return <DashboardPage />
   if (path === '/admin/system-health') return <SystemHealthPage />
+  const healthAlert = path.match(/^\/admin\/system-health\/alerts\/(\d+)$/)
+  if (healthAlert) return <HealthAlertPage id={healthAlert[1]} />
   if (path === '/admin/users/new') return <NewUserPage />
   const detail = path.match(/^\/admin\/users\/([^/]+)$/)
   if (detail) return <UserDetailPage id={detail[1]} />
   if (path === '/admin/payments/config') return <PaymentConfigPage />
+  if (path === '/notifications') return <NotificationsPage />
   if (path === '/alerts') return <AlertsPage />
   if (path === '/hubs') return <HubsPage />
   if (path === '/hubs/new') return <NewHubPage />
