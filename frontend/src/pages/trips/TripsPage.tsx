@@ -116,7 +116,7 @@ function PastTrips() {
 /** The list has no distance, so each row asks for its trip's details. */
 function Distance({ tripId }: { tripId: number }) {
   const { data, error } = useLoad(useCallback((signal: AbortSignal) => getTrip(tripId, signal), [tripId]))
-  if (error) return <span className="text-slate-400">Unavailable</span>
-  if (!data) return <span className="text-slate-400">…</span>
+  if (error) return <span className="text-slate-500">Unavailable</span>
+  if (!data) return <span className="text-slate-500">…</span>
   return <>{data.distanceKm === null ? 'Not recorded' : `${data.distanceKm} km`}</>
 }

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Activity } from 'lucide-react'
 import { Banner } from './form'
 import { VehicleStatusHistory } from './StatusHistory'
 import { Tabs } from './Tabs'
@@ -7,7 +8,7 @@ import { BUTTON_DANGER, BUTTON_PRIMARY } from './styles'
 import { setVehicleActive, type FleetVehicle } from '../api/fleetVehicles'
 import type { ApiError } from '../api/users'
 
-const CARD = 'mt-6 max-w-2xl rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6'
+const CARD = 'card mt-6 max-w-3xl overflow-hidden'
 
 const TABS = { activation: 'Activation', history: 'Status history', telemetry: 'Telemetry' }
 
@@ -37,48 +38,51 @@ export function VehicleLifecycle({ vehicle, onChange }: { vehicle: FleetVehicle;
 
   return (
     <section aria-labelledby="lifecycle" className={CARD}>
-      <h2 id="lifecycle" className="text-lg font-semibold">
-        Lifecycle
-      </h2>
-      <Tabs label="Lifecycle" tabs={TABS} value={tab} onChange={setTab} />
-
-      {tab === 'history' ? (
-        <div role="tabpanel" id="panel-history" aria-labelledby="tab-history">
-          <VehicleStatusHistory vehicleId={vehicle.id} />
+      <span aria-hidden className="block h-1 bg-gradient-to-r from-forest via-brand to-gold" />
+      <div className="p-5 sm:p-6">
+        <div className="flex items-center gap-3">
+          <span aria-hidden className="grid size-10 place-items-center rounded-2xl bg-mint/45 text-forest">
+            <Activity className="size-5" />
+          </span>
+          <h2 id="lifecycle" className="text-xl">
+            Lifecycle
+          </h2>
         </div>
-      ) : tab === 'telemetry' ? (
-        <div role="tabpanel" id="panel-telemetry" aria-labelledby="tab-telemetry">
-          <VehicleTelemetry vehicleId={vehicle.id} />
-        </div>
-      ) : (
-        <div role="tabpanel" id="panel-activation" aria-labelledby="tab-activation">
-          <p className="mt-4 text-sm text-slate-600">
-            {vehicle.active
-              ? 'Active. Field workers can reserve it whenever it is available.'
-              : 'Deactivated. Field workers no longer see it among the vehicles they can reserve.'}
-          </p>
-          {error && <Banner tone="error">{error}</Banner>}
-          {notice && <Banner tone="success">{notice}</Banner>}
+        <Tabs label="Lifecycle" tabs={TABS} value={tab} onChange={setTab} />
 
-          {vehicle.active ? (
-            <>
-              <button
-                type="button"
-                disabled={busy || inUse}
-                onClick={() => void toggle()}
-                className={`mt-5 border border-red-300 bg-white text-red-700 hover:bg-red-50 ${BUTTON_DANGER}`}
-              >
-                Deactivate vehicle
+        {tab === 'history' ? (
+          <div role="tabpanel" id="panel-history" aria-labelledby="tab-history">
+            <VehicleStatusHistory vehicleId={vehicle.id} />
+          </div>
+        ) : tab === 'telemetry' ? (
+          <div role="tabpanel" id="panel-telemetry" aria-labelledby="tab-telemetry">
+            <VehicleTelemetry vehicleId={vehicle.id} />
+          </div>
+        ) : (
+          <div role="tabpanel" id="panel-activation" aria-labelledby="tab-activation">
+            <p className="mt-4 text-sm leading-relaxed text-slate-500">
+              {vehicle.active
+                ? 'Active. Field workers can reserve it whenever it is available.'
+                : 'Deactivated. Field workers no longer see it among the vehicles they can reserve.'}
+            </p>
+            {error && <Banner tone="error">{error}</Banner>}
+            {notice && <Banner tone="success">{notice}</Banner>}
+
+            {vehicle.active ? (
+              <>
+                <button type="button" disabled={busy || inUse} onClick={() => void toggle()} className={`mt-5 ${BUTTON_DANGER}`}>
+                  Deactivate vehicle
+                </button>
+                {inUse && <p className="mt-2 text-xs text-slate-500">A vehicle in use can't be deactivated until the trip ends.</p>}
+              </>
+            ) : (
+              <button type="button" disabled={busy} onClick={() => void toggle()} className={`mt-5 ${BUTTON_PRIMARY}`}>
+                Activate vehicle
               </button>
-              {inUse && <p className="mt-2 text-xs text-slate-600">A vehicle in use can't be deactivated until the trip ends.</p>}
-            </>
-          ) : (
-            <button type="button" disabled={busy} onClick={() => void toggle()} className={`mt-5 ${BUTTON_PRIMARY}`}>
-              Activate vehicle
-            </button>
-          )}
-        </div>
-      )}
+            )}
+          </div>
+        )}
+      </div>
     </section>
   )
 }

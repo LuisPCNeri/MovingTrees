@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { Bike, CircleAlert } from 'lucide-react'
 import { Banner, Field, NotSaved, Select } from './form'
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, FIELD } from './styles'
 import { useHubs } from '../api/hubs'
@@ -63,21 +64,27 @@ export function VehicleForm({ vehicle, locked, onSave }: Props) {
   const messages = Object.values(errors)
 
   return (
-    <div className="mt-6 grid max-w-5xl items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+    <div className="mt-6 grid max-w-6xl items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
       <form
         ref={form}
         onSubmit={save}
         onChange={clearError}
         noValidate
         aria-labelledby="vehicle-form"
-        className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
+        className="card relative overflow-hidden p-5 sm:p-7"
       >
-        <h2 id="vehicle-form" className="text-lg font-semibold">
-          {vehicle ? 'Edit vehicle' : 'Vehicle details'}
-        </h2>
+        <span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-forest via-brand to-gold" />
+        <div className="flex items-center gap-3">
+          <span aria-hidden className="grid size-10 place-items-center rounded-2xl bg-mint/45 text-forest">
+            <Bike className="size-5" />
+          </span>
+          <h2 id="vehicle-form" className="text-xl">
+            {vehicle ? 'Edit vehicle' : 'Vehicle details'}
+          </h2>
+        </div>
         {error && <Banner tone="error">{error}</Banner>}
 
-        <fieldset disabled={locked} className="mt-5 grid gap-x-4 gap-y-5 sm:grid-cols-2">
+        <fieldset disabled={locked} className="mt-6 grid gap-x-4 gap-y-5 sm:grid-cols-2">
           <Field label="Serial number" required error={errors.uniqueSerial} hint="Must be unique across the fleet." wide>
             <input
               name="uniqueSerial"
@@ -123,7 +130,7 @@ export function VehicleForm({ vehicle, locked, onSave }: Props) {
           )}
         </fieldset>
 
-        {!vehicle && <p className="mt-6 text-xs text-slate-600">* Required fields. New vehicles start as available.</p>}
+        {!vehicle && <p className="mt-6 text-xs text-slate-500">* Required fields. New vehicles start as available.</p>}
 
         <div className="mt-8 flex flex-wrap gap-3">
           <button type="submit" disabled={saving || locked} className={BUTTON_PRIMARY}>
@@ -136,6 +143,17 @@ export function VehicleForm({ vehicle, locked, onSave }: Props) {
       </form>
 
       {messages.length > 0 && <NotSaved title="Vehicle not saved" messages={messages} onCorrect={correct} />}
+      {!messages.length && !vehicle && (
+        <aside className="hidden rounded-2xl border border-line/70 bg-mint/20 p-5 lg:block">
+          <p className="flex items-center gap-2 text-xs font-bold tracking-[0.14em] text-slate-600 uppercase">
+            <CircleAlert className="size-3.5" aria-hidden />
+            Registration note
+          </p>
+          <p className="mt-3 text-sm leading-relaxed text-slate-500">
+            The serial is printed on the frame. New vehicles become available to field workers the moment they are saved.
+          </p>
+        </aside>
+      )}
     </div>
   )
 }

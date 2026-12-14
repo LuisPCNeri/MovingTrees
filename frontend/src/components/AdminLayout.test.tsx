@@ -1,7 +1,18 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { AdminLayout, FieldWorkerLayout } from './AdminLayout'
+import { SessionContext } from './session'
+import { profile } from '../test/session'
+import type { Role } from '../api/users'
+
+const signedIn = (role: Role, active = 'Users') =>
+  render(
+    <SessionContext.Provider value={profile(role)}>
+      <AdminLayout active={active} breadcrumb="Municipality / Users" children={null} />
+    </SessionContext.Provider>,
+  )
 
 const sections = () => within(screen.getByRole('navigation', { name: 'Sections' }))
 const links = () =>
@@ -39,5 +50,47 @@ describe('AdminLayout', () => {
       'Trip history': '/trips',
     })
     expect(sections().getByText('Report a problem').tagName).toBe('SPAN')
+  })
+
+  it('shows only the signed-in role sections, with its name and role', () => {
+    signedIn('MUNICIPAL_ADMINISTRATOR')
+
+    expect(links()).toEqual({ Users: '/admin/users', 'Rules and rates': '/admin/rules', Payments: '/admin/payments/config' })
+    expect(screen.getByText('Paulo Reis')).toBeTruthy()
+    expect(screen.getByText('Municipal administrator')).toBeTruthy()
+  })
+
+  it('opens the menu as a drawer and gives focus back when Escape closes it', async () => {
+    const user = userEvent.setup()
+    signedIn('FIELD_WORKER', 'Vehicles')
+    const open = screen.getByRole('button', { name: 'Open menu' })
+
+    await user.click(open)
+    expect(open.getAttribute('aria-expanded')).toBe('true')
+    expect(document.activeElement).toBe(
+      within(screen.getByRole('complementary', { name: 'Main menu' })).getByRole('button', { name: 'Close menu' }),
+    )
+
+    await user.keyboard('{Escape}')
+    expect(open.getAttribute('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(open)
+  })
+
+  it('jumps to a page from the search palette', async () => {
+    const user = userEvent.setup()
+    signedIn('FLEET_OPERATOR', 'Overview')
+
+    await user.keyboard('{Control>}k{/Control}')
+    const dialog = screen.getByRole('dialog', { name: 'Search pages' })
+    await user.keyboard('occupancy')
+    expect(
+      within(dialog)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['Hub occupancy/hubs/overview', 'Occupancy alerts/alerts'])
+
+    await user.keyboard('{Enter}')
+    expect(location.pathname).toBe('/hubs/overview')
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })
