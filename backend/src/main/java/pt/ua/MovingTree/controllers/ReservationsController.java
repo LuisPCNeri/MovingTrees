@@ -17,6 +17,8 @@ import pt.ua.MovingTree.dtos.ReservationResponse;
 import pt.ua.MovingTree.dtos.ReservationStatusHistoryResponse;
 import pt.ua.MovingTree.dtos.StartImmediateReservationRequest;
 import pt.ua.MovingTree.enums.ReservationStatus;
+import pt.ua.MovingTree.security.Permission;
+import pt.ua.MovingTree.security.RequiresPermission;
 import pt.ua.MovingTree.services.ReservationService;
 import pt.ua.MovingTree.services.ReservationStatusHistoryService;
 
@@ -35,17 +37,20 @@ public class ReservationsController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
+    @RequiresPermission(Permission.RESERVATION_CREATE)
     public ReservationResponse create(@Valid @RequestBody CreateReservationRequest request) {
         return reservationService.create(request);
     }
 
     @PostMapping("/immediate")
     @ResponseStatus(HttpStatus.CREATED)
+    @RequiresPermission(Permission.RESERVATION_CREATE)
     public ReservationResponse startImmediate(@Valid @RequestBody StartImmediateReservationRequest request) {
         return reservationService.startImmediate(request);
     }
 
     @GetMapping
+    @RequiresPermission(Permission.RESERVATION_VIEW)
     public PagedResponse<ReservationResponse> listMine(
             @RequestParam(required = false) ReservationStatus status,
             @RequestParam(required = false) Instant from,
@@ -56,11 +61,13 @@ public class ReservationsController {
     }
 
     @GetMapping("/{id}")
+    @RequiresPermission(Permission.RESERVATION_VIEW)
     public ReservationResponse getById(@PathVariable Long id) {
         return reservationService.getById(id);
     }
 
     @GetMapping("/{id}/history")
+    @RequiresPermission(Permission.RESERVATION_VIEW)
     public PagedResponse<ReservationStatusHistoryResponse> history(
             @PathVariable Long id,
             @RequestParam(defaultValue = "0") int page,
@@ -69,6 +76,7 @@ public class ReservationsController {
     }
 
     @PostMapping("/{id}/cancel")
+    @RequiresPermission(Permission.RESERVATION_CANCEL)
     public ReservationResponse cancel(@PathVariable Long id) {
         return reservationService.cancel(id);
     }

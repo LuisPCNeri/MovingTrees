@@ -14,6 +14,8 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 import pt.ua.MovingTree.dtos.CreateVehicleTypeRequest;
 import pt.ua.MovingTree.dtos.VehicleTypeResponse;
+import pt.ua.MovingTree.security.Permission;
+import pt.ua.MovingTree.security.RequiresPermission;
 import pt.ua.MovingTree.services.VehicleTypeService;
 
 @RestController
@@ -27,16 +29,19 @@ public class VehicleTypesController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
+    @RequiresPermission(Permission.VEHICLE_TYPE_MANAGE)
     public VehicleTypeResponse create(@Valid @RequestBody CreateVehicleTypeRequest request) {
         return vehicleTypeService.create(request);
     }
 
     @GetMapping
+    @RequiresPermission(Permission.VEHICLE_TYPE_VIEW)
     public List<VehicleTypeResponse> list() {
         return vehicleTypeService.list();
     }
 
     @PutMapping("/{id}")
+    @RequiresPermission(Permission.VEHICLE_TYPE_MANAGE)
     public VehicleTypeResponse update(
             @PathVariable Long id,
             @Valid @RequestBody CreateVehicleTypeRequest request) {
@@ -45,6 +50,7 @@ public class VehicleTypesController {
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
+    @RequiresPermission(Permission.VEHICLE_TYPE_MANAGE)
     public void delete(@PathVariable Long id) {
         vehicleTypeService.delete(id);
     }

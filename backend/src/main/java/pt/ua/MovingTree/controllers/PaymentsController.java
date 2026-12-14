@@ -8,6 +8,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import pt.ua.MovingTree.dtos.PagedResponse;
 import pt.ua.MovingTree.dtos.PaymentMovementResponse;
+import pt.ua.MovingTree.security.Permission;
+import pt.ua.MovingTree.security.RequiresPermission;
 import pt.ua.MovingTree.services.PaymentQueryService;
 
 @RestController
@@ -20,6 +22,7 @@ public class PaymentsController {
     }
 
     @GetMapping
+    @RequiresPermission(Permission.PAYMENT_VIEW)
     public PagedResponse<PaymentMovementResponse> list(
             @RequestParam(required = false) Long teamId,
             @RequestParam(required = false) Instant from,
@@ -30,6 +33,7 @@ public class PaymentsController {
     }
 
     @GetMapping("/{id}")
+    @RequiresPermission(Permission.PAYMENT_VIEW)
     public PaymentMovementResponse get(@PathVariable Long id) {
         return paymentQueryService.get(id);
     }
