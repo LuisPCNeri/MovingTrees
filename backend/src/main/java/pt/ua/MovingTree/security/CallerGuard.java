@@ -94,6 +94,14 @@ public class CallerGuard {
         return new CallerIdentity(municipalityId, role, userId);
     }
 
+    /** Vehicle type readers: fleet operators and field workers, plus municipal administrators who set team restrictions. */
+    public CallerIdentity requireVehicleTypeReader() {
+        if (callerContext.role() == AppUserRole.MUNICIPAL_ADMINISTRATOR && callerContext.municipalityId() != null) {
+            return new CallerIdentity(callerContext.municipalityId(), AppUserRole.MUNICIPAL_ADMINISTRATOR, callerContext.userId());
+        }
+        return requireFleetOperatorOrFieldWorker();
+    }
+
     public record CallerIdentity(Long municipalityId, AppUserRole role, Long userId) {
     }
 }
