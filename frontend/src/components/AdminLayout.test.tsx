@@ -28,7 +28,7 @@ describe('AdminLayout', () => {
       'System health': '/admin/system-health',
     })
     expect(sections().getByRole('link', { name: 'Hubs' }).getAttribute('aria-current')).toBe('page')
-    expect(sections().getByText('Maintenance').tagName).toBe('SPAN')
+    expect(sections().getByRole('link', { name: 'Analytics' }).getAttribute('href')).toBe('/admin/dashboard')
   })
 
   it('links every field worker section', () => {
