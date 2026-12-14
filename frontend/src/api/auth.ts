@@ -16,4 +16,5 @@ export const HOME: Partial<Record<Role, string>> = {
   MUNICIPAL_ADMINISTRATOR: '/admin/users',
   FLEET_OPERATOR: '/fleet/dashboard',
   FIELD_WORKER: '/vehicles',
+  FIELD_TECHNICIAN: '/tech/tickets',
 }

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, render, screen, within } from '@testing-library/react'
-import { AdminLayout, FieldWorkerLayout } from './AdminLayout'
+import { AdminLayout, FieldWorkerLayout, TechnicianLayout } from './AdminLayout'
 
 const sections = () => within(screen.getByRole('navigation', { name: 'Sections' }))
 const links = () =>
@@ -22,7 +22,8 @@ describe('AdminLayout', () => {
       Vehicles: '/fleet/vehicles',
       Hubs: '/hubs',
       Users: '/admin/users',
-      Payments: '/admin/payments/config',
+      Maintenance: '/maintenance',
+      Payments: '/admin/payments',
     })
     expect(sections().getByRole('link', { name: 'Hubs' }).getAttribute('aria-current')).toBe('page')
     expect(sections().getByText('Analytics').tagName).toBe('SPAN')
@@ -39,5 +40,11 @@ describe('AdminLayout', () => {
       'Trip history': '/trips',
       'Report a problem': '/report-problem',
     })
+  })
+
+  it('links the technician sections', () => {
+    render(<TechnicianLayout active="My repairs" breadcrumb="Technician / My repairs" children={null} />)
+
+    expect(links()).toEqual({ 'My repairs': '/tech/tickets' })
   })
 })
