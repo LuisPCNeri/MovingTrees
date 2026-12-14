@@ -38,7 +38,7 @@ const FIELD_WORKER_NAV: Nav = [
   ['My reservations', CalendarDays, '/reservations'],
   ['Active trip', Navigation, '/trips/active'],
   ['Trip history', ClockArrowLeft, '/trips'],
-  ['Report a problem', TriangleExclamationPoint],
+  ['Report a problem', TriangleExclamationPoint, '/report-problem'],
 ]
 
 const TECHNICIAN_NAV: Nav = [['My repairs', Wrench, '/tech/tickets']]
