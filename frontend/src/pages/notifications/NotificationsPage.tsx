@@ -4,7 +4,7 @@ import { Banner } from '../../components/form'
 import { CELL } from '../../components/Table'
 import { TableCard } from '../../components/TableCard'
 import { dateTime } from '../../format'
-import { describe, listNotifications, markRead, type Notification } from '../../api/notifications'
+import { describe, listNotifications, markRead, notificationLink, type Notification } from '../../api/notifications'
 
 export function NotificationsPage() {
   const [page, setPage] = useState(0)
@@ -36,7 +36,9 @@ export function NotificationsPage() {
         onPage={setPage}
         row={(n) => (
           <tr key={n.id} className={n.read ? '' : 'font-semibold text-slate-900'}>
-            <td className={CELL}>{describe(n)}</td>
+            <td className={CELL}>
+              <Described notification={n} />
+            </td>
             <td className={CELL}>{dateTime(n.createdAt)}</td>
             <td className={CELL}>
               {n.read ? (
@@ -51,5 +53,16 @@ export function NotificationsPage() {
         )}
       />
     </AdminLayout>
+  )
+}
+
+function Described({ notification }: { notification: Notification }) {
+  const href = notificationLink(notification)
+  return href ? (
+    <a href={href} className="text-blue-700 hover:underline">
+      {describe(notification)}
+    </a>
+  ) : (
+    describe(notification)
   )
 }
