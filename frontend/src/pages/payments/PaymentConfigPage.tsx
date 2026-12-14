@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { AdminLayout } from '../../components/AdminLayout'
+import { Breadcrumb } from '../../components/Details'
 import { Banner, UnitField } from '../../components/form'
 import { BUTTON_PRIMARY } from '../../components/styles'
 import { useLoad } from '../../components/useLoad'
@@ -51,6 +52,7 @@ export function PaymentConfigPage() {
   return (
     <AdminLayout active="Payments" breadcrumb="Municipality / Payments">
       <h1 className="text-3xl font-bold tracking-tight">Deposit and overtime</h1>
+      <Breadcrumb href="/admin/payments" parent="Payments" current="Settings" />
       <p className="mt-3 text-sm text-slate-600">Charged to the worker's team for each reservation in your municipality.</p>
 
       {config ? (

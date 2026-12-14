@@ -54,7 +54,9 @@ describe('ActiveTripPage', () => {
     expect(screen.getByText('MT-CB-01')).toBeTruthy()
     expect(screen.getByText('Parque Central', { selector: 'dd' })).toBeTruthy()
     expect(screen.getByRole('timer', { name: 'Trip duration' }).textContent).toBe('12:05')
-    act(() => vi.advanceTimersByTime(60 * 60 * 1000))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60 * 60 * 1000)
+    })
     expect(screen.getByRole('timer', { name: 'Trip duration' }).textContent).toBe('1:12:05')
   })
 

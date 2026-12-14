@@ -19,6 +19,7 @@ import { NewHubPage } from './pages/hubs/NewHubPage'
 import { ReservationsPage } from './pages/reservations/ReservationsPage'
 import { ReservationPage } from './pages/reservations/ReservationPage'
 import { ReserveVehiclePage } from './pages/reservations/ReserveVehiclePage'
+import { ReportProblemPage } from './pages/reports/ReportProblemPage'
 import { InterventionPage } from './pages/tech/InterventionPage'
 import { TechTicketPage } from './pages/tech/TechTicketPage'
 import { TechTicketsPage } from './pages/tech/TechTicketsPage'
@@ -27,6 +28,8 @@ import { NewTicketPage } from './pages/maintenance/NewTicketPage'
 import { MaintenancePage } from './pages/maintenance/MaintenancePage'
 import { NotificationsPage } from './pages/notifications/NotificationsPage'
 import { PaymentConfigPage } from './pages/payments/PaymentConfigPage'
+import { PaymentPage } from './pages/payments/PaymentPage'
+import { PaymentsPage } from './pages/payments/PaymentsPage'
 import { TripPage } from './pages/trips/TripPage'
 import { TripsPage } from './pages/trips/TripsPage'
 import { ActiveTripPage } from './pages/trips/ActiveTripPage'
@@ -50,7 +53,10 @@ export default function App() {
   const ticket = path.match(/^\/maintenance\/(\d+)$/)
   if (ticket) return <TicketPage id={ticket[1]} />
   if (path === '/notifications') return <NotificationsPage />
+  if (path === '/admin/payments') return <PaymentsPage />
   if (path === '/admin/payments/config') return <PaymentConfigPage />
+  const payment = path.match(/^\/admin\/payments\/(\d+)$/)
+  if (payment) return <PaymentPage id={payment[1]} />
   if (path === '/alerts') return <AlertsPage />
   if (path === '/hubs') return <HubsPage />
   if (path === '/hubs/new') return <NewHubPage />
@@ -69,6 +75,7 @@ export default function App() {
   const reservation = path.match(/^\/reservations\/([^/]+)$/)
   if (reservation) return <ReservationPage id={reservation[1]} />
   if (path === '/recommend') return <RecommendPage />
+  if (path === '/report-problem') return <ReportProblemPage />
   if (path === '/trips') return <TripsPage />
   if (path === '/trips/active') return <ActiveTripPage />
   // digits only, so /trips/active stays free

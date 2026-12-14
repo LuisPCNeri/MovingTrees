@@ -19,6 +19,8 @@ import pt.ua.MovingTree.dtos.PagedResponse;
 import pt.ua.MovingTree.dtos.TripChargesResponse;
 import pt.ua.MovingTree.dtos.TripResponse;
 import pt.ua.MovingTree.enums.TripStatus;
+import pt.ua.MovingTree.security.Permission;
+import pt.ua.MovingTree.security.RequiresPermission;
 import pt.ua.MovingTree.services.TripService;
 
 @RestController
@@ -34,20 +36,24 @@ public class TripsController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
+    @RequiresPermission(Permission.TRIP_MANAGE)
     public TripDetailsResponse start(@Valid @RequestBody StartTripRequest request) {
         return lifecycleService.start(request);
     }
 
     @PostMapping("/{id}/end")
+    @RequiresPermission(Permission.TRIP_MANAGE)
     public TripDetailsResponse end(@PathVariable Long id, @Valid @RequestBody EndTripRequest request) {
         return lifecycleService.end(id, request);
     }
 
     @GetMapping("/{id}")
+    @RequiresPermission(Permission.TRIP_VIEW)
     public TripDetailsResponse get(@PathVariable Long id) {
         return lifecycleService.get(id);
     }
     @GetMapping
+    @RequiresPermission(Permission.TRIP_LIST)
     public PagedResponse<TripResponse> listMine(
             @RequestParam(required = false) TripStatus status,
             @RequestParam(required = false) Instant from,
@@ -59,6 +65,7 @@ public class TripsController {
     }
 
     @GetMapping("/{id}/charges")
+    @RequiresPermission(Permission.TRIP_CHARGES)
     public TripChargesResponse charges(@PathVariable Long id) {
         return tripService.getCharges(id);
     }

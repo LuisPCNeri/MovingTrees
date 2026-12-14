@@ -4,6 +4,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import pt.ua.MovingTree.dtos.MunicipalRulesResponse;
+import pt.ua.MovingTree.security.Permission;
+import pt.ua.MovingTree.security.RequiresPermission;
 import pt.ua.MovingTree.services.MunicipalRulesService;
 
 @RestController
@@ -16,6 +18,7 @@ public class MunicipalRulesController {
     }
 
     @GetMapping
+    @RequiresPermission(Permission.MUNICIPAL_RULES_VIEW)
     public MunicipalRulesResponse current() {
         return rulesService.currentMine();
     }

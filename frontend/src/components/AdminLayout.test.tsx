@@ -23,13 +23,13 @@ describe('AdminLayout', () => {
       Hubs: '/hubs',
       Users: '/admin/users',
       Maintenance: '/maintenance',
-      Payments: '/admin/payments/config',
+      Payments: '/admin/payments',
     })
     expect(sections().getByRole('link', { name: 'Hubs' }).getAttribute('aria-current')).toBe('page')
     expect(sections().getByText('Analytics').tagName).toBe('SPAN')
   })
 
-  it('links the field worker sections that have a page', () => {
+  it('links every field worker section', () => {
     render(<FieldWorkerLayout active="Vehicles" breadcrumb="Field worker / Vehicles" children={null} />)
 
     expect(links()).toEqual({
@@ -38,8 +38,14 @@ describe('AdminLayout', () => {
       'My reservations': '/reservations',
       'Active trip': '/trips/active',
       'Trip history': '/trips',
+      'Report a problem': '/report-problem',
     })
-    expect(sections().getByText('Report a problem').tagName).toBe('SPAN')
+  })
+
+  it('links the technician sections', () => {
+    render(<TechnicianLayout active="My repairs" breadcrumb="Technician / My repairs" children={null} />)
+
+    expect(links()).toEqual({ 'My repairs': '/tech/tickets' })
   })
 
   it('links the technician sections', () => {
