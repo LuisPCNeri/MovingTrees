@@ -19,6 +19,12 @@ import { NewHubPage } from './pages/hubs/NewHubPage'
 import { ReservationsPage } from './pages/reservations/ReservationsPage'
 import { ReservationPage } from './pages/reservations/ReservationPage'
 import { ReserveVehiclePage } from './pages/reservations/ReserveVehiclePage'
+import { InterventionPage } from './pages/tech/InterventionPage'
+import { TechTicketPage } from './pages/tech/TechTicketPage'
+import { TechTicketsPage } from './pages/tech/TechTicketsPage'
+import { TicketPage } from './pages/maintenance/TicketPage'
+import { NewTicketPage } from './pages/maintenance/NewTicketPage'
+import { MaintenancePage } from './pages/maintenance/MaintenancePage'
 import { NotificationsPage } from './pages/notifications/NotificationsPage'
 import { PaymentConfigPage } from './pages/payments/PaymentConfigPage'
 import { PaymentPage } from './pages/payments/PaymentPage'
@@ -40,6 +46,11 @@ export default function App() {
   if (path === '/admin/users/new') return <NewUserPage />
   const detail = path.match(/^\/admin\/users\/([^/]+)$/)
   if (detail) return <UserDetailPage id={detail[1]} />
+  if (path === '/maintenance') return <MaintenancePage />
+  if (path === '/maintenance/new') return <NewTicketPage />
+  // digits only, so /maintenance/new stays free for the form
+  const ticket = path.match(/^\/maintenance\/(\d+)$/)
+  if (ticket) return <TicketPage id={ticket[1]} />
   if (path === '/notifications') return <NotificationsPage />
   if (path === '/admin/payments') return <PaymentsPage />
   if (path === '/admin/payments/config') return <PaymentConfigPage />
@@ -74,5 +85,10 @@ export default function App() {
   if (workerVehicle) return <WorkerVehiclePage id={workerVehicle[1]} hubId={new URLSearchParams(location.search).get('hub')} />
   const reserve = path.match(/^\/vehicles\/([^/]+)\/reserve$/)
   if (reserve) return <ReserveVehiclePage id={reserve[1]} />
+  if (path === '/tech/tickets') return <TechTicketsPage />
+  const techTicket = path.match(/^\/tech\/tickets\/(\d+)$/)
+  if (techTicket) return <TechTicketPage id={techTicket[1]} />
+  const work = path.match(/^\/tech\/tickets\/(\d+)\/intervention$/)
+  if (work) return <InterventionPage id={work[1]} />
   return <LoginPage />
 }
