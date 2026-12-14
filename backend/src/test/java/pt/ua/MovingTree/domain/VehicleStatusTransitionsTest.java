@@ -26,6 +26,7 @@ class VehicleStatusTransitionsTest {
             "RESERVED>IN_USE",
             "RESERVED>AVAILABLE",
             "IN_USE>AVAILABLE",
+            "IN_USE>MAINTENANCE",
             "MAINTENANCE>OUT_OF_SERVICE");
 
     @ParameterizedTest(name = "{0} -> {1} is {2}")

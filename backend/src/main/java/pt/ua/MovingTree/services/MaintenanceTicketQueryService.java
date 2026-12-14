@@ -18,6 +18,7 @@ import pt.ua.MovingTree.exceptions.InvalidPagingException;
 import pt.ua.MovingTree.repositories.MaintenanceTicketRepository;
 import pt.ua.MovingTree.repositories.MaintenanceTicketTelemetryEventRepository;
 import pt.ua.MovingTree.repositories.MaintenanceTicketEventRepository;
+import pt.ua.MovingTree.repositories.MaintenanceTicketInterventionRepository;
 import pt.ua.MovingTree.repositories.MaintenanceTicketSpecifications;
 import pt.ua.MovingTree.security.CallerGuard;
 
@@ -29,6 +30,7 @@ public class MaintenanceTicketQueryService {
     private final MaintenanceTicketRepository ticketRepository;
     private final MaintenanceTicketEventRepository eventRepository;
     private final MaintenanceTicketTelemetryEventRepository telemetryEventRepository;
+    private final MaintenanceTicketInterventionRepository interventionRepository;
     private final CallerGuard callerGuard;
     private final Clock clock;
 
@@ -36,11 +38,13 @@ public class MaintenanceTicketQueryService {
             MaintenanceTicketRepository ticketRepository,
             MaintenanceTicketEventRepository eventRepository,
             MaintenanceTicketTelemetryEventRepository telemetryEventRepository,
+            MaintenanceTicketInterventionRepository interventionRepository,
             CallerGuard callerGuard,
             Clock clock) {
         this.ticketRepository = ticketRepository;
         this.eventRepository = eventRepository;
         this.telemetryEventRepository = telemetryEventRepository;
+        this.interventionRepository = interventionRepository;
         this.callerGuard = callerGuard;
         this.clock = clock;
     }
@@ -75,6 +79,7 @@ public class MaintenanceTicketQueryService {
         return MaintenanceTicketDetailsResponse.from(
                 ticket,
                 eventRepository.findByTicket_IdOrderByOccurredAtAscIdAsc(ticketId),
-                telemetryEventRepository.findByTicket_IdOrderByTelemetryEventTimeAscIdAsc(ticketId));
+                telemetryEventRepository.findByTicket_IdOrderByTelemetryEventTimeAscIdAsc(ticketId),
+                interventionRepository.findByTicket_IdOrderByPerformedAtAscIdAsc(ticketId));
     }
 }

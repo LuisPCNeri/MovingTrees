@@ -24,6 +24,8 @@ import pt.ua.MovingTree.exceptions.InvalidUserUpdateException;
 import pt.ua.MovingTree.exceptions.InvalidMaintenanceTicketException;
 import pt.ua.MovingTree.exceptions.MaintenanceTicketNotFoundException;
 import pt.ua.MovingTree.exceptions.MaintenanceTicketConflictException;
+import pt.ua.MovingTree.exceptions.NotificationNotFoundException;
+import pt.ua.MovingTree.exceptions.PaymentMovementNotFoundException;
 import pt.ua.MovingTree.exceptions.TechnicianNotFoundException;
 import pt.ua.MovingTree.exceptions.TeamNotInMunicipalityException;
 import pt.ua.MovingTree.exceptions.UnauthenticatedException;
@@ -45,6 +47,11 @@ import pt.ua.MovingTree.exceptions.ReservationNotCancellableException;
 import pt.ua.MovingTree.exceptions.ReservationNotFoundException;
 import pt.ua.MovingTree.exceptions.ReservationRuleViolationException;
 import pt.ua.MovingTree.exceptions.TripNotFoundException;
+import pt.ua.MovingTree.exceptions.TripConflictException;
+import pt.ua.MovingTree.exceptions.MunicipalityNotFoundException;
+import pt.ua.MovingTree.exceptions.InvalidMunicipalRulesException;
+import pt.ua.MovingTree.exceptions.InvalidDashboardPeriodException;
+import pt.ua.MovingTree.exceptions.DashboardAlertNotFoundException;
 import pt.ua.MovingTree.exceptions.TicketPhotoNotFoundException;
 import pt.ua.MovingTree.exceptions.TicketPhotoStorageException;
 import pt.ua.MovingTree.exceptions.TicketPhotoTooLargeException;
@@ -52,6 +59,18 @@ import pt.ua.MovingTree.exceptions.UnsupportedTicketPhotoTypeException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
+    @ExceptionHandler(InvalidDashboardPeriodException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ApiError handleInvalidDashboardPeriod(InvalidDashboardPeriodException exception) {
+        return ApiError.of(exception.getMessage());
+    }
+
+    @ExceptionHandler(InvalidMunicipalRulesException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ApiError handleInvalidMunicipalRules(InvalidMunicipalRulesException exception) {
+        return new ApiError("Validation failed", Map.of("rules", exception.getMessage()));
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ApiError handleValidation(MethodArgumentNotValidException exception) {
@@ -147,12 +166,16 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler({
         UserNotFoundException.class,
+        MunicipalityNotFoundException.class,
         VehicleTypeNotFoundException.class,
         VehicleNotFoundException.class,
         HubNotFoundException.class,
         ReservationNotFoundException.class,
         TripNotFoundException.class,
         MaintenanceTicketNotFoundException.class,
+        NotificationNotFoundException.class,
+        PaymentMovementNotFoundException.class,
+        DashboardAlertNotFoundException.class,
         TechnicianNotFoundException.class,
         TicketPhotoNotFoundException.class
     })
@@ -173,10 +196,12 @@ public class ApiExceptionHandler {
         return ApiError.of(exception.getMessage());
     }
 
-    @ExceptionHandler({DuplicateUsernameException.class, DataIntegrityViolationException.class})
+    @ExceptionHandler({
+        DuplicateUsernameException.class, DataIntegrityViolationException.class, TripConflictException.class
+    })
     @ResponseStatus(HttpStatus.CONFLICT)
     public ApiError handleConflict(RuntimeException exception) {
-        if (exception instanceof DuplicateUsernameException) {
+        if (exception instanceof DuplicateUsernameException || exception instanceof TripConflictException) {
             return ApiError.of(exception.getMessage());
         }
         return ApiError.of("User conflicts with existing data");

@@ -49,7 +49,7 @@ class MaintenanceDeadlineMonitorIT extends PostgresIntegrationTest {
         await().during(Duration.ofSeconds(1)).atMost(Duration.ofSeconds(3)).untilAsserted(() ->
                 assertEquals(1, notificationCount(ticketId)));
 
-        mockMvc.perform(get("/notifications").session(session(fixture)))
+        mockMvc.perform(get("/notifications/maintenance").session(session(fixture)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].ticketId").value(ticketId))

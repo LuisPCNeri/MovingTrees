@@ -30,18 +30,24 @@ public class HubService {
     private final VehicleRepository vehicleRepository;
     private final OccupancyAlertRepository occupancyAlertRepository;
     private final CallerGuard callerGuard;
+    private final MunicipalRulesService municipalRulesService;
+    private final AvailabilityRecomputationService availabilityService;
 
     public HubService(
             HubRepository hubRepository,
             MunicipalityRepository municipalityRepository,
             VehicleRepository vehicleRepository,
             OccupancyAlertRepository occupancyAlertRepository,
-            CallerGuard callerGuard) {
+            CallerGuard callerGuard,
+            MunicipalRulesService municipalRulesService,
+            AvailabilityRecomputationService availabilityService) {
         this.hubRepository = hubRepository;
         this.municipalityRepository = municipalityRepository;
         this.vehicleRepository = vehicleRepository;
         this.occupancyAlertRepository = occupancyAlertRepository;
         this.callerGuard = callerGuard;
+        this.municipalRulesService = municipalRulesService;
+        this.availabilityService = availabilityService;
     }
 
     public HubResponse register(CreateHubRequest request) {
@@ -52,6 +58,8 @@ public class HubService {
         Municipality municipality = municipalityRepository.getReferenceById(municipalityId);
         Hub hub = new Hub(
                 municipality, request.name(), request.latitude(), request.longitude(), request.greenSpace());
+        var rules = municipalRulesService.currentNow(municipalityId);
+        hub.updateOccupancyLimits(rules.getHubMinimumOccupancy(), rules.getHubMaximumOccupancy());
         Hub saved = hubRepository.save(hub);
         return HubResponse.from(saved, hubRepository.countVehiclesByHubId(saved.getId()));
     }
@@ -85,7 +93,7 @@ public class HubService {
         List<VehicleResponse> vehicles = vehicleRepository
                 .findAllByHub_IdAndMunicipality_IdAndDeletedFalseOrderByIdAsc(id, municipalityId)
                 .stream()
-                .map(VehicleResponse::from)
+                .map(vehicle -> VehicleResponse.from(vehicle, availabilityService.findBlockers(vehicle)))
                 .toList();
         return HubDetailsResponse.from(hub, hubRepository.countVehiclesByHubId(id), vehicles);
     }

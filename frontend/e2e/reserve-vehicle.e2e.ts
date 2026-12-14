@@ -48,8 +48,8 @@ test('marks the times already booked that day', async ({ page }, testInfo) => {
   await expect(page.getByLabel('Start time').getByRole('option', { name: '10:30 (booked)' })).toBeDisabled()
 })
 
-test('shows the rule the server says the reservation breaks', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-37')
+test('shows the low battery rule the server says the reservation breaks', async ({ page }, testInfo) => {
+  cover(testInfo, 'MT-37', 'MT-45')
   await mockReserveApi(page, [], {
     status: 422,
     json: { message: 'Reservation violates a municipal rule', fieldErrors: { reason: 'Vehicle battery is below the minimum.' } },

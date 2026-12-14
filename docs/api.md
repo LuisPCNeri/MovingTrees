@@ -58,8 +58,8 @@ Invalid or inactive credentials return `401` with the same generic message.
 Missing or blank credentials return `400` with field validation errors.
 
 Use the returned session cookie on subsequent requests:
-session role `FLEET_OPERATOR`, except `GET /vehicle-types` and `GET /hubs`
-which also allow active `FIELD_WORKER` callers (session must include user
+session role `FLEET_OPERATOR`, except `GET /vehicle-types` (also open to
+`MUNICIPAL_ADMINISTRATOR`) and `GET /hubs`, which also allow active `FIELD_WORKER` callers (session must include user
 identity) scoped to their municipality, and `GET /hubs/{hubId}/vehicles` which
 requires an active `FIELD_WORKER`. Reservation creation requires the `FIELD_WORKER`
 role and a user identity in the session. Vehicle recommendations also require an
@@ -169,14 +169,16 @@ Errors use this response body:
 | `POST` | `/auth/login` | Sign in and create an authenticated HTTP session | `200` |
 | `GET` | `/auth/me` | Read the current session's user profile and role-derived permissions | `200` |
 | `POST` | `/vehicle-types` | Create a vehicle type | `201` |
-| `GET` | `/vehicle-types` | List vehicle types in the caller's municipality (fleet operator or active field worker; team-restricted types are hidden for field workers) | `200` |
+| `GET` | `/vehicle-types` | List vehicle types in the caller's municipality (fleet operator, municipal administrator or active field worker; team-restricted types are hidden for field workers) | `200` |
 | `PUT` | `/vehicle-types/{id}` | Update a vehicle type | `200` |
 | `DELETE` | `/vehicle-types/{id}` | Delete an unused vehicle type | `204` |
 | `POST` | `/vehicles` | Register a vehicle | `201` |
 | `GET` | `/vehicles` | List the municipality's vehicles | `200` |
 | `GET` | `/vehicles/{id}` | Get a vehicle | `200` |
 | `GET` | `/vehicles/{id}/status-history` | View a vehicle's status history | `200` |
+| `GET` | `/vehicles/{id}/maintenance-history` | View a vehicle's recorded maintenance interventions | `200` |
 | `GET` | `/vehicles/{id}/availability` | List booked intervals for a vehicle | `200` |
+| `GET` | `/vehicles/{id}/availability-log` | View automatic availability blocks and recoveries for a vehicle | `200` |
 | `PUT` | `/vehicles/{id}` | Update a vehicle | `200` |
 | `PATCH` | `/vehicles/{id}/activation` | Activate or deactivate a vehicle | `200` |
 | `DELETE` | `/vehicles/{id}` | Soft-delete an idle vehicle | `204` |
@@ -196,11 +198,18 @@ Errors use this response body:
 | `PUT` | `/users/{id}` | Update a user's role and/or team | `200` |
 | `PATCH` | `/users/{id}/status` | Activate or deactivate a user | `200` |
 | `GET` | `/teams` | List the municipality's teams | `200` |
+| `GET` | `/payments` | List municipal payment movements, optionally filtered by team and period | `200` |
+| `GET` | `/payments/{id}` | View a payment movement in the caller's municipality | `200` |
+| `GET` | `/municipalities/me/payment-config` | Read municipal deposit and overtime configuration | `200` |
+| `PUT` | `/municipalities/me/payment-config` | Update municipal deposit and overtime configuration | `200` |
 | `POST` | `/recommendations` | Recommend vehicles at a hub for a load and distance | `200` |
 | `POST` | `/reservations` | Create a scheduled reservation | `201` |
 | `POST` | `/reservations/immediate` | Start an immediate use reservation | `201` |
 | `GET` | `/reservations` | List reservations visible to the caller | `200` |
 | `GET` | `/trips` | List the signed-in field worker's active and past trips | `200` |
+| `POST` | `/trips` | Start a trip from a valid reservation | `201` |
+| `GET` | `/trips/{id}` | View trip details as its owner or a fleet operator | `200` |
+| `POST` | `/trips/{id}/end` | End a trip at a hub in the vehicle's municipality | `200` |
 | `GET` | `/trips/{id}/charges` | View the deposit, overtime, and total for one of the caller's trips | `200` |
 | `GET` | `/reservations/{id}` | View reservation details | `200` |
 | `GET` | `/reservations/{id}/history` | View a reservation's status history | `200` |
@@ -211,9 +220,14 @@ Errors use this response body:
 | `GET` | `/tickets/{id}` | View ticket details and its chronological history | `200` |
 | `GET` | `/tickets/{id}/photo` | View a ticket photo as an operator or assigned technician | `200` |
 | `GET` | `/technicians` | List active technicians in the operator's municipality for assignment | `200` |
+| `GET` | `/technician/tickets` | List the signed-in technician's open assigned tickets ordered by urgency and deadline | `200` |
+| `GET` | `/tickets/{id}/interventions` | List a ticket's interventions in chronological order | `200` |
+| `POST` | `/tickets/{id}/interventions` | Record an inspection, repair, or battery replacement on an assigned ticket | `201` |
 | `PATCH` | `/tickets/{id}/assign` | Assign an open ticket to an active technician in the same municipality | `200` |
 | `PATCH` | `/tickets/{id}/status` | Advance a ticket to the next status in the repair workflow | `200` |
-| `GET` | `/notifications` | List the current fleet operator's in-app maintenance deadline notifications | `200` |
+| `GET` | `/notifications` | List the current user's in-app notifications with optional unread filter and paging | `200` |
+| `PATCH` | `/notifications/{id}/read` | Mark one of the current user's notifications as read | `204` |
+| `GET` | `/notifications/maintenance` | List the current fleet operator's in-app maintenance deadline notifications | `200` |
 
 ## Hubs
 
@@ -395,9 +409,9 @@ session that includes the caller's user identity, so team restrictions can be
 applied. The municipality and user are read from the session.
 
 Only vehicles that are active, not soft-deleted, have status `AVAILABLE`, are
-not pending maintenance, and whose battery is at or above the municipality's
-minimum reservation battery are returned. Vehicle types restricted for the
-caller's team are excluded. Results are ordered by `uniqueSerial`.
+not pending maintenance, have no active telemetry fault, and whose battery is
+at or above the municipality's minimum reservation battery are returned.
+Vehicle types restricted for the caller's team are excluded. Results are ordered by `uniqueSerial`.
 
 Optional query parameters:
 - `typeId` narrows the result to one vehicle type in the caller's municipality.
@@ -503,8 +517,9 @@ Request body:
 ```
 
 Only bookable vehicles at the hub are considered: active, not soft-deleted,
-status `AVAILABLE`, not pending maintenance, with a battery level at or above
-the municipality's minimum reservation battery and with a vehicle type that is
+status `AVAILABLE`, not pending maintenance, without an active telemetry fault,
+with a battery level at or above the municipality's minimum reservation battery
+and with a vehicle type that is
 not restricted for the caller's team. A bookable vehicle is suggested when its
 type `maxLoad` is greater than or equal to `loadKg` and its type `autonomy` is
 greater than or equal to `distanceKm` (both expressed in the request units,
@@ -624,7 +639,8 @@ caller is not a fleet operator or has no municipality.
 
 ## Vehicle types
 
-`GET /vehicle-types` is available to `FLEET_OPERATOR` and active `FIELD_WORKER`
+`GET /vehicle-types` is available to `FLEET_OPERATOR`, `MUNICIPAL_ADMINISTRATOR`
+(to set team restrictions in the municipal rules) and active `FIELD_WORKER`
 callers from the same municipality. For field workers, vehicle types restricted
 for the caller's team are omitted. Write operations (`POST/PUT/DELETE`) remain
 restricted to `FLEET_OPERATOR`.
@@ -707,11 +723,18 @@ Vehicle response:
   "municipality": {
     "id": 1,
     "name": "demo-municipality"
-  }
+  },
+  "unavailableReasons": []
 }
 ```
 
 The `hub.name` field contains the hub code.
+
+`unavailableReasons` lists what currently blocks the vehicle from being booked,
+in this order: `OPEN_MAINTENANCE_TICKET`, `INSUFFICIENT_BATTERY` (latest battery
+below the municipality minimum, or no reading yet), `ACTIVE_FAULT`. An empty list
+means nothing blocks it. Every vehicle response from `/vehicles` and the
+vehicles in `GET /hubs/{id}` include it.
 
 ### List vehicles
 
@@ -820,6 +843,17 @@ vehicles from another municipality return `404`. Unlike `GET /vehicles/{id}`,
 this endpoint also returns history for soft-deleted vehicles so their past
 status changes remain auditable.
 
+### View a vehicle's maintenance history
+
+`GET /vehicles/{id}/maintenance-history` returns the interventions recorded on
+the vehicle's maintenance tickets in chronological order. It is available to the
+signed-in fleet operator and accepts the same `page` and `size` parameters and
+validation rules as the status-history endpoint.
+
+Each entry includes the ticket ID, vehicle ID, intervention type, notes, the
+technician who performed it, and the recorded timestamp. Unknown vehicles and
+vehicles from another municipality return `404`.
+
 ### Transfer a vehicle
 
 `POST /vehicles/{id}/transfer` moves an idle vehicle to another hub in the
@@ -907,6 +941,51 @@ booked periods are merged. Soft-deleted or foreign-municipality vehicles return
 }
 ```
 
+### View a vehicle's availability log
+
+`GET /vehicles/{id}/availability-log` returns the automatic availability
+blocks and recoveries recorded for a vehicle in chronological order. It requires
+a `FLEET_OPERATOR` session for the vehicle's municipality.
+
+| Query parameter | Description |
+| --- | --- |
+| `page` | Zero-based page number; default `0` |
+| `size` | Page size from `1` to `100`; default `20` |
+
+Entries are ordered by `occurredAt` ascending and then by event `id` ascending,
+so events recorded at the same timestamp keep a stable order across pages.
+Automatic blocks include the reason, such as insufficient battery, an active
+fault, or an open maintenance ticket. Recovery entries have `toStatus` set to
+`AVAILABLE`.
+
+```json
+{
+  "content": [
+    {
+      "id": 1,
+      "fromStatus": "AVAILABLE",
+      "toStatus": "UNAVAILABLE",
+      "reason": "Vehicle unavailable: insufficient battery",
+      "occurredAt": "2026-01-01T08:00:00Z"
+    },
+    {
+      "id": 2,
+      "fromStatus": "UNAVAILABLE",
+      "toStatus": "AVAILABLE",
+      "reason": "Telemetry BATTERY",
+      "occurredAt": "2026-01-01T09:00:00Z"
+    }
+  ],
+  "page": 0,
+  "size": 20,
+  "totalElements": 2,
+  "totalPages": 1
+}
+```
+
+Unknown vehicles and vehicles from another municipality return `404`. The log
+remains available for soft-deleted vehicles.
+
 ### Delete a vehicle
 
 `DELETE /vehicles/{id}` sets `deleted = true` without removing the row or its
@@ -946,9 +1025,9 @@ allowed; overlapping reservations for the same vehicle return `409`.
 The initial municipal defaults are a maximum duration of 120 minutes, minimum
 battery of 25%, and a 15-minute pickup window. The reservation stores a snapshot
 of these values. Deactivated vehicles, vehicles in `MAINTENANCE`, low-battery
-vehicles, vehicle types restricted for the user's team, and periods exceeding
-the configured maximum return `422` with the violated rule in
-`fieldErrors.reason`.
+vehicles, vehicles with an active telemetry fault or another pending availability
+block, vehicle types restricted for the user's team, and periods exceeding the
+configured maximum return `422` with the violated rule in `fieldErrors.reason`.
 Battery eligibility uses the latest `battery_level` received from the simulator
 over MQTT, not the vehicle's configured battery capacity. A vehicle without a
 simulator battery reading cannot be reserved.
@@ -1057,14 +1136,27 @@ municipality simply produces no matching trips. The endpoint requires a
 belonging to other users are never returned. Charge amounts are returned when
 available from the trip record.
 
-The current data model stores reservation `startAt`/`endAt` and the vehicle's
-current hub assignment; it does not yet store actual trip duration, distance,
-or a historical trip hub. The period and hub filters therefore use those
-reservation/current-assignment values until the trip lifecycle data from US-11
-is available. The current backend also has no production action that changes a
-reservation to `IN_PROGRESS` or records its actual return hub, so active trips
-cannot yet be created through the API. Charge fields remain zero until the
-payment processing in US-13 records deposit or overtime amounts.
+### Start, view, and end a trip
+
+`POST /trips` accepts `{"reservationId": 42}` from the active field worker. The
+reservation must belong to the caller, be confirmed, be within its reserved
+time window, and have a vehicle in `RESERVED` status. The reservation and
+vehicle are advanced to `IN_PROGRESS` and `IN_USE`, and a trip is created in
+the same transaction.
+
+`GET /trips/{id}` is visible to the trip's field-worker owner and fleet
+operators in the same municipality. Other field workers receive `403`; trips
+outside the caller's municipality return `404`. An active trip has a null
+`endedAt`.
+
+`POST /trips/{id}/end` accepts `{"hubId": 4}`. The destination must be in the
+vehicle's municipality. Distance is the sum of Haversine distances between
+consecutive GPS telemetry samples within the trip interval, or zero when fewer
+than two samples exist. The trip and reservation are completed, the vehicle is
+assigned to the destination hub, and occupancy alerts are recalculated. An open
+maintenance ticket leaves the vehicle in maintenance; otherwise it becomes
+available. Payment processing is invoked through a no-op adapter pending the
+payment story.
 
 ```http
 GET /trips?status=PAST&from=2030-01-01T08:00:00Z&to=2030-01-08T08:00:00Z&hubId=4&page=0&size=20
@@ -1395,6 +1487,173 @@ the session role `MUNICIPAL_ADMINISTRATOR`.
 ]
 ```
 
+## Payment history
+
+`GET /payments` lists ledger movements for the authenticated municipal
+administrator's municipality. `GET /payments/{id}` returns one movement and
+returns `404` when the ID does not exist in that municipality. Both endpoints
+require a `MUNICIPAL_ADMINISTRATOR` session; municipality IDs are never accepted
+from request parameters.
+
+The list supports these query parameters:
+
+| Query parameter | Description |
+| --- | --- |
+| `teamId` | Optional positive team ID; a team outside the caller's municipality produces no matches |
+| `from` | Optional ISO-8601 instant, inclusive; defaults to the start of the ledger timeline |
+| `to` | Optional ISO-8601 instant, exclusive; defaults to the end of the ledger timeline |
+| `page` | Zero-based page number; default `0` |
+| `size` | Page size from `1` to `100`; default `20` |
+
+When both bounds are provided, `from` must be earlier than `to`; otherwise the
+API returns `400`. The list uses the standard paged response shape. Each list
+item and detail response has this shape:
+
+```json
+{
+  "id": 17,
+  "teamId": 3,
+  "teamName": "Parks and Gardens",
+  "workerId": 8,
+  "workerName": "Paulo Silva",
+  "vehicleId": 12,
+  "vehicleSerial": "MT-EB-12",
+  "date": "2026-03-10T12:30:00Z",
+  "type": "OVERTIME_CHARGE",
+  "amount": 2.50,
+  "testTransaction": true
+}
+```
+
+`testTransaction: true` identifies a test ledger entry. It has no real
+monetary effect; this backend does not connect to a real payment provider.
+## Versioned municipal rules
+
+`GET /municipalities/me/rules`, `PUT /municipalities/me/rules`, and
+`GET /municipalities/me/rules/history` require a `MUNICIPAL_ADMINISTRATOR`
+session. The municipality is always taken from that session; the API does not
+accept a municipality ID as a target.
+
+`PUT` creates a complete, immutable rules version effective immediately at the
+server timestamp. `GET` returns the version in force now; history is ordered
+newest version first. Existing municipalities are migrated to version 1 using
+their current reservation/payment settings and team/type restrictions. Existing
+hub limits are converted to the most common min/max pair in that municipality;
+new municipalities start with no hub limits. The initial availability target
+is 90%.
+
+```json
+{
+  "maxTripDurationMinutes": 120,
+  "minimumBatteryPercent": 25,
+  "pickupWindowMinutes": 15,
+  "hubMinimumOccupancy": 2,
+  "hubMaximumOccupancy": 5,
+  "depositAmount": 10.00,
+  "overtimeRatePerMinute": 0.50,
+  "availabilityTargetPercent": 90,
+  "restrictedVehicleTypes": [
+    { "teamId": 4, "vehicleTypeIds": [12] }
+  ]
+}
+```
+
+`maxTripDurationMinutes` and `pickupWindowMinutes` must be positive;
+`minimumBatteryPercent` and `availabilityTargetPercent` are from 0 to 100;
+hub occupancy limits may be omitted or non-negative and the minimum cannot
+exceed the maximum. Deposit and overtime amounts are non-negative EUR amounts.
+Restricted teams and vehicle types must belong to the caller's municipality.
+The restriction list replaces the previous list in the new version.
+
+Reservations store both the selected version and a full rule snapshot. Deposit
+holds and subsequent ledger entries retain the same snapshot. A later rules
+change therefore applies only to reservations created after that version took
+effect; trip overtime uses the maximum duration and rate from the reservation's
+snapshot.
+
+## Municipal dashboard
+
+The following endpoints require a `MUNICIPAL_ADMINISTRATOR` session. Municipality
+scope is always derived from that session. `from` and `to` are optional ISO-8601
+instants and must be provided together; they select the half-open interval
+`[from,to)`. Without a period, the dashboard uses the available history through
+the current time. A supplied `hubId` must belong to the caller's municipality.
+
+- `GET /dashboard/kpis?from=...&to=...&hubId=...` returns utilization,
+  availability versus the current municipal target, and trips grouped by the
+  UTC date on which each trip started.
+- `GET /dashboard/repair-time?from=...&to=...&hubId=...` returns the average
+  repair duration in decimal hours for tickets closed in the selected period.
+  Duration is `closed_at - started_at`; tickets without a start time are omitted.
+  The average is `null` when no qualifying tickets exist.
+- `GET /dashboard/hub-distribution?hubId=...` returns current counts of
+  non-deleted vehicles at each hub; a hub filter returns only that hub.
+- `GET /dashboard/technical` reports API request count, average and p95
+  latency, HTTP 5xx error rate, average telemetry reception delay, and
+  municipality-scoped active health alerts for the last five minutes.
+- `GET /dashboard/alerts/{id}` returns the component, threshold, observed
+  value, state, and up to 20 recent HTTP 5xx errors for that municipality.
+  An alert belonging to another municipality returns `404`.
+
+Utilization is trip time overlapping the selected period divided by the
+selected period's hours multiplied by the current active, non-deleted fleet
+size. Availability is ready vehicle-hours divided by observed vehicle-hours;
+a vehicle is ready when its recorded vehicle status and availability status
+are both `AVAILABLE`. Historical readiness begins at the first recorded status
+event; vehicles without status history do not contribute to historical
+availability. Active/deleted state and hub assignment use their current values
+because historical activation and hub-transfer events are not retained.
+When the fleet denominator is zero, utilization is `0`, availability and
+target attainment are `null`, and `tripsPerDay` is empty.
+
+Authenticated API requests are tagged with the municipality from the session;
+only HTTP 5xx responses count toward error rate. The health monitor evaluates a
+rolling five-minute window every minute. A municipality is degraded at an API
+5xx rate of 5% or higher, or an average telemetry delay of 60 seconds or
+higher. It creates one active alert per municipality and component, sends an
+in-app notification to active municipal administrators, and recovers the alert
+when the metric falls below its threshold. Thresholds, window, and schedule
+are application settings:
+`DASHBOARD_HEALTH_ERROR_RATE_THRESHOLD_PERCENT`,
+`DASHBOARD_HEALTH_TELEMETRY_DELAY_THRESHOLD_SECONDS`,
+`DASHBOARD_HEALTH_WINDOW_SECONDS`, and
+`DASHBOARD_HEALTH_SCHEDULER_DELAY_MS`.
+
+## Municipal payment configuration
+
+`GET /municipalities/me/payment-config` and `PUT
+/municipalities/me/payment-config` require a `MUNICIPAL_ADMINISTRATOR` session.
+The PUT creates a new municipal rules version, preserving all other current
+rules. Values are decimal EUR amounts; `overtimeRatePerMinute` is charged for
+each whole minute beyond the maximum duration captured by the reservation.
+Both values default to zero and must be non-negative.
+
+```json
+{
+  "depositAmount": 10.00,
+  "overtimeRatePerMinute": 0.50
+}
+```
+
+The response and request contain non-negative `depositAmount` and
+`overtimeRatePerMinute` values in EUR. Both default to zero. Configuration
+changes affect reservations created afterwards; trip close uses the overtime
+rate and maximum duration captured in that reservation's rules version.
+
+Every team has a payment account whose balance is derived from its ledger
+entries. Ledger entries identify the municipality, team account, worker,
+vehicle, type, signed amount, and an immutable rule snapshot. Deposit holds and
+overtime charges are positive debits; deposit releases are negative credits.
+Every entry has `testTransaction: true`. The adapter only records test ledger
+entries; there is no real payment provider or money-transfer path.
+
+Creating a scheduled reservation or immediate use records a deposit hold using
+the deposit setting in the current rules version in the same transaction. If the payment adapter
+fails, the reservation creation rolls back. Closing a trip releases the held
+deposit and charges overtime per whole minute beyond the maximum duration
+captured when the reservation was created. No overtime entry is created when
+there is no overtime.
+
 ## Maintenance tickets
 
 `POST /tickets` creates an `OPEN` manual ticket for a vehicle in the fleet
@@ -1426,8 +1685,12 @@ promotes the ticket without extending its existing deadline. A different fault
 creates a separate ticket.
 
 Any maintenance ticket whose status is not `CLOSED` blocks new reservations for
-its vehicle. Closing the ticket removes that blocker; the remaining reservation
-rules still apply.
+its vehicle. Closing the final ticket for a vehicle in `MAINTENANCE` restores its
+lifecycle status to `AVAILABLE` when the vehicle is active, its battery meets the
+municipality's minimum reservation level, and no other non-closed ticket exists.
+The system transition is recorded in vehicle status history. If any of these
+conditions is not met, the vehicle stays in `MAINTENANCE`; the remaining
+reservation rules still apply.
 
 ```json
 {
@@ -1444,9 +1707,10 @@ deadline has passed and the ticket is not closed; `overdue=false` includes
 tickets whose deadline has not passed and closed tickets.
 Each ticket summary includes its `source` (`MANUAL` or `TELEMETRY`).
 
-`GET /tickets/{id}` returns the ticket and its complete chronological history.
-A ticket outside the caller's municipality is returned as `404 Not Found`.
-Telemetry fault entries use `eventType: "TELEMETRY_LINKED"` and include
+`GET /tickets/{id}` returns the ticket, its complete chronological history, and
+the interventions recorded for it. A ticket outside the caller's municipality is
+returned as `404 Not Found`. Telemetry fault entries use
+`eventType: "TELEMETRY_LINKED"` and include
 `telemetryEventId`, `telemetryEventType`, `telemetryEventTime`, `faultType`, and
 `faultSeverity`. Their event snapshots remain available in ticket history after
 the source telemetry rows expire from the 30-day telemetry store.
@@ -1460,15 +1724,88 @@ returns `404 Not Found`.
 `GET /technicians` is available to fleet operators and returns active
 `FIELD_TECHNICIAN` users from their municipality, ordered by name.
 
+`GET /technician/tickets` is available to a signed-in `FIELD_TECHNICIAN` and
+returns the tickets assigned to that caller in their municipality. Closed tickets
+are excluded. Results are ordered by urgency (`CRITICAL`, `HIGH`, `MEDIUM`,
+`LOW`), then by repair deadline and ticket ID. Each entry includes the fault
+type, vehicle ID and serial, and the vehicle's current hub ID and name.
+
+`GET /tickets/{id}/interventions` lists the interventions recorded for a ticket
+in chronological order, then by intervention ID. It is available to the active
+fleet operator in the ticket's municipality and to the active technician assigned
+to that ticket. A ticket outside the caller's municipality returns `404`;
+callers without access or technicians not assigned to the ticket receive `403`.
+
+`POST /tickets/{id}/interventions` records work performed on an assigned ticket.
+Only the active `FIELD_TECHNICIAN` assigned to the ticket may call it. The
+request requires an intervention `type` of `INSPECTION`, `REPAIR`, or
+`BATTERY_REPLACEMENT`; `notes` are optional except for `REPAIR`, where a
+non-blank value of up to 2,000 characters is required. The intervention is
+stored in the ticket details and the vehicle's maintenance history. Unknown
+tickets return `404`, callers without access return `403`, and `CLOSED` tickets
+return `409`.
+
+```json
+{
+  "type": "REPAIR",
+  "notes": "Replaced the front brake pad"
+}
+```
+
 `PATCH /tickets/{id}/status` accepts `IN_PROGRESS`, `RESOLVED`, or `CLOSED` as
 the next status. Only sequential transitions are allowed. The fleet operator
 or the active technician assigned to the ticket may advance it; each transition
-records its timestamp and appears in ticket history.
+records its timestamp and appears in ticket history. Closing the last
+non-closed ticket can also return a vehicle in `MAINTENANCE` to `AVAILABLE`, as
+described above.
 
 The deadline monitor creates an in-app notification once when an open ticket
 enters its 24-hour deadline window and once when it becomes overdue. Closed
-tickets are ignored. `GET /notifications` returns the authenticated operator's
-notifications, newest first; each notification includes the ticket ID, alert type,
-message, and signed remaining seconds.
+tickets are ignored. `GET /notifications/maintenance` returns the authenticated
+operator's maintenance notifications, newest first; each notification includes
+the ticket ID, alert type, message, and signed remaining seconds.
 Automatic fault tickets also create a `TICKET_CREATED` notification for each
 active fleet operator in the vehicle's municipality.
+
+## Notifications
+
+`GET /notifications` returns the current user's in-app notifications, newest
+first. Notifications are private to their recipient; the current user's identity
+is read from the session.
+
+| Query parameter | Description |
+| --- | --- |
+| `unread` | Optional; `true` returns only unread notifications, default `false` |
+| `page` | Zero-based page number; default `0` |
+| `size` | Page size from `1` to `100`; default `20` |
+
+Entries are ordered by `createdAt` descending and then by notification `id`
+descending, so notifications created at the same time keep a stable order across
+pages. Each entry includes its type, reference, read state, and creation time.
+Vehicle fault notifications use type `VEHICLE_FAULT` and the vehicle serial as
+their reference.
+
+`PATCH /notifications/{id}/read` marks one of the current user's notifications
+as read and returns `204 No Content`. Repeating the request for an already read
+notification also returns `204`. An unknown notification returns `404`, while
+a notification owned by another user returns `403` and is not changed.
+
+```json
+{
+  "content": [
+    {
+      "id": 7,
+      "type": "VEHICLE_FAULT",
+      "reference": "MT-EB-01",
+      "read": false,
+      "createdAt": "2026-01-01T09:00:00Z"
+    }
+  ],
+  "page": 0,
+  "size": 20,
+  "totalElements": 1,
+  "totalPages": 1
+}
+```
+
+Missing or invalid paging parameters return `400`.

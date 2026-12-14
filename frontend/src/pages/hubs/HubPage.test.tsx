@@ -16,6 +16,7 @@ const bike = {
   hub: central,
   type: cargo,
   municipality: { id: 1, name: 'Aveiro' },
+  unavailableReasons: [],
 }
 const hub = { ...central, latitude: 40.6405, longitude: -8.6538, greenSpace: true, municipality: 'Aveiro', occupancy: 1, vehicles: [bike] }
 const HUBS = [central, garden].map((h) => ({ ...h, latitude: 0, longitude: 0, greenSpace: false, occupancy: 0 }))

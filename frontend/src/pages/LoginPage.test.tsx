@@ -87,6 +87,19 @@ describe('LoginPage', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Server error')
   })
 
+  it('signs in with Enter from the password field', async () => {
+    const assign = vi.fn()
+    vi.stubGlobal('location', { assign })
+    const fetch = mockApi(() => [200, profile('FLEET_OPERATOR')])
+    render(<LoginPage />)
+
+    await userEvent.type(screen.getByLabelText('Work email'), 'paulo@cm-aveiro.pt')
+    await userEvent.type(screen.getByLabelText('Password', { selector: 'input' }), 'secret pass{Enter}')
+
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/api/auth/login'])
+    await vi.waitFor(() => expect(assign).toHaveBeenCalledWith('/fleet/dashboard'))
+  })
+
   it('shows it is signing in while waiting', async () => {
     mockApi(() => new Promise<Response>(() => {}))
     render(<LoginPage />)

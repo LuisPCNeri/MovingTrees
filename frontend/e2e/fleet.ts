@@ -22,6 +22,7 @@ export const VEHICLES = Array.from({ length: 25 }, (_, i) => {
     hub: { id, name },
     type,
     municipality: { id: municipalityId, name: 'Aveiro' },
+    unavailableReasons: [],
   }
 })
 

@@ -94,6 +94,7 @@ public class HubBookableVehiclesService {
                 && vehicle.isActive()
                 && vehicle.getStatus() == VehicleStatus.AVAILABLE
                 && !vehicle.isPendingMaintenance()
+                && vehicle.getLastFaultType() == null
                 && vehicle.getBatteryPercent() != null
                 && vehicle.getBatteryPercent() >= minBatteryPercent
                 && !restrictedTypeIds.contains(vehicle.getVehicleType().getId());

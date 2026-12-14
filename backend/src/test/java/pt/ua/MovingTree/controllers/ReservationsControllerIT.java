@@ -54,7 +54,7 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Creates a scheduled reservation with a municipal rule snapshot")
-    @Requirement({"MT-37", "MT-50"})
+    @Requirement("MT-37")
     void createsScheduledReservation() throws Exception {
         Fixture fixture = fixture("created");
         Instant start = futureStart();
@@ -86,7 +86,7 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Keeps the municipal rules applied when the reservation was created")
-    @Requirement({"MT-37", "MT-50"})
+    @Requirement("MT-37")
     void keepsMunicipalRuleSnapshotAfterPolicyChanges() throws Exception {
         Fixture fixture = fixture("snapshot");
         jdbc.update("""
@@ -149,7 +149,7 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Returns an unprocessable entity with the minimum battery rule reason")
-    @Requirement({"MT-37", "MT-45", "MT-50"})
+    @Requirement({"MT-37", "MT-45"})
     void returnsRuleViolationReason() throws Exception {
         Fixture fixture = fixture("battery", false);
         sendBatteryLevel(fixture, 24.0, Instant.now().minusSeconds(1));
@@ -397,7 +397,7 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Rejects immediate use exceeding the municipal maximum duration")
-    @Requirement({"MT-37", "MT-50"})
+    @Requirement("MT-37")
     void rejectsImmediateUseExceedingMaxDuration() throws Exception {
         Fixture fixture = fixture("immediate-max-duration");
 

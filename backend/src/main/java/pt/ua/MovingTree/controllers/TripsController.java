@@ -2,9 +2,18 @@ package pt.ua.MovingTree.controllers;
 
 import java.time.Instant;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.http.HttpStatus;
+import jakarta.validation.Valid;
+import pt.ua.MovingTree.dtos.StartTripRequest;
+import pt.ua.MovingTree.dtos.EndTripRequest;
+import pt.ua.MovingTree.dtos.TripDetailsResponse;
+import pt.ua.MovingTree.services.TripLifecycleService;
 import org.springframework.web.bind.annotation.RestController;
 import pt.ua.MovingTree.dtos.PagedResponse;
 import pt.ua.MovingTree.dtos.TripChargesResponse;
@@ -16,11 +25,28 @@ import pt.ua.MovingTree.services.TripService;
 @RequestMapping("/trips")
 public class TripsController {
     private final TripService tripService;
+    private final TripLifecycleService lifecycleService;
 
-    public TripsController(TripService tripService) {
+    public TripsController(TripService tripService, TripLifecycleService lifecycleService) {
         this.tripService = tripService;
+        this.lifecycleService = lifecycleService;
     }
 
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public TripDetailsResponse start(@Valid @RequestBody StartTripRequest request) {
+        return lifecycleService.start(request);
+    }
+
+    @PostMapping("/{id}/end")
+    public TripDetailsResponse end(@PathVariable Long id, @Valid @RequestBody EndTripRequest request) {
+        return lifecycleService.end(id, request);
+    }
+
+    @GetMapping("/{id}")
+    public TripDetailsResponse get(@PathVariable Long id) {
+        return lifecycleService.get(id);
+    }
     @GetMapping
     public PagedResponse<TripResponse> listMine(
             @RequestParam(required = false) TripStatus status,

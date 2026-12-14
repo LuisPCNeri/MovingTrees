@@ -2,6 +2,8 @@ import { ForbiddenPage } from './pages/ForbiddenPage'
 import { LoginPage } from './pages/LoginPage'
 import { NewUserPage } from './pages/admin/NewUserPage'
 import { UserDetailPage } from './pages/admin/UserDetailPage'
+import { RulesHistoryPage } from './pages/admin/RulesHistoryPage'
+import { RulesPage } from './pages/admin/RulesPage'
 import { UsersPage } from './pages/admin/UsersPage'
 import { FleetDashboardPage } from './pages/fleet/FleetDashboardPage'
 import { LiveFleetPage } from './pages/fleet/LiveFleetPage'
@@ -17,7 +19,13 @@ import { NewHubPage } from './pages/hubs/NewHubPage'
 import { ReservationsPage } from './pages/reservations/ReservationsPage'
 import { ReservationPage } from './pages/reservations/ReservationPage'
 import { ReserveVehiclePage } from './pages/reservations/ReserveVehiclePage'
+import { NotificationsPage } from './pages/notifications/NotificationsPage'
+import { PaymentConfigPage } from './pages/payments/PaymentConfigPage'
+import { TripPage } from './pages/trips/TripPage'
+import { TripsPage } from './pages/trips/TripsPage'
+import { ActiveTripPage } from './pages/trips/ActiveTripPage'
 import { BrowseVehiclesPage } from './pages/vehicles/BrowseVehiclesPage'
+import { WorkerVehiclePage } from './pages/vehicles/WorkerVehiclePage'
 import { RecommendPage } from './pages/recommendations/RecommendPage'
 
 // shortcut: path switch with plain <a> links (full reloads), move to a router when navigation grows
@@ -25,9 +33,13 @@ export default function App() {
   const path = location.pathname
   if (path === '/forbidden') return <ForbiddenPage />
   if (path === '/admin/users') return <UsersPage />
+  if (path === '/admin/rules') return <RulesPage />
+  if (path === '/admin/rules/history') return <RulesHistoryPage />
   if (path === '/admin/users/new') return <NewUserPage />
   const detail = path.match(/^\/admin\/users\/([^/]+)$/)
   if (detail) return <UserDetailPage id={detail[1]} />
+  if (path === '/notifications') return <NotificationsPage />
+  if (path === '/admin/payments/config') return <PaymentConfigPage />
   if (path === '/alerts') return <AlertsPage />
   if (path === '/hubs') return <HubsPage />
   if (path === '/hubs/new') return <NewHubPage />
@@ -46,7 +58,15 @@ export default function App() {
   const reservation = path.match(/^\/reservations\/([^/]+)$/)
   if (reservation) return <ReservationPage id={reservation[1]} />
   if (path === '/recommend') return <RecommendPage />
+  if (path === '/trips') return <TripsPage />
+  if (path === '/trips/active') return <ActiveTripPage />
+  // digits only, so /trips/active stays free
+  const trip = path.match(/^\/trips\/(\d+)$/)
+  if (trip) return <TripPage id={trip[1]} />
   if (path === '/vehicles') return <BrowseVehiclesPage />
+  // the hub comes in the link because field workers can only read vehicles through their hub's list
+  const workerVehicle = path.match(/^\/vehicles\/(\d+)$/)
+  if (workerVehicle) return <WorkerVehiclePage id={workerVehicle[1]} hubId={new URLSearchParams(location.search).get('hub')} />
   const reserve = path.match(/^\/vehicles\/([^/]+)\/reserve$/)
   if (reserve) return <ReserveVehiclePage id={reserve[1]} />
   return <LoginPage />
