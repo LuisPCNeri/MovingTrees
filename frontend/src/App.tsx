@@ -2,6 +2,8 @@ import { ForbiddenPage } from './pages/ForbiddenPage'
 import { LoginPage } from './pages/LoginPage'
 import { NewUserPage } from './pages/admin/NewUserPage'
 import { UserDetailPage } from './pages/admin/UserDetailPage'
+import { RulesHistoryPage } from './pages/admin/RulesHistoryPage'
+import { RulesPage } from './pages/admin/RulesPage'
 import { UsersPage } from './pages/admin/UsersPage'
 import { FleetDashboardPage } from './pages/fleet/FleetDashboardPage'
 import { LiveFleetPage } from './pages/fleet/LiveFleetPage'
@@ -23,6 +25,7 @@ import { TechTicketsPage } from './pages/tech/TechTicketsPage'
 import { TicketPage } from './pages/maintenance/TicketPage'
 import { NewTicketPage } from './pages/maintenance/NewTicketPage'
 import { MaintenancePage } from './pages/maintenance/MaintenancePage'
+import { NotificationsPage } from './pages/notifications/NotificationsPage'
 import { PaymentConfigPage } from './pages/payments/PaymentConfigPage'
 import { TripPage } from './pages/trips/TripPage'
 import { TripsPage } from './pages/trips/TripsPage'
@@ -36,6 +39,8 @@ export default function App() {
   const path = location.pathname
   if (path === '/forbidden') return <ForbiddenPage />
   if (path === '/admin/users') return <UsersPage />
+  if (path === '/admin/rules') return <RulesPage />
+  if (path === '/admin/rules/history') return <RulesHistoryPage />
   if (path === '/admin/users/new') return <NewUserPage />
   const detail = path.match(/^\/admin\/users\/([^/]+)$/)
   if (detail) return <UserDetailPage id={detail[1]} />
@@ -44,6 +49,7 @@ export default function App() {
   // digits only, so /maintenance/new stays free for the form
   const ticket = path.match(/^\/maintenance\/(\d+)$/)
   if (ticket) return <TicketPage id={ticket[1]} />
+  if (path === '/notifications') return <NotificationsPage />
   if (path === '/admin/payments/config') return <PaymentConfigPage />
   if (path === '/alerts') return <AlertsPage />
   if (path === '/hubs') return <HubsPage />

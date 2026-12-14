@@ -39,6 +39,7 @@ public class VehicleService {
     private final VehicleLifecycleService vehicleLifecycleService;
     private final VehicleActivationBlockerChecker activationBlockerChecker;
     private final HubOccupancyMonitor hubOccupancyMonitor;
+    private final AvailabilityRecomputationService availabilityService;
 
     public VehicleService(
             VehicleRepository vehicleRepository,
@@ -47,7 +48,8 @@ public class VehicleService {
             CallerGuard callerGuard,
             VehicleLifecycleService vehicleLifecycleService,
             VehicleActivationBlockerChecker activationBlockerChecker,
-            HubOccupancyMonitor hubOccupancyMonitor) {
+            HubOccupancyMonitor hubOccupancyMonitor,
+            AvailabilityRecomputationService availabilityService) {
         this.vehicleRepository = vehicleRepository;
         this.vehicleTypeRepository = vehicleTypeRepository;
         this.hubRepository = hubRepository;
@@ -55,6 +57,11 @@ public class VehicleService {
         this.vehicleLifecycleService = vehicleLifecycleService;
         this.activationBlockerChecker = activationBlockerChecker;
         this.hubOccupancyMonitor = hubOccupancyMonitor;
+        this.availabilityService = availabilityService;
+    }
+
+    private VehicleResponse toResponse(Vehicle vehicle) {
+        return VehicleResponse.from(vehicle, availabilityService.findBlockers(vehicle));
     }
 
     public VehicleResponse register(CreateVehicleRequest request) {
@@ -74,7 +81,7 @@ public class VehicleService {
         Vehicle savedVehicle = vehicleRepository.save(vehicle);
         vehicleLifecycleService.recordInitialStatus(savedVehicle, "Vehicle registered");
         hubOccupancyMonitor.recalculate(hub);
-        return VehicleResponse.from(savedVehicle);
+        return toResponse(savedVehicle);
     }
 
     @Transactional(readOnly = true)
@@ -94,7 +101,7 @@ public class VehicleService {
         PageRequest pageRequest = PageRequest.of(page, size, Sort.by("id").ascending());
         Page<VehicleResponse> result = vehicleRepository.findAll(
                         VehicleSpecifications.inMunicipality(municipalityId, status, hubId, typeId), pageRequest)
-                .map(VehicleResponse::from);
+                .map(this::toResponse);
         return PagedResponse.from(result);
     }
 
@@ -103,7 +110,7 @@ public class VehicleService {
         Long municipalityId = callerGuard.requireFleetOperator();
         Vehicle vehicle = vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(id, municipalityId)
                 .orElseThrow(() -> new VehicleNotFoundException(id));
-        return VehicleResponse.from(vehicle);
+        return toResponse(vehicle);
     }
 
     public VehicleResponse update(Long id, UpdateVehicleRequest request) {
@@ -134,7 +141,7 @@ public class VehicleService {
             vehicleRepository.flush();
             recalculateOccupancy(hub, sourceHub);
         }
-        return VehicleResponse.from(vehicle);
+        return toResponse(vehicle);
     }
 
     public VehicleResponse changeActivation(Long id, boolean active) {
@@ -142,7 +149,7 @@ public class VehicleService {
         Vehicle vehicle = vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(id, municipalityId)
                 .orElseThrow(() -> new VehicleNotFoundException(id));
         if (vehicle.isActive() == active) {
-            return VehicleResponse.from(vehicle);
+            return toResponse(vehicle);
         }
         if (active) {
             var blockers = activationBlockerChecker.findBlockers(vehicle);
@@ -157,7 +164,7 @@ public class VehicleService {
             vehicle.deactivate();
         }
         vehicleRepository.save(vehicle);
-        return VehicleResponse.from(vehicle);
+        return toResponse(vehicle);
     }
 
     public VehicleResponse transfer(Long id, TransferVehicleRequest request) {
@@ -176,7 +183,7 @@ public class VehicleService {
         vehicle.transferTo(targetHub);
         Vehicle savedVehicle = vehicleRepository.saveAndFlush(vehicle);
         recalculateOccupancy(targetHub, sourceHub);
-        return VehicleResponse.from(savedVehicle);
+        return toResponse(savedVehicle);
     }
 
     public void delete(Long id) {

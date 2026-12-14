@@ -56,6 +56,8 @@ class HubServiceTest {
     private CallerGuard callerGuard;
     @Mock
     private MunicipalRulesService municipalRulesService;
+    @Mock
+    private AvailabilityRecomputationService availabilityService;
     @InjectMocks
     private HubService service;
 
