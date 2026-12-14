@@ -60,7 +60,7 @@ public class VehicleTypeService {
 
     @Transactional(readOnly = true)
     public List<VehicleTypeResponse> list() {
-        CallerGuard.CallerIdentity caller = callerGuard.requireFleetOperatorOrFieldWorker();
+        CallerGuard.CallerIdentity caller = callerGuard.requireVehicleTypeReader();
         List<VehicleType> types = vehicleTypeRepository
                 .findAllByMunicipality_IdOrderByNameAsc(caller.municipalityId());
         if (caller.role() == AppUserRole.FIELD_WORKER) {
