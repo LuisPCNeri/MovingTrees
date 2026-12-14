@@ -25,22 +25,17 @@ const links = () =>
 afterEach(cleanup)
 
 describe('AdminLayout', () => {
-  it('links the fleet sections that have a page and marks the current one', () => {
+  it('before the session is known, shows the sections of the role the page is for', () => {
+    history.replaceState({}, '', '/hubs')
     render(<AdminLayout active="Hubs" breadcrumb="Municipality / Hubs" children={null} />)
 
-    expect(links()).toEqual({
-      Overview: '/fleet/dashboard',
-      Vehicles: '/fleet/vehicles',
-      Hubs: '/hubs',
-      Users: '/admin/users',
-      Payments: '/admin/payments/config',
-    })
+    expect(links()).toEqual({ Overview: '/fleet/dashboard', Vehicles: '/fleet/vehicles', Hubs: '/hubs' })
     expect(sections().getByRole('link', { name: 'Hubs' }).getAttribute('aria-current')).toBe('page')
-    expect(sections().getByText('Analytics').tagName).toBe('SPAN')
   })
 
-  it('links the field worker sections that have a page', () => {
-    render(<FieldWorkerLayout active="Vehicles" breadcrumb="Field worker / Vehicles" children={null} />)
+  it('before the session is known, a field worker page shows the field worker sections', () => {
+    history.replaceState({}, '', '/reservations/4')
+    render(<FieldWorkerLayout active="My reservations" breadcrumb="Field worker / My reservations" children={null} />)
 
     expect(links()).toEqual({
       Vehicles: '/vehicles',
@@ -49,10 +44,17 @@ describe('AdminLayout', () => {
       'Active trip': '/trips/active',
       'Trip history': '/trips',
     })
-    expect(sections().getByText('Report a problem').tagName).toBe('SPAN')
+  })
+
+  it('shows no sections rather than guessing on a page every role can open', () => {
+    history.replaceState({}, '', '/notifications')
+    render(<AdminLayout active="" breadcrumb="Notifications" children={null} />)
+
+    expect(sections().queryAllByRole('link')).toEqual([])
   })
 
   it('shows only the signed-in role sections, with its name and role', () => {
+    history.replaceState({}, '', '/notifications')
     signedIn('MUNICIPAL_ADMINISTRATOR')
 
     expect(links()).toEqual({ Users: '/admin/users', 'Rules and rates': '/admin/rules', Payments: '/admin/payments/config' })

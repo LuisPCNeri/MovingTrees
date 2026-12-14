@@ -2,7 +2,6 @@ import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   Bike,
   CalendarDays,
-  ChartColumn,
   ClockArrowLeft,
   Command,
   LayoutGrid,
@@ -13,44 +12,21 @@ import {
   Search,
   SlidersVertical,
   Sparkles,
-  TriangleExclamationPoint,
   Users,
   Wallet,
-  Wrench,
   X,
   type LucideIcon,
 } from 'lucide-react'
 import { NotificationBell } from './NotificationBell'
 import { SessionContext } from './session'
 import { navigate } from '../nav'
+import { rolesFor } from '../api/auth'
 import { ROLE_LABELS, type Role } from '../api/users'
 
-// sections without an href have no page yet and show as plain text
-type Nav = [label: string, icon: LucideIcon, href?: string][]
+type Nav = [label: string, icon: LucideIcon, href: string][]
 
-// shown when the session is not known (e.g. it could not be read); the backend still guards every call
-const ADMIN_NAV: Nav = [
-  ['Overview', LayoutGrid, '/fleet/dashboard'],
-  ['Vehicles', Bike, '/fleet/vehicles'],
-  ['Hubs', MapPin, '/hubs'],
-  ['Maintenance', Wrench],
-  ['Users', Users, '/admin/users'],
-  ['Rules and rates', SlidersVertical],
-  ['Payments', Wallet, '/admin/payments/config'],
-  ['Analytics', ChartColumn],
-]
-
-const FIELD_WORKER_NAV: Nav = [
-  ['Vehicles', Leaf, '/vehicles'],
-  ['Recommendations', Sparkles, '/recommend'],
-  ['My reservations', CalendarDays, '/reservations'],
-  ['Active trip', Navigation, '/trips/active'],
-  ['Trip history', ClockArrowLeft, '/trips'],
-  ['Report a problem', TriangleExclamationPoint],
-]
-
-/** Once the session is known, each role only sees the sections its account can open. */
-const ROLE_NAV: Partial<Record<Role, Nav>> = {
+/** The sidebar of each role: only pages that role can open, so it never shows a link that leads to Access restricted. */
+const ROLE_NAV: Record<Role, Nav> = {
   MUNICIPAL_ADMINISTRATOR: [
     ['Users', Users, '/admin/users'],
     ['Rules and rates', SlidersVertical, '/admin/rules'],
@@ -61,7 +37,16 @@ const ROLE_NAV: Partial<Record<Role, Nav>> = {
     ['Vehicles', Bike, '/fleet/vehicles'],
     ['Hubs', MapPin, '/hubs'],
   ],
-  FIELD_WORKER: FIELD_WORKER_NAV.filter(([, , href]) => href),
+  FIELD_WORKER: [
+    ['Vehicles', Leaf, '/vehicles'],
+    ['Recommendations', Sparkles, '/recommend'],
+    ['My reservations', CalendarDays, '/reservations'],
+    ['Active trip', Navigation, '/trips/active'],
+    ['Trip history', ClockArrowLeft, '/trips'],
+  ],
+  FIELD_TECHNICIAN: [],
+  CLIENT_MANAGER: [],
+  PLATFORM_ADMIN: [],
 }
 
 /** Pages that are not in the sidebar but can be reached from the search palette. */
@@ -87,16 +72,22 @@ interface Props {
 }
 
 export function AdminLayout(props: Props) {
-  return <Shell nav={ADMIN_NAV} area="Fleet management" {...props} />
+  return <Shell {...props} />
 }
 
 export function FieldWorkerLayout(props: Props) {
-  return <Shell nav={FIELD_WORKER_NAV} area="Field worker" {...props} />
+  return <Shell role="FIELD_WORKER" {...props} />
 }
 
-function Shell({ nav: fallback, area, active, breadcrumb, children }: Props & { nav: Nav; area: string }) {
+/**
+ * The sidebar follows the signed-in role. Until the session is known it follows the role the current page is for
+ * when only one role can open it (otherwise the layout's own role), and is empty rather than mixing roles.
+ */
+function Shell({ role: layoutRole, active, breadcrumb, children }: Props & { role?: Role }) {
   const session = useContext(SessionContext)
-  const nav = (session && ROLE_NAV[session.role]) || fallback
+  const pageRoles = rolesFor(location.pathname)
+  const role = session?.role ?? (pageRoles?.length === 1 ? pageRoles[0] : layoutRole)
+  const nav = role ? ROLE_NAV[role] : []
   const [menu, setMenu] = useState(false)
   const [palette, setPalette] = useState(false)
   const menuButton = useRef<HTMLButtonElement>(null)
@@ -121,10 +112,7 @@ function Shell({ nav: fallback, area, active, breadcrumb, children }: Props & { 
     wasOpen.current = menu
   }, [menu])
 
-  const pages: [string, string][] = [
-    ...nav.flatMap(([label, , href]): [string, string][] => (href ? [[label, href]] : [])),
-    ...((session && MORE[session.role]) ?? []),
-  ]
+  const pages: [string, string][] = [...nav.map(([label, , href]): [string, string] => [label, href]), ...((role && MORE[role]) ?? [])]
 
   return (
     <div className="relative flex min-h-screen">
@@ -167,7 +155,7 @@ function Shell({ nav: fallback, area, active, breadcrumb, children }: Props & { 
         <div className="relative mx-5 rounded-2xl border border-white/10 bg-white/[0.06] px-4 py-3.5">
           <p className="flex items-center gap-2 text-[0.65rem] font-bold tracking-[0.2em] text-mint uppercase">
             <span className="size-1.5 rounded-full bg-leaf shadow-[0_0_10px_var(--color-leaf)]" aria-hidden />
-            {session ? ROLE_LABELS[session.role] : area}
+            {role ? ROLE_LABELS[role] : 'MovingTrees'}
           </p>
           {session && <p className="mt-1.5 truncate text-sm font-semibold text-white/90">{session.name}</p>}
         </div>
@@ -175,26 +163,22 @@ function Shell({ nav: fallback, area, active, breadcrumb, children }: Props & { 
         <nav aria-label="Sections" className="relative mt-6 flex flex-1 flex-col gap-1 overflow-y-auto px-4 pb-6">
           {nav.map(([item, Icon, href]) => {
             const current = item === active
-            const Item = href ? 'a' : 'span'
             return (
-              <Item
+              <a
                 key={item}
                 href={href}
                 aria-current={current ? 'page' : undefined}
-                onClick={href ? () => setMenu(false) : undefined}
-                title={href ? undefined : 'Coming soon'}
+                onClick={() => setMenu(false)}
                 className={`group relative flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm transition-colors ${
                   current
                     ? 'bg-mint font-bold text-forest shadow-[0_10px_26px_-16px_rgb(0_0_0/0.8)]'
-                    : href
-                      ? 'font-medium text-white/80 hover:bg-white/10 hover:text-white'
-                      : 'cursor-default font-medium text-white/60'
+                    : 'font-medium text-white/80 hover:bg-white/10 hover:text-white'
                 }`}
               >
                 {current && <span aria-hidden className="absolute top-1/2 -left-1 h-6 w-1 -translate-y-1/2 rounded-full bg-gold" />}
                 <Icon className={`size-4 shrink-0 ${current ? 'text-forest' : 'text-white/55 group-hover:text-mint'}`} aria-hidden />
                 {item}
-              </Item>
+              </a>
             )
           })}
         </nav>
