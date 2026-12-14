@@ -7,6 +7,8 @@ import org.springframework.web.bind.annotation.RestController;
 import pt.ua.MovingTree.dtos.OccupancyAlertResponse;
 import pt.ua.MovingTree.dtos.PagedResponse;
 import pt.ua.MovingTree.enums.OccupancyLimitType;
+import pt.ua.MovingTree.security.Permission;
+import pt.ua.MovingTree.security.RequiresPermission;
 import pt.ua.MovingTree.services.OccupancyAlertQueryService;
 
 @RestController
@@ -19,6 +21,7 @@ public class AlertsController {
     }
 
     @GetMapping
+    @RequiresPermission(Permission.OCCUPANCY_ALERT_VIEW)
     public PagedResponse<OccupancyAlertResponse> list(
             @RequestParam(required = false) Long hubId,
             @RequestParam(required = false) OccupancyLimitType type,

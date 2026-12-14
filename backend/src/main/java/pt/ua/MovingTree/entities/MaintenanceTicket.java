@@ -14,14 +14,17 @@ import java.time.Instant;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.Filter;
 import pt.ua.MovingTree.enums.MaintenanceTicketSeverity;
 import pt.ua.MovingTree.enums.MaintenanceTicketSource;
 import pt.ua.MovingTree.enums.MaintenanceTicketStatus;
+import pt.ua.MovingTree.security.MunicipalityFilter;
 
 @Entity
 @Table(name = "maintenance_ticket")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Filter(name = MunicipalityFilter.NAME, deduceAliasInjectionPoints = false, condition = MunicipalityFilter.DIRECT_CONDITION)
 public class MaintenanceTicket {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

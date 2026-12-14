@@ -7,6 +7,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import pt.ua.MovingTree.dtos.CreateRecommendationRequest;
 import pt.ua.MovingTree.dtos.RecommendationResponse;
+import pt.ua.MovingTree.security.Permission;
+import pt.ua.MovingTree.security.RequiresPermission;
 import pt.ua.MovingTree.services.RecommendationService;
 
 @RestController
@@ -19,6 +21,7 @@ public class RecommendationsController {
     }
 
     @PostMapping
+    @RequiresPermission(Permission.VEHICLE_RECOMMENDATION)
     public RecommendationResponse recommend(@Valid @RequestBody CreateRecommendationRequest request) {
         return recommendationService.recommend(request);
     }

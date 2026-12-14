@@ -27,6 +27,8 @@ import { NewTicketPage } from './pages/maintenance/NewTicketPage'
 import { MaintenancePage } from './pages/maintenance/MaintenancePage'
 import { NotificationsPage } from './pages/notifications/NotificationsPage'
 import { PaymentConfigPage } from './pages/payments/PaymentConfigPage'
+import { PaymentPage } from './pages/payments/PaymentPage'
+import { PaymentsPage } from './pages/payments/PaymentsPage'
 import { TripPage } from './pages/trips/TripPage'
 import { TripsPage } from './pages/trips/TripsPage'
 import { ActiveTripPage } from './pages/trips/ActiveTripPage'
@@ -50,7 +52,10 @@ export default function App() {
   const ticket = path.match(/^\/maintenance\/(\d+)$/)
   if (ticket) return <TicketPage id={ticket[1]} />
   if (path === '/notifications') return <NotificationsPage />
+  if (path === '/admin/payments') return <PaymentsPage />
   if (path === '/admin/payments/config') return <PaymentConfigPage />
+  const payment = path.match(/^\/admin\/payments\/(\d+)$/)
+  if (payment) return <PaymentPage id={payment[1]} />
   if (path === '/alerts') return <AlertsPage />
   if (path === '/hubs') return <HubsPage />
   if (path === '/hubs/new') return <NewHubPage />
