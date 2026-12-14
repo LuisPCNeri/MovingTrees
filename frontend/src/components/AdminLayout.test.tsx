@@ -22,7 +22,7 @@ describe('AdminLayout', () => {
       Vehicles: '/fleet/vehicles',
       Hubs: '/hubs',
       Users: '/admin/users',
-      Payments: '/admin/payments/config',
+      Payments: '/admin/payments',
     })
     expect(sections().getByRole('link', { name: 'Hubs' }).getAttribute('aria-current')).toBe('page')
     expect(sections().getByText('Analytics').tagName).toBe('SPAN')
