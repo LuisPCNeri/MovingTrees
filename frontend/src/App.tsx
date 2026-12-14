@@ -2,6 +2,8 @@ import { ForbiddenPage } from './pages/ForbiddenPage'
 import { LoginPage } from './pages/LoginPage'
 import { NewUserPage } from './pages/admin/NewUserPage'
 import { UserDetailPage } from './pages/admin/UserDetailPage'
+import { RulesHistoryPage } from './pages/admin/RulesHistoryPage'
+import { RulesPage } from './pages/admin/RulesPage'
 import { UsersPage } from './pages/admin/UsersPage'
 import { FleetDashboardPage } from './pages/fleet/FleetDashboardPage'
 import { LiveFleetPage } from './pages/fleet/LiveFleetPage'
@@ -19,6 +21,8 @@ import { ReservationPage } from './pages/reservations/ReservationPage'
 import { ReserveVehiclePage } from './pages/reservations/ReserveVehiclePage'
 import { NotificationsPage } from './pages/notifications/NotificationsPage'
 import { PaymentConfigPage } from './pages/payments/PaymentConfigPage'
+import { PaymentPage } from './pages/payments/PaymentPage'
+import { PaymentsPage } from './pages/payments/PaymentsPage'
 import { TripPage } from './pages/trips/TripPage'
 import { TripsPage } from './pages/trips/TripsPage'
 import { ActiveTripPage } from './pages/trips/ActiveTripPage'
@@ -31,11 +35,16 @@ export default function App() {
   const path = location.pathname
   if (path === '/forbidden') return <ForbiddenPage />
   if (path === '/admin/users') return <UsersPage />
+  if (path === '/admin/rules') return <RulesPage />
+  if (path === '/admin/rules/history') return <RulesHistoryPage />
   if (path === '/admin/users/new') return <NewUserPage />
   const detail = path.match(/^\/admin\/users\/([^/]+)$/)
   if (detail) return <UserDetailPage id={detail[1]} />
   if (path === '/notifications') return <NotificationsPage />
+  if (path === '/admin/payments') return <PaymentsPage />
   if (path === '/admin/payments/config') return <PaymentConfigPage />
+  const payment = path.match(/^\/admin\/payments\/(\d+)$/)
+  if (payment) return <PaymentPage id={payment[1]} />
   if (path === '/alerts') return <AlertsPage />
   if (path === '/hubs') return <HubsPage />
   if (path === '/hubs/new') return <NewHubPage />

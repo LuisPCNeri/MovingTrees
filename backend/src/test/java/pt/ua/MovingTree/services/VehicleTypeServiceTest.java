@@ -126,7 +126,7 @@ class VehicleTypeServiceTest {
     @Test
     @DisplayName("Lists vehicle types for fleet operator in municipality")
     void listsTypesForFleetOperator() {
-        when(callerGuard.requireFleetOperatorOrFieldWorker())
+        when(callerGuard.requireVehicleTypeReader())
                 .thenReturn(new CallerGuard.CallerIdentity(42L, pt.ua.MovingTree.enums.AppUserRole.FLEET_OPERATOR, null));
         Municipality municipality = new Municipality("M");
         ReflectionTestUtils.setField(municipality, "id", 42L);
@@ -142,9 +142,26 @@ class VehicleTypeServiceTest {
     }
 
     @Test
+    @DisplayName("Lists every vehicle type for a municipal administrator setting team restrictions")
+    void listsAllTypesForMunicipalAdministrator() {
+        when(callerGuard.requireVehicleTypeReader())
+                .thenReturn(new CallerGuard.CallerIdentity(42L, pt.ua.MovingTree.enums.AppUserRole.MUNICIPAL_ADMINISTRATOR, 3L));
+        Municipality municipality = new Municipality("M");
+        ReflectionTestUtils.setField(municipality, "id", 42L);
+        VehicleType cargo = new VehicleType("Cargo", 700, 60, 50, municipality);
+        VehicleType tricycle = new VehicleType("Tricycle", 900, 150, 35, municipality);
+        when(vehicleTypeRepository.findAllByMunicipality_IdOrderByNameAsc(42L)).thenReturn(java.util.List.of(cargo, tricycle));
+
+        var result = service.list();
+
+        assertEquals(java.util.List.of("Cargo", "Tricycle"), result.stream().map(VehicleTypeResponse::name).toList());
+        verifyNoInteractions(userRepository, restrictionRepository);
+    }
+
+    @Test
     @DisplayName("Lists vehicle types for active field worker and removes team-restricted types")
     void listsTypesForFieldWorkerFilteringRestrictedTypes() {
-        when(callerGuard.requireFleetOperatorOrFieldWorker())
+        when(callerGuard.requireVehicleTypeReader())
                 .thenReturn(new CallerGuard.CallerIdentity(42L, pt.ua.MovingTree.enums.AppUserRole.FIELD_WORKER, 10L));
         Municipality municipality = new Municipality("M");
         ReflectionTestUtils.setField(municipality, "id", 42L);
@@ -171,7 +188,7 @@ class VehicleTypeServiceTest {
     @Test
     @DisplayName("Rejects field worker listing when caller user is missing, inactive or wrong role")
     void rejectsInvalidFieldWorkerOnList() {
-        when(callerGuard.requireFleetOperatorOrFieldWorker())
+        when(callerGuard.requireVehicleTypeReader())
                 .thenReturn(new CallerGuard.CallerIdentity(42L, pt.ua.MovingTree.enums.AppUserRole.FIELD_WORKER, 10L));
         Municipality municipality = new Municipality("M");
         ReflectionTestUtils.setField(municipality, "id", 42L);
@@ -196,7 +213,7 @@ class VehicleTypeServiceTest {
     @Test
     @DisplayName("Rejects unauthorized caller on vehicle type list")
     void rejectsUnauthorizedCallerOnList() {
-        when(callerGuard.requireFleetOperatorOrFieldWorker())
+        when(callerGuard.requireVehicleTypeReader())
                 .thenThrow(new ForbiddenOperationException("Forbidden"));
         assertThrows(ForbiddenOperationException.class, () -> service.list());
         verifyNoInteractions(vehicleTypeRepository);
