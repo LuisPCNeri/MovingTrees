@@ -36,6 +36,7 @@ describe('LoginPage', () => {
     ['MUNICIPAL_ADMINISTRATOR', '/admin/users'],
     ['FLEET_OPERATOR', '/fleet/dashboard'],
     ['FIELD_WORKER', '/vehicles'],
+    ['FIELD_TECHNICIAN', '/tech/tickets'],
   ])('takes a %s to their start page', async (role, home) => {
     const assign = vi.fn()
     vi.stubGlobal('location', { assign })
@@ -50,7 +51,7 @@ describe('LoginPage', () => {
   it('stays put for a role that has no pages yet', async () => {
     const assign = vi.fn()
     vi.stubGlobal('location', { assign })
-    mockApi(() => [200, profile('FIELD_TECHNICIAN')])
+    mockApi(() => [200, profile('CLIENT_MANAGER')])
     render(<LoginPage />)
 
     await signIn()

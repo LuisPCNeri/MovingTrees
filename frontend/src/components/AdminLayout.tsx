@@ -26,10 +26,10 @@ const ADMIN_NAV: Nav = [
   ['Overview', LayoutGrid, '/fleet/dashboard'],
   ['Vehicles', Bike, '/fleet/vehicles'],
   ['Hubs', MapPin, '/hubs'],
-  ['Maintenance', Wrench],
+  ['Maintenance', Wrench, '/maintenance'],
   ['Users', Users, '/admin/users'],
   ['Rules and rates', SlidersVertical],
-  ['Payments', Wallet, '/admin/payments/config'],
+  ['Payments', Wallet, '/admin/payments'],
   ['Analytics', ChartColumn, '/admin/dashboard'],
   ['System health', HeartPulse, '/admin/system-health'],
 ]
@@ -40,8 +40,10 @@ const FIELD_WORKER_NAV: Nav = [
   ['My reservations', CalendarDays, '/reservations'],
   ['Active trip', Navigation, '/trips/active'],
   ['Trip history', ClockArrowLeft, '/trips'],
-  ['Report a problem', TriangleExclamationPoint],
+  ['Report a problem', TriangleExclamationPoint, '/report-problem'],
 ]
+
+const TECHNICIAN_NAV: Nav = [['My repairs', Wrench, '/tech/tickets']]
 
 interface Props {
   active: string
@@ -55,6 +57,10 @@ export function AdminLayout(props: Props) {
 
 export function FieldWorkerLayout(props: Props) {
   return <Shell nav={FIELD_WORKER_NAV} area="Field worker" {...props} />
+}
+
+export function TechnicianLayout(props: Props) {
+  return <Shell nav={TECHNICIAN_NAV} area="Technician" {...props} />
 }
 
 function Shell({ nav, area, active, breadcrumb, children }: Props & { nav: Nav; area: string }) {

@@ -12,6 +12,8 @@ import org.springframework.web.bind.annotation.RestController;
 import pt.ua.MovingTree.dtos.MaintenanceDeadlineNotificationResponse;
 import pt.ua.MovingTree.dtos.NotificationResponse;
 import pt.ua.MovingTree.dtos.PagedResponse;
+import pt.ua.MovingTree.security.Permission;
+import pt.ua.MovingTree.security.RequiresPermission;
 import pt.ua.MovingTree.services.MaintenanceNotificationQueryService;
 import pt.ua.MovingTree.services.NotificationQueryService;
 import pt.ua.MovingTree.services.NotificationReadService;
@@ -33,6 +35,7 @@ public class NotificationsController {
     }
 
     @GetMapping
+    @RequiresPermission(Permission.NOTIFICATION_VIEW)
     public PagedResponse<NotificationResponse> list(
             @RequestParam(defaultValue = "false") boolean unread,
             @RequestParam(defaultValue = "0") int page,
@@ -42,11 +45,13 @@ public class NotificationsController {
 
     @PatchMapping("/{id}/read")
     @ResponseStatus(HttpStatus.NO_CONTENT)
+    @RequiresPermission(Permission.NOTIFICATION_MANAGE)
     public void markRead(@PathVariable Long id) {
         notificationReadService.markRead(id);
     }
 
     @GetMapping("/maintenance")
+    @RequiresPermission(Permission.MAINTENANCE_NOTIFICATION)
     public List<MaintenanceDeadlineNotificationResponse> maintenance() {
         return maintenanceNotificationQueryService.listForCurrentOperator();
     }

@@ -72,6 +72,16 @@ Send the session cookie:
 Cookie: JSESSIONID=<session-id>
 ```
 
+`POST /auth/logout` invalidates the authenticated HTTP session. It returns
+`204 No Content` with no body, and the previous `JSESSIONID` cookie can no longer
+access authenticated endpoints. A request without an authenticated session
+returns `401` with the standard authentication error.
+
+```http
+POST /auth/logout
+Cookie: JSESSIONID=<session-id>
+```
+
 `GET /auth/me` returns the profile associated with the authenticated session.
 It includes the session role, team, and municipality, plus permissions derived
 from the capabilities currently implemented for that role.
@@ -111,6 +121,24 @@ array. A missing or incomplete session returns `401 Unauthorized`:
   "fieldErrors": {}
 }
 ```
+
+Every session-authenticated business operation declares the permission it
+requires. The method-level authorization layer resolves the caller's role from
+the session and rejects a request with `403 Forbidden` and an **empty body** when
+the role lacks that permission or the session has no municipality. The empty
+body is intentional so a denied request never returns the requested resource.
+Domain refusals that happen after authorization (for example, acting on another
+user's record in the same municipality) still use the JSON error body documented
+below. Sign-in, profile, and the simulator API-key endpoint are not guarded by
+this layer.
+
+Municipality isolation is enforced independently of the role check. Repository
+queries run with a Hibernate filter bound to the session municipality for every
+municipality-scoped entity, so a query cannot return another municipality's rows
+even if a service omits an explicit municipality predicate. The filter remains
+active for the whole transaction, covering lazy loading and any later ORM query
+in the same unit of work, and a request fails instead of running unscoped when
+the filter cannot be applied.
 
 For example, blank fields return `400`:
 
@@ -156,8 +184,8 @@ Errors use this response body:
 | Status | Meaning |
 | --- | --- |
 | `400` | Invalid body, paging, filter, user update, maintenance ticket details, vehicle-type/hub/team assignment, or login credentials |
-| `401` | Missing/incomplete session for `/auth/me`, invalid login credentials, or missing/incorrect simulator API key |
-| `403` | Caller lacks the required role or has no municipality |
+| `401` | Missing/incomplete session for `/auth/me` or `/auth/logout`, invalid login credentials, or missing/incorrect simulator API key |
+| `403` | Caller lacks the required permission or has no municipality (empty body for permission denials), or a domain operation refused the request (JSON body) |
 | `404` | Resource or technician not found in the caller's municipality |
 | `409` | Duplicate data, conflicting reservation interval, invalid ticket status transition, closed ticket assignment, vehicle type still in use, vehicle actively in use, or a same-hub transfer |
 | `422` | Reservation violates a municipal rule |
@@ -167,6 +195,7 @@ Errors use this response body:
 | Method | Path | Description | Success |
 | --- | --- | --- | --- |
 | `POST` | `/auth/login` | Sign in and create an authenticated HTTP session | `200` |
+| `POST` | `/auth/logout` | Sign out and invalidate the authenticated HTTP session | `204` |
 | `GET` | `/auth/me` | Read the current session's user profile and role-derived permissions | `200` |
 | `POST` | `/vehicle-types` | Create a vehicle type | `201` |
 | `GET` | `/vehicle-types` | List vehicle types in the caller's municipality (fleet operator, municipal administrator or active field worker; team-restricted types are hidden for field workers) | `200` |

@@ -27,6 +27,8 @@ import pt.ua.MovingTree.dtos.TelemetryHistoryResponse;
 import pt.ua.MovingTree.dtos.TransferVehicleRequest;
 import pt.ua.MovingTree.enums.TelemetryEventType;
 import pt.ua.MovingTree.enums.VehicleStatus;
+import pt.ua.MovingTree.security.Permission;
+import pt.ua.MovingTree.security.RequiresPermission;
 import pt.ua.MovingTree.services.VehicleAvailabilityLogService;
 import pt.ua.MovingTree.services.VehicleAvailabilityService;
 import pt.ua.MovingTree.services.VehicleMaintenanceHistoryService;
@@ -61,11 +63,13 @@ public class VehiclesController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
+    @RequiresPermission(Permission.FLEET_MANAGE)
     public VehicleResponse register(@Valid @RequestBody CreateVehicleRequest request) {
         return vehicleService.register(request);
     }
 
     @GetMapping
+    @RequiresPermission(Permission.FLEET_READ)
     public PagedResponse<VehicleResponse> list(
             @RequestParam(required = false) VehicleStatus status,
             @RequestParam(required = false) Long hubId,
@@ -76,11 +80,13 @@ public class VehiclesController {
     }
 
     @GetMapping("/{id}")
+    @RequiresPermission(Permission.FLEET_READ)
     public VehicleResponse getById(@PathVariable Long id) {
         return vehicleService.getById(id);
     }
 
     @GetMapping("/{id}/status-history")
+    @RequiresPermission(Permission.FLEET_READ)
     public PagedResponse<VehicleStatusHistoryResponse> statusHistory(
             @PathVariable Long id,
             @RequestParam(defaultValue = "0") int page,
@@ -89,6 +95,7 @@ public class VehiclesController {
     }
 
     @GetMapping("/{id}/maintenance-history")
+    @RequiresPermission(Permission.FLEET_READ)
     public PagedResponse<MaintenanceInterventionResponse> maintenanceHistory(
             @PathVariable Long id,
             @RequestParam(defaultValue = "0") int page,
@@ -97,6 +104,7 @@ public class VehiclesController {
     }
 
     @GetMapping("/{id}/telemetry")
+    @RequiresPermission(Permission.FLEET_READ)
     public TelemetryHistoryResponse telemetry(
             @PathVariable Long id,
             @RequestParam Instant from,
@@ -108,6 +116,7 @@ public class VehiclesController {
     }
 
     @GetMapping("/{id}/availability")
+    @RequiresPermission(Permission.VEHICLE_AVAILABILITY)
     public VehicleAvailabilityResponse availability(
             @PathVariable Long id,
             @RequestParam Instant from,
@@ -116,6 +125,7 @@ public class VehiclesController {
     }
 
     @GetMapping("/{id}/availability-log")
+    @RequiresPermission(Permission.FLEET_READ)
     public PagedResponse<VehicleAvailabilityLogResponse> availabilityLog(
             @PathVariable Long id,
             @RequestParam(defaultValue = "0") int page,
@@ -124,6 +134,7 @@ public class VehiclesController {
     }
 
     @PutMapping("/{id}")
+    @RequiresPermission(Permission.FLEET_MANAGE)
     public VehicleResponse update(
             @PathVariable Long id,
             @Valid @RequestBody UpdateVehicleRequest request) {
@@ -131,6 +142,7 @@ public class VehiclesController {
     }
 
     @PatchMapping("/{id}/activation")
+    @RequiresPermission(Permission.FLEET_MANAGE)
     public VehicleResponse changeActivation(
             @PathVariable Long id,
             @Valid @RequestBody UpdateVehicleActivationRequest request) {
@@ -138,6 +150,7 @@ public class VehiclesController {
     }
 
     @PostMapping("/{id}/transfer")
+    @RequiresPermission(Permission.FLEET_MANAGE)
     public VehicleResponse transfer(
             @PathVariable Long id,
             @Valid @RequestBody TransferVehicleRequest request) {
@@ -146,6 +159,7 @@ public class VehiclesController {
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
+    @RequiresPermission(Permission.FLEET_MANAGE)
     public void delete(@PathVariable Long id) {
         vehicleService.delete(id);
     }
