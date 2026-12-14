@@ -135,7 +135,10 @@ this layer.
 Municipality isolation is enforced independently of the role check. Repository
 queries run with a Hibernate filter bound to the session municipality for every
 municipality-scoped entity, so a query cannot return another municipality's rows
-even if a service omits an explicit municipality predicate.
+even if a service omits an explicit municipality predicate. The filter remains
+active for the whole transaction, covering lazy loading and any later ORM query
+in the same unit of work, and a request fails instead of running unscoped when
+the filter cannot be applied.
 
 For example, blank fields return `400`:
 

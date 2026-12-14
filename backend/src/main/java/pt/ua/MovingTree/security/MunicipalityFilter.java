@@ -4,7 +4,8 @@ package pt.ua.MovingTree.security;
  * Hibernate filter used to make municipality scoping mandatory for every
  * repository query executed inside an authenticated request. Repository
  * methods are wrapped by {@link MunicipalityFilterAspect}, which enables the
- * filter with the caller's municipality before the query runs.
+ * filter with the caller's municipality and keeps it active for the whole
+ * transaction.
  */
 public final class MunicipalityFilter {
     public static final String NAME = "callerMunicipality";

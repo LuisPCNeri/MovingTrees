@@ -26,6 +26,7 @@ import pt.ua.MovingTree.exceptions.InvalidUserUpdateException;
 import pt.ua.MovingTree.exceptions.InvalidMaintenanceTicketException;
 import pt.ua.MovingTree.exceptions.MaintenanceTicketNotFoundException;
 import pt.ua.MovingTree.exceptions.MaintenanceTicketConflictException;
+import pt.ua.MovingTree.exceptions.MunicipalityFilterException;
 import pt.ua.MovingTree.exceptions.NotificationNotFoundException;
 import pt.ua.MovingTree.exceptions.PaymentMovementNotFoundException;
 import pt.ua.MovingTree.exceptions.TechnicianNotFoundException;
@@ -98,6 +99,12 @@ public class ApiExceptionHandler {
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     public ApiError handleTicketPhotoStorageFailure() {
         return ApiError.of("Photo storage is unavailable");
+    }
+
+    @ExceptionHandler(MunicipalityFilterException.class)
+    @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
+    public ApiError handleMunicipalityFilterFailure() {
+        return ApiError.of("Municipality isolation is unavailable");
     }
 
     @ExceptionHandler(InvalidVehicleAssignmentException.class)
