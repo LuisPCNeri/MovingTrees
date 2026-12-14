@@ -47,4 +47,10 @@ describe('AdminLayout', () => {
 
     expect(links()).toEqual({ 'My repairs': '/tech/tickets' })
   })
+
+  it('links the technician sections', () => {
+    render(<TechnicianLayout active="My repairs" breadcrumb="Technician / My repairs" children={null} />)
+
+    expect(links()).toEqual({ 'My repairs': '/tech/tickets' })
+  })
 })
