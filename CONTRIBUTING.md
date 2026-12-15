@@ -306,8 +306,8 @@ shared schema and backend consumer.
 
 ## Tests and continuous integration
 
-The main workflow is `.github/workflows/ci.yml`. It runs on pushes to `main`,
-pull requests targeting `dev` or `main`, and manual dispatches. A first job
+The main workflow is `.github/workflows/ci.yml`. It runs on pushes to `dev` or
+`main`, pull requests targeting `dev` or `main`, and manual dispatches. A first job
 checks the changed paths and runs only the relevant project jobs:
 
 | Job | Main checks |

@@ -214,7 +214,7 @@ version collisions before running the integration suite.
 
 ## CI and pull requests
 
-`.github/workflows/ci.yml` runs CI for pushes to `main`, pull requests to `dev`
+`.github/workflows/ci.yml` runs CI for pushes to `dev` or `main`, pull requests to `dev`
 or `main`, and manual dispatches. A changed-path job selects the frontend,
 backend, simulator, and NGINX checks. If a change adds a new source or config
 path that should trigger a job, update the path filter in the same pull request.
