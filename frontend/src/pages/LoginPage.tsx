@@ -23,7 +23,10 @@ const RINGS = [
 
 export function LoginPage() {
   const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
+  // request() sends an expired session here with ?expired
+  const [notice, setNotice] = useState<string | null>(() =>
+    new URLSearchParams(location.search).has('expired') ? 'Your session has ended. Sign in again to continue.' : null,
+  )
   const [busy, setBusy] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
 

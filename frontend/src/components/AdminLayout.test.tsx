@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AdminLayout, FieldWorkerLayout, TechnicianLayout } from './AdminLayout'
 import { SessionContext } from './session'
+import { mockApi } from '../test/mockApi'
 import { profile } from '../test/session'
 import type { Role } from '../api/users'
 
@@ -22,7 +23,10 @@ const links = () =>
       .map((a) => [a.textContent, a.getAttribute('href')]),
   )
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 describe('AdminLayout', () => {
   it('before the session is known, shows the sections of the role the page is for', () => {
@@ -108,5 +112,42 @@ describe('AdminLayout', () => {
     await user.keyboard('{Enter}')
     expect(location.pathname).toBe('/hubs/overview')
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it.each([
+    ['MUNICIPAL_ADMINISTRATOR', ['Users', 'Rules and rates', 'Payments', 'Analytics', 'System health']],
+    ['FLEET_OPERATOR', ['Overview', 'Vehicles', 'Hubs', 'Maintenance']],
+    ['FIELD_WORKER', ['Vehicles', 'Recommendations', 'My reservations', 'Active trip', 'Trip history', 'Report a problem']],
+    ['FIELD_TECHNICIAN', ['My repairs']],
+  ] as [Role, string[]][])('gives a signed-in %s only its own sections', (role, items) => {
+    history.replaceState({}, '', '/notifications')
+    signedIn(role, '')
+
+    expect(Object.keys(links())).toEqual(items)
+  })
+
+  it.each([
+    ['ends the session', [204, null]],
+    ['treats an already ended session as signed out', [401, { message: 'Not signed in' }]],
+  ] as [string, [number, unknown]][])('signs out: %s, then goes to sign in', async (_, reply) => {
+    history.replaceState({}, '', '/admin/users')
+    const fetch = mockApi(() => (reply[0] === 204 ? Promise.resolve(new Response(null, { status: 204 })) : reply))
+    signedIn('MUNICIPAL_ADMINISTRATOR')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+
+    await waitFor(() => expect(location.pathname).toBe('/'))
+    expect(fetch).toHaveBeenCalledWith('/api/auth/logout', { method: 'POST' })
+  })
+
+  it('stays signed in and says so when signing out fails', async () => {
+    history.replaceState({}, '', '/admin/users')
+    mockApi(() => [503, { message: 'Service unavailable' }])
+    signedIn('MUNICIPAL_ADMINISTRATOR')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+
+    expect((await screen.findByRole('alert')).textContent).toBe('Could not sign out: Service unavailable')
+    expect(location.pathname).toBe('/admin/users')
   })
 })

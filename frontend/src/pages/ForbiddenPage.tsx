@@ -1,4 +1,5 @@
 import { Leaf } from 'lucide-react'
+import { SignOutButton } from '../components/SignOutButton'
 
 export function ForbiddenPage() {
   return (
@@ -10,9 +11,11 @@ export function ForbiddenPage() {
         </p>
         <h1 className="mt-6 text-2xl font-bold tracking-tight">Access restricted</h1>
         <p className="mt-3 text-sm text-slate-600">Your account can't open this page, or your session has ended.</p>
-        <a href="/" className="mt-6 inline-block text-sm font-semibold text-brand hover:underline">
-          Sign in with another account
-        </a>
+        <SignOutButton
+          label="Sign in with another account"
+          className="mt-6 flex items-center gap-2 text-sm font-semibold text-brand hover:underline disabled:opacity-60"
+          errorClassName="mt-3 text-sm text-red-700"
+        />
       </div>
     </main>
   )

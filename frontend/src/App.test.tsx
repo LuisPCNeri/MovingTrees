@@ -80,4 +80,15 @@ describe('App', () => {
     expect(location.pathname).toBe('/hubs')
     expect(await screen.findByRole('heading', { name: 'Connected hubs' })).toBeTruthy()
   })
+
+  it('sends the user to sign in again when the session expires while using a page', async () => {
+    goTo('/fleet/vehicles')
+    mockFleet((url) => (url === '/api/auth/me' ? [200, profile('FLEET_OPERATOR')] : [401, { message: 'Not signed in' }]))
+
+    render(<App />)
+
+    await waitFor(() => expect(location.pathname + location.search).toBe('/?expired'))
+    expect(await screen.findByText('Your session has ended. Sign in again to continue.')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Sign in' })).toBeTruthy()
+  })
 })

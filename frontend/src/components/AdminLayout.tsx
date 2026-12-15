@@ -23,6 +23,7 @@ import {
 } from 'lucide-react'
 import { NotificationBell } from './NotificationBell'
 import { SessionContext } from './session'
+import { SignOutButton } from './SignOutButton'
 import { navigate } from '../nav'
 import { rolesFor } from '../api/auth'
 import { ROLE_LABELS, type Role } from '../api/users'
@@ -171,7 +172,15 @@ function Shell({ role: layoutRole, active, breadcrumb, children }: Props & { rol
             <span className="size-1.5 rounded-full bg-leaf shadow-[0_0_10px_var(--color-leaf)]" aria-hidden />
             {role ? ROLE_LABELS[role] : 'MovingTrees'}
           </p>
-          {session && <p className="mt-1.5 truncate text-sm font-semibold text-white/90">{session.name}</p>}
+          {session && (
+            <>
+              <p className="mt-1.5 truncate text-sm font-semibold text-white/90">{session.name}</p>
+              <SignOutButton
+                className="mt-3 flex items-center gap-2 rounded-lg text-xs font-semibold text-white/80 transition-colors hover:text-white disabled:opacity-60"
+                errorClassName="mt-2 text-xs text-red-200"
+              />
+            </>
+          )}
         </div>
 
         <nav aria-label="Sections" className="relative mt-6 flex flex-1 flex-col gap-1 overflow-y-auto px-4 pb-6">
