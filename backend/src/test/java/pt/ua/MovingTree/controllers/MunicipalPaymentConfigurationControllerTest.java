@@ -13,7 +13,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import pt.ua.MovingTree.dtos.PaymentConfigurationResponse;
+import pt.ua.MovingTree.dtos.PaymentConfiguration;
 import pt.ua.MovingTree.exceptions.ForbiddenOperationException;
 import pt.ua.MovingTree.services.MunicipalPaymentConfigurationQueryService;
 
@@ -29,7 +29,7 @@ class MunicipalPaymentConfigurationControllerTest {
     @Test
     @DisplayName("GET payment configuration returns the municipal values")
     void returnsConfiguration() throws Exception {
-        when(queryService.getMine()).thenReturn(new PaymentConfigurationResponse(
+        when(queryService.getMine()).thenReturn(new PaymentConfiguration(
                 new BigDecimal("12.50"), new BigDecimal("0.75")));
 
         mockMvc.perform(get("/municipalities/me/payment-config"))

@@ -65,7 +65,7 @@ import pt.ua.MovingTree.security.CallerGuard;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("Reservation service tests")
-class ReservationServiceTest {
+class ReservationServicesTest {
     private static final Instant NOW = Instant.parse("2030-01-01T10:00:00Z");
     private static final Instant DEFAULT_FROM = Instant.EPOCH;
     private static final Instant DEFAULT_TO = Instant.parse("9999-12-31T23:59:59Z");
@@ -97,7 +97,9 @@ class ReservationServiceTest {
     private MunicipalRulesService municipalRulesService;
 
     private BatteryTelemetryStore batteryTelemetryStore;
-    private ReservationService service;
+    private ReservationCreationService service;
+    private ReservationCancellationService cancellationService;
+    private ReservationQueryService queryService;
     private MunicipalRuleVersion ruleVersion;
 
     @BeforeEach
@@ -110,7 +112,7 @@ class ReservationServiceTest {
         ReflectionTestUtils.setField(ruleVersion, "id", 100L);
         lenient().when(municipalRulesService.current(any(), any())).thenReturn(ruleVersion);
         lenient().when(municipalRulesService.restrictions(ruleVersion)).thenReturn(List.of());
-        service = new ReservationService(
+        service = new ReservationCreationService(
                 reservationRepository,
                 vehicleRepository,
                 userRepository,
@@ -126,6 +128,14 @@ class ReservationServiceTest {
                 paymentProcessor,
                 municipalRulesService,
                 FIXED_CLOCK);
+        cancellationService = new ReservationCancellationService(
+                reservationRepository,
+                callerGuard,
+                statusHistoryService,
+                paymentProcessor,
+                vehicleLifecycleService,
+                FIXED_CLOCK);
+        queryService = new ReservationQueryService(reservationRepository, callerGuard);
     }
 
     @Test
@@ -223,6 +233,19 @@ class ReservationServiceTest {
                 () -> service.startImmediate(new StartImmediateReservationRequest(10L, 0)));
 
         verify(vehicleRepository, never()).findForReservation(any(), any());
+    }
+
+    @Test
+    @DisplayName("Uses the persisted battery reading when the in-memory cache is empty")
+    void usesPersistedBatteryReadingWhenCacheIsEmpty() {
+        stubValidImmediateFixture(80.0, false);
+        when(reservationRepository.existsOverlapping(any(), any(), any(), any())).thenReturn(false);
+        when(reservationRepository.saveAndFlush(any(Reservation.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.startImmediate(new StartImmediateReservationRequest(10L, 30));
+
+        verify(reservationRepository).saveAndFlush(any(Reservation.class));
     }
 
     @Test
@@ -353,7 +376,7 @@ class ReservationServiceTest {
         when(reservationRepository.findWithDetailsByIdAndMunicipality_Id(42L, 1L))
                 .thenReturn(Optional.of(reservation));
 
-        ReservationResponse response = service.getById(42L);
+        ReservationResponse response = queryService.getById(42L);
 
         assertEquals(42L, response.id());
         assertEquals(ReservationStatus.CONFIRMED, response.status());
@@ -381,7 +404,7 @@ class ReservationServiceTest {
         when(reservationRepository.findWithDetailsByIdAndMunicipality_Id(42L, 1L))
                 .thenReturn(Optional.of(reservation));
 
-        ReservationResponse response = service.getById(42L);
+        ReservationResponse response = queryService.getById(42L);
 
         assertEquals(42L, response.id());
         assertNull(response.hubName());
@@ -396,7 +419,7 @@ class ReservationServiceTest {
         when(reservationRepository.findWithDetailsByIdAndMunicipality_Id(42L, 1L))
                 .thenReturn(Optional.of(reservation));
 
-        assertThrows(ForbiddenOperationException.class, () -> service.getById(42L));
+        assertThrows(ForbiddenOperationException.class, () -> queryService.getById(42L));
     }
 
     @Test
@@ -405,7 +428,7 @@ class ReservationServiceTest {
         when(callerGuard.requireReservationViewer())
                 .thenThrow(new ForbiddenOperationException("Only reservation owners or fleet operators can view reservations"));
 
-        assertThrows(ForbiddenOperationException.class, () -> service.getById(42L));
+        assertThrows(ForbiddenOperationException.class, () -> queryService.getById(42L));
 
         verifyNoInteractions(reservationRepository);
     }
@@ -418,7 +441,7 @@ class ReservationServiceTest {
         when(reservationRepository.findWithDetailsByIdAndMunicipality_Id(42L, 1L))
                 .thenReturn(Optional.empty());
 
-        assertThrows(ReservationNotFoundException.class, () -> service.getById(42L));
+        assertThrows(ReservationNotFoundException.class, () -> queryService.getById(42L));
     }
 
     @Test
@@ -448,7 +471,7 @@ class ReservationServiceTest {
                 .thenReturn(new PageImpl<>(List.of(reservation), pageRequest, 11));
 
         PagedResponse<ReservationResponse> response =
-                service.listMine(ReservationStatus.CONFIRMED, from, to, 1, 10);
+                queryService.listMine(ReservationStatus.CONFIRMED, from, to, 1, 10);
 
         assertEquals(1, response.content().size());
         assertEquals(42L, response.content().getFirst().id());
@@ -468,7 +491,7 @@ class ReservationServiceTest {
                 1L, allStatuses, DEFAULT_FROM, DEFAULT_TO, pageRequest))
                 .thenReturn(new PageImpl<>(List.of(reservation), pageRequest, 1));
 
-        PagedResponse<ReservationResponse> response = service.listMine(null, null, null, 0, 20);
+        PagedResponse<ReservationResponse> response = queryService.listMine(null, null, null, 0, 20);
 
         assertEquals(1, response.content().size());
         assertEquals(42L, response.content().getFirst().id());
@@ -491,8 +514,8 @@ class ReservationServiceTest {
                 1L, 5L, allStatuses, DEFAULT_FROM, NOW, pageRequest))
                 .thenReturn(new PageImpl<>(List.of(), pageRequest, 0));
 
-        PagedResponse<ReservationResponse> fromResponse = service.listMine(null, NOW, null, 0, 20);
-        PagedResponse<ReservationResponse> toResponse = service.listMine(null, null, NOW, 0, 20);
+        PagedResponse<ReservationResponse> fromResponse = queryService.listMine(null, NOW, null, 0, 20);
+        PagedResponse<ReservationResponse> toResponse = queryService.listMine(null, null, NOW, 0, 20);
 
         assertEquals(1, fromResponse.totalElements());
         assertEquals(0, toResponse.totalElements());
@@ -502,9 +525,9 @@ class ReservationServiceTest {
     @DisplayName("Rejects period filters whose from is not before to")
     void rejectsInvalidPeriodFiltersOnListMine() {
         assertThrows(InvalidReservationPeriodException.class,
-                () -> service.listMine(null, NOW, NOW, 0, 20));
+                () -> queryService.listMine(null, NOW, NOW, 0, 20));
         assertThrows(InvalidReservationPeriodException.class,
-                () -> service.listMine(null, NOW.plusSeconds(1), NOW, 0, 20));
+                () -> queryService.listMine(null, NOW.plusSeconds(1), NOW, 0, 20));
 
         verifyNoInteractions(callerGuard, reservationRepository);
     }
@@ -512,9 +535,9 @@ class ReservationServiceTest {
     @Test
     @DisplayName("Rejects invalid paging parameters when listing caller reservations")
     void rejectsInvalidPagingOnListMine() {
-        assertThrows(InvalidPagingException.class, () -> service.listMine(null, null, null, -1, 20));
-        assertThrows(InvalidPagingException.class, () -> service.listMine(null, null, null, 0, 0));
-        assertThrows(InvalidPagingException.class, () -> service.listMine(null, null, null, 0, 101));
+        assertThrows(InvalidPagingException.class, () -> queryService.listMine(null, null, null, -1, 20));
+        assertThrows(InvalidPagingException.class, () -> queryService.listMine(null, null, null, 0, 0));
+        assertThrows(InvalidPagingException.class, () -> queryService.listMine(null, null, null, 0, 101));
 
         verifyNoInteractions(callerGuard, reservationRepository);
     }
@@ -525,12 +548,13 @@ class ReservationServiceTest {
         Reservation reservation = cancellationFixture(ReservationStatus.CONFIRMED, VehicleStatus.AVAILABLE);
         when(reservationRepository.save(reservation)).thenReturn(reservation);
 
-        ReservationResponse response = service.cancel(42L);
+        ReservationResponse response = cancellationService.cancel(42L);
 
         assertEquals(ReservationStatus.CANCELLED, response.status());
         assertEquals(ReservationStatus.CANCELLED, reservation.getStatus());
         verify(reservationRepository).save(reservation);
         verify(statusHistoryService).record(reservation, ReservationStatus.CANCELLED);
+        verify(paymentProcessor).releaseDeposit(reservation);
     }
 
     @Test
@@ -545,7 +569,7 @@ class ReservationServiceTest {
             return null;
         }).when(vehicleLifecycleService).changeStatus(any(Vehicle.class), any(VehicleStatus.class), any());
 
-        service.cancel(42L);
+        cancellationService.cancel(42L);
 
         assertEquals(VehicleStatus.AVAILABLE, reservation.getVehicle().getStatus());
         verify(vehicleLifecycleService).changeStatus(
@@ -560,7 +584,7 @@ class ReservationServiceTest {
                 .thenReturn(true);
         when(reservationRepository.save(reservation)).thenReturn(reservation);
 
-        service.cancel(42L);
+        cancellationService.cancel(42L);
 
         assertEquals(VehicleStatus.RESERVED, reservation.getVehicle().getStatus());
         verify(vehicleLifecycleService, never()).changeStatus(any(), any(), any());
@@ -572,7 +596,7 @@ class ReservationServiceTest {
         Reservation reservation = cancellationFixture(ReservationStatus.CONFIRMED, VehicleStatus.MAINTENANCE);
         when(reservationRepository.save(reservation)).thenReturn(reservation);
 
-        service.cancel(42L);
+        cancellationService.cancel(42L);
 
         assertEquals(VehicleStatus.MAINTENANCE, reservation.getVehicle().getStatus());
         verify(vehicleLifecycleService, never()).changeStatus(any(), any(), any());
@@ -584,7 +608,7 @@ class ReservationServiceTest {
         Reservation reservation = cancellationFixture(ReservationStatus.IN_PROGRESS, VehicleStatus.IN_USE);
 
         ReservationNotCancellableException exception = assertThrows(
-                ReservationNotCancellableException.class, () -> service.cancel(42L));
+                ReservationNotCancellableException.class, () -> cancellationService.cancel(42L));
 
         assertEquals("Reservation cannot be cancelled after the trip has started", exception.getMessage());
         verify(reservationRepository, never()).save(any());
@@ -596,7 +620,7 @@ class ReservationServiceTest {
     void rejectsCancellationWhenVehicleIsInUse() {
         cancellationFixture(ReservationStatus.CONFIRMED, VehicleStatus.IN_USE);
 
-        assertThrows(ReservationNotCancellableException.class, () -> service.cancel(42L));
+        assertThrows(ReservationNotCancellableException.class, () -> cancellationService.cancel(42L));
 
         verify(reservationRepository, never()).save(any());
     }
@@ -607,7 +631,7 @@ class ReservationServiceTest {
         Reservation reservation = cancellationFixture(ReservationStatus.COMPLETED, VehicleStatus.AVAILABLE);
 
         ReservationNotCancellableException exception = assertThrows(
-                ReservationNotCancellableException.class, () -> service.cancel(42L));
+                ReservationNotCancellableException.class, () -> cancellationService.cancel(42L));
 
         assertEquals("Reservation is not cancellable in status COMPLETED", exception.getMessage());
         assertEquals(ReservationStatus.COMPLETED, reservation.getStatus());
@@ -623,7 +647,7 @@ class ReservationServiceTest {
         when(reservationRepository.findWithDetailsByIdAndMunicipality_Id(42L, 1L))
                 .thenReturn(Optional.of(reservation));
 
-        assertThrows(ForbiddenOperationException.class, () -> service.cancel(42L));
+        assertThrows(ForbiddenOperationException.class, () -> cancellationService.cancel(42L));
 
         assertEquals(ReservationStatus.CONFIRMED, reservation.getStatus());
         verifyNoInteractions(statusHistoryService, vehicleLifecycleService);
@@ -637,7 +661,7 @@ class ReservationServiceTest {
         when(reservationRepository.findWithDetailsByIdAndMunicipality_Id(42L, 1L))
                 .thenReturn(Optional.empty());
 
-        assertThrows(ReservationNotFoundException.class, () -> service.cancel(42L));
+        assertThrows(ReservationNotFoundException.class, () -> cancellationService.cancel(42L));
 
         verify(reservationRepository, never()).save(any());
         verifyNoInteractions(statusHistoryService, vehicleLifecycleService);
@@ -649,7 +673,7 @@ class ReservationServiceTest {
         when(callerGuard.requireFieldWorker())
                 .thenThrow(new ForbiddenOperationException("Only field workers can create reservations"));
 
-        assertThrows(ForbiddenOperationException.class, () -> service.cancel(42L));
+        assertThrows(ForbiddenOperationException.class, () -> cancellationService.cancel(42L));
 
         verifyNoInteractions(reservationRepository, statusHistoryService, vehicleLifecycleService);
     }
@@ -698,6 +722,10 @@ class ReservationServiceTest {
     }
 
     private Fixture stubValidImmediateFixture(double batteryLevel) {
+        return stubValidImmediateFixture(batteryLevel, true);
+    }
+
+    private Fixture stubValidImmediateFixture(double batteryLevel, boolean cacheBatteryReading) {
         Municipality municipality = new Municipality("Aveiro");
         ReflectionTestUtils.setField(municipality, "id", 1L);
         Team team = new Team(municipality, "North");
@@ -708,11 +736,14 @@ class ReservationServiceTest {
         ReflectionTestUtils.setField(hub, "id", 4L);
         Vehicle vehicle = new Vehicle("MT-CB-01", vehicleType, hub, VehicleStatus.AVAILABLE, municipality);
         ReflectionTestUtils.setField(vehicle, "id", 10L);
+        vehicle.updateTelemetryBattery(batteryLevel);
         AppUser user = new AppUser(municipality, team, "Paulo", "paulo", "hash", AppUserRole.FIELD_WORKER);
         user.changeStatus(AppUserStatus.ACTIVE);
         ReflectionTestUtils.setField(user, "id", 5L);
 
-        batteryTelemetryStore.update("Aveiro", "MT-CB-01", batteryLevel, NOW);
+        if (cacheBatteryReading) {
+            batteryTelemetryStore.update("Aveiro", "MT-CB-01", batteryLevel, NOW);
+        }
         when(callerGuard.requireFieldWorker()).thenReturn(1L);
         when(callerGuard.requireCallerUserId()).thenReturn(5L);
         when(userRepository.findByMunicipality_IdAndId(1L, 5L)).thenReturn(Optional.of(user));

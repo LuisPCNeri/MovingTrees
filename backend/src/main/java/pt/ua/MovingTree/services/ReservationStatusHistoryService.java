@@ -11,7 +11,6 @@ import pt.ua.MovingTree.entities.ReservationEvent;
 import pt.ua.MovingTree.enums.AppUserRole;
 import pt.ua.MovingTree.enums.ReservationStatus;
 import pt.ua.MovingTree.exceptions.ForbiddenOperationException;
-import pt.ua.MovingTree.exceptions.InvalidPagingException;
 import pt.ua.MovingTree.exceptions.ReservationNotFoundException;
 import pt.ua.MovingTree.repositories.ReservationEventRepository;
 import pt.ua.MovingTree.repositories.ReservationRepository;
@@ -20,7 +19,7 @@ import pt.ua.MovingTree.security.CallerGuard;
 @Service
 @Transactional
 public class ReservationStatusHistoryService {
-    public static final int MAX_PAGE_SIZE = 100;
+    public static final int MAX_PAGE_SIZE = Paging.MAX_PAGE_SIZE;
 
     private final ReservationRepository reservationRepository;
     private final ReservationEventRepository eventRepository;
@@ -41,12 +40,7 @@ public class ReservationStatusHistoryService {
 
     @Transactional(readOnly = true)
     public PagedResponse<ReservationStatusHistoryResponse> list(Long reservationId, int page, int size) {
-        if (page < 0) {
-            throw new InvalidPagingException("page must be greater than or equal to 0");
-        }
-        if (size < 1 || size > MAX_PAGE_SIZE) {
-            throw new InvalidPagingException("size must be between 1 and " + MAX_PAGE_SIZE);
-        }
+        Paging.validate(page, size);
         CallerGuard.CallerIdentity caller = callerGuard.requireReservationViewer();
         Reservation reservation = reservationRepository
                 .findWithDetailsByIdAndMunicipality_Id(reservationId, caller.municipalityId())

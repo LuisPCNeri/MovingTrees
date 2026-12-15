@@ -2,17 +2,13 @@ package pt.ua.MovingTree.services;
 
 import java.time.Clock;
 import java.time.Instant;
-import java.util.List;
 import jakarta.persistence.EntityManager;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pt.ua.MovingTree.domain.ReservationPeriod;
 import pt.ua.MovingTree.domain.ReservationValidator;
 import pt.ua.MovingTree.dtos.CreateReservationRequest;
-import pt.ua.MovingTree.dtos.PagedResponse;
 import pt.ua.MovingTree.dtos.ReservationResponse;
 import pt.ua.MovingTree.dtos.StartImmediateReservationRequest;
 import pt.ua.MovingTree.entities.AppUser;
@@ -24,11 +20,8 @@ import pt.ua.MovingTree.enums.MaintenanceTicketStatus;
 import pt.ua.MovingTree.enums.ReservationStatus;
 import pt.ua.MovingTree.enums.VehicleStatus;
 import pt.ua.MovingTree.exceptions.ForbiddenOperationException;
-import pt.ua.MovingTree.exceptions.InvalidPagingException;
 import pt.ua.MovingTree.exceptions.InvalidReservationPeriodException;
 import pt.ua.MovingTree.exceptions.ReservationConflictException;
-import pt.ua.MovingTree.exceptions.ReservationNotCancellableException;
-import pt.ua.MovingTree.exceptions.ReservationNotFoundException;
 import pt.ua.MovingTree.exceptions.ReservationRuleViolationException;
 import pt.ua.MovingTree.exceptions.VehicleNotFoundException;
 import pt.ua.MovingTree.repositories.AppUserRepository;
@@ -40,13 +33,7 @@ import pt.ua.MovingTree.security.CallerGuard;
 
 @Service
 @Transactional
-public class ReservationService {
-    public static final int MAX_PAGE_SIZE = 100;
-    private static final List<ReservationStatus> ACTIVE_STATUSES =
-            List.of(ReservationStatus.CONFIRMED, ReservationStatus.IN_PROGRESS);
-    private static final Instant PERIOD_START = Instant.EPOCH;
-    private static final Instant PERIOD_END = Instant.parse("9999-12-31T23:59:59Z");
-
+public class ReservationCreationService {
     private final ReservationRepository reservationRepository;
     private final VehicleRepository vehicleRepository;
     private final AppUserRepository userRepository;
@@ -63,7 +50,7 @@ public class ReservationService {
     private final MunicipalRulesService municipalRulesService;
     private final Clock clock;
 
-    public ReservationService(
+    public ReservationCreationService(
             ReservationRepository reservationRepository,
             VehicleRepository vehicleRepository,
             AppUserRepository userRepository,
@@ -113,83 +100,6 @@ public class ReservationService {
         return createReservation(request.vehicleId(), period, true);
     }
 
-    @Transactional(readOnly = true)
-    public PagedResponse<ReservationResponse> listMine(
-            ReservationStatus status, Instant from, Instant to, int page, int size) {
-        if (page < 0) {
-            throw new InvalidPagingException("page must be greater than or equal to 0");
-        }
-        if (size < 1 || size > MAX_PAGE_SIZE) {
-            throw new InvalidPagingException("size must be between 1 and " + MAX_PAGE_SIZE);
-        }
-        if (from != null && to != null && !from.isBefore(to)) {
-            throw new InvalidReservationPeriodException("Reservation period from must be before to");
-        }
-        CallerGuard.CallerIdentity caller = callerGuard.requireReservationViewer();
-        List<ReservationStatus> statuses =
-                status == null ? List.of(ReservationStatus.values()) : List.of(status);
-        Instant effectiveFrom = from == null ? PERIOD_START : from;
-        Instant effectiveTo = to == null ? PERIOD_END : to;
-        PageRequest pageRequest = PageRequest.of(page, size);
-        Page<Reservation> reservations = caller.role() == AppUserRole.FIELD_WORKER
-                ? reservationRepository.findOwnForCaller(
-                        caller.municipalityId(), caller.userId(), statuses, effectiveFrom, effectiveTo, pageRequest)
-                : reservationRepository.findMunicipalityForCaller(
-                        caller.municipalityId(), statuses, effectiveFrom, effectiveTo, pageRequest);
-        return PagedResponse.from(reservations.map(ReservationResponse::from));
-    }
-
-    @Transactional(readOnly = true)
-    public ReservationResponse getById(Long id) {
-        CallerGuard.CallerIdentity caller = callerGuard.requireReservationViewer();
-        Reservation reservation = reservationRepository.findWithDetailsByIdAndMunicipality_Id(id, caller.municipalityId())
-                .orElseThrow(() -> new ReservationNotFoundException(id));
-        if (caller.role() == AppUserRole.FIELD_WORKER
-                && !reservation.getUser().getId().equals(caller.userId())) {
-            throw new ForbiddenOperationException("You do not have permission to view this reservation");
-        }
-        return ReservationResponse.from(reservation);
-    }
-
-    public ReservationResponse cancel(Long id) {
-        Long municipalityId = callerGuard.requireFieldWorker();
-        Long userId = callerGuard.requireCallerUserId();
-        Reservation reservation = reservationRepository.findWithDetailsByIdAndMunicipality_Id(id, municipalityId)
-                .orElseThrow(() -> new ReservationNotFoundException(id));
-        if (!reservation.getUser().getId().equals(userId)) {
-            throw new ForbiddenOperationException("You do not have permission to cancel this reservation");
-        }
-        if (reservation.getStatus() != ReservationStatus.CONFIRMED
-                || reservation.getVehicle().getStatus() == VehicleStatus.IN_USE) {
-            throw new ReservationNotCancellableException(cancellationConflictMessage(reservation));
-        }
-        reservation.cancel();
-        reservationRepository.save(reservation);
-        statusHistoryService.record(reservation, ReservationStatus.CANCELLED);
-        releaseVehicleIfUnblocked(reservation);
-        return ReservationResponse.from(reservation);
-    }
-
-    private String cancellationConflictMessage(Reservation reservation) {
-        if (reservation.getStatus() == ReservationStatus.IN_PROGRESS
-                || reservation.getVehicle().getStatus() == VehicleStatus.IN_USE) {
-            return "Reservation cannot be cancelled after the trip has started";
-        }
-        return "Reservation is not cancellable in status " + reservation.getStatus();
-    }
-
-    private void releaseVehicleIfUnblocked(Reservation reservation) {
-        Vehicle vehicle = reservation.getVehicle();
-        if (vehicle.getStatus() != VehicleStatus.RESERVED) {
-            return;
-        }
-        boolean stillOccupied = reservationRepository.existsActiveAtExcluding(
-                vehicle.getId(), reservation.getId(), clock.instant(), ACTIVE_STATUSES);
-        if (!stillOccupied) {
-            vehicleLifecycleService.changeStatus(vehicle, VehicleStatus.AVAILABLE, "Reservation cancelled");
-        }
-    }
-
     private ReservationResponse createReservation(
             Long vehicleId, ReservationPeriod period, boolean immediate) {
         Long municipalityId = callerGuard.requireFieldWorker();
@@ -215,7 +125,7 @@ public class ReservationService {
         Double batteryPercent = batteryTelemetryStore
                 .latest(municipality.getName(), vehicle.getUniqueSerial())
                 .map(BatteryTelemetryStore.BatteryReading::level)
-                .orElse(null);
+                .orElse(vehicle.getBatteryPercent());
         reservationValidator.validate(
                 vehicle.isActive(),
                 vehicle.getStatus(),
@@ -237,7 +147,7 @@ public class ReservationService {
         }
 
         if (reservationRepository.existsOverlapping(
-                vehicle.getId(), period.startAt(), period.endAt(), ACTIVE_STATUSES)) {
+                vehicle.getId(), period.startAt(), period.endAt(), ReservationStatus.ACTIVE_STATUSES)) {
             throw new ReservationConflictException();
         }
 

@@ -9,7 +9,7 @@ import pt.ua.MovingTree.dtos.PagedResponse;
 import pt.ua.MovingTree.dtos.TelemetryHistoryItem;
 import pt.ua.MovingTree.dtos.TelemetryHistoryResponse;
 import pt.ua.MovingTree.enums.TelemetryEventType;
-import pt.ua.MovingTree.exceptions.InvalidPagingException;
+import pt.ua.MovingTree.services.Paging;
 import pt.ua.MovingTree.exceptions.InvalidTelemetryRangeException;
 import pt.ua.MovingTree.exceptions.VehicleNotFoundException;
 import pt.ua.MovingTree.repositories.TelemetryHistoryRepository;
@@ -19,7 +19,7 @@ import pt.ua.MovingTree.security.CallerGuard;
 @Service
 @Transactional(readOnly = true)
 public class TelemetryHistoryService {
-    public static final int MAX_PAGE_SIZE = 100;
+    public static final int MAX_PAGE_SIZE = Paging.MAX_PAGE_SIZE;
     private static final Duration RAW_RANGE = Duration.ofHours(1);
 
     private final VehicleRepository vehicleRepository;
@@ -81,12 +81,7 @@ public class TelemetryHistoryService {
     }
 
     private void validatePaging(int page, int size) {
-        if (page < 0) {
-            throw new InvalidPagingException("page must be greater than or equal to 0");
-        }
-        if (size < 1 || size > MAX_PAGE_SIZE) {
-            throw new InvalidPagingException("size must be between 1 and " + MAX_PAGE_SIZE);
-        }
+        Paging.validate(page, size);
     }
 
     private <T> PagedResponse<T> page(List<T> content, int page, int size, long total) {

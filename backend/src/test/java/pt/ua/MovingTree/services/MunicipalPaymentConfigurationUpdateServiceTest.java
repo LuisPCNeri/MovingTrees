@@ -10,7 +10,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
-import pt.ua.MovingTree.dtos.UpdatePaymentConfigurationRequest;
+import pt.ua.MovingTree.dtos.PaymentConfiguration;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("Municipal payment configuration update service tests")
@@ -29,7 +29,7 @@ class MunicipalPaymentConfigurationUpdateServiceTest {
                         new BigDecimal("0.25"), 90, java.util.List.of()));
 
         var response = new MunicipalPaymentConfigurationUpdateService(municipalRulesService)
-                .updateMine(new UpdatePaymentConfigurationRequest(
+                .updateMine(new PaymentConfiguration(
                         new BigDecimal("15.00"), new BigDecimal("0.25")));
 
         assertEquals(new BigDecimal("15.00"), response.depositAmount());

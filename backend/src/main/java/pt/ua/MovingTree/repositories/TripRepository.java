@@ -26,7 +26,7 @@ public interface TripRepository extends JpaRepository<Trip, Long> {
             where trip.municipality.id = :municipalityId
               and trip.user.id = :userId
               and (:status is null or trip.status = :status)
-              and coalesce(trip.endedAt, trip.startedAt) >= :from
+              and (trip.endedAt is null or trip.endedAt > :from)
               and trip.startedAt < :to
               and (:hubId = -1 or coalesce(trip.endHub.id, trip.originHub.id) = :hubId)
             """)

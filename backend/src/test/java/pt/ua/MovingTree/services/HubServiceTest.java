@@ -24,7 +24,6 @@ import pt.ua.MovingTree.dtos.CreateHubRequest;
 import pt.ua.MovingTree.dtos.HubDetailsResponse;
 import pt.ua.MovingTree.dtos.HubOccupancyOverviewResponse;
 import pt.ua.MovingTree.dtos.HubOccupancyOverviewRow;
-import pt.ua.MovingTree.dtos.HubOccupancyRow;
 import pt.ua.MovingTree.dtos.HubResponse;
 import pt.ua.MovingTree.entities.Hub;
 import pt.ua.MovingTree.entities.Municipality;
@@ -109,7 +108,7 @@ class HubServiceTest {
         when(callerGuard.requireFleetOperatorOrFieldWorker())
                 .thenReturn(new CallerGuard.CallerIdentity(42L, pt.ua.MovingTree.enums.AppUserRole.FLEET_OPERATOR, null));
         when(hubRepository.findAllWithOccupancyByMunicipalityId(42L)).thenReturn(List.of(
-                new HubOccupancyRow(7L, "Central", 38.7, -9.1, true, "Caller municipality", 5L)));
+                new HubResponse(7L, "Central", 38.7, -9.1, true, "Caller municipality", 5L)));
 
         List<HubResponse> response = service.list();
 
@@ -124,7 +123,7 @@ class HubServiceTest {
         when(callerGuard.requireFleetOperatorOrFieldWorker())
                 .thenReturn(new CallerGuard.CallerIdentity(42L, pt.ua.MovingTree.enums.AppUserRole.FIELD_WORKER, 10L));
         when(hubRepository.findAllWithOccupancyByMunicipalityId(42L)).thenReturn(List.of(
-                new HubOccupancyRow(7L, "Central", 38.7, -9.1, true, "Caller municipality", 2L)));
+                new HubResponse(7L, "Central", 38.7, -9.1, true, "Caller municipality", 2L)));
 
         List<HubResponse> response = service.list();
 
