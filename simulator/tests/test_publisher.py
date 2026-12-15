@@ -42,6 +42,31 @@ def test_publishes_schema_validated_payload_to_municipality_vehicle_topic(
     assert payload["data"] == {"battery_level": 42}
 
 
+def test_routes_mixed_municipality_vehicles_to_their_own_topics(publisher, mqtt_client):
+    vehicles = [
+        Vehicle("MT-EB-01", "north-municipality", "central-hub"),
+        Vehicle("MT-CB-02", "south-municipality", "garden-hub"),
+    ]
+
+    for vehicle in vehicles:
+        publisher.publish(vehicle, "heartbeat", {})
+
+    published = [
+        (call.args[0], json.loads(call.args[1]))
+        for call in mqtt_client.publish.call_args_list
+    ]
+    assert [topic for topic, _ in published] == [
+        "telemetry/north-municipality/MT-EB-01",
+        "telemetry/south-municipality/MT-CB-02",
+    ]
+    assert [payload["municipality"] for _, payload in published] == [
+        vehicle.municipality for vehicle in vehicles
+    ]
+    assert [payload["vehicle_id"] for _, payload in published] == [
+        vehicle.serial for vehicle in vehicles
+    ]
+
+
 @pytest.mark.parametrize(
     ("event_type", "data"),
     [
