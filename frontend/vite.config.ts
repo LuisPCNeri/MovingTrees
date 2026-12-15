@@ -6,7 +6,15 @@ import { defineConfig } from 'vite'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [tailwindcss(), react()],
-  test: { setupFiles: ['src/test/dialog.ts'] },
+  test: {
+    setupFiles: ['src/test/dialog.ts'],
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: ['src/**/*.test.{ts,tsx}', 'src/test/**'],
+      reporter: [['lcov', { projectRoot: '..' }]],
+    },
+  },
   server: {
     // same-origin proxy so the backend session cookie is sent with API calls
     proxy: {
