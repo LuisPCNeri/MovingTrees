@@ -283,6 +283,127 @@ def test_one_shot_fault_injection_publishes_the_requested_fault(mosquitto, regis
         subscriber.loop_stop()
 
 
+def test_simulator_keeps_publishing_after_registry_becomes_unavailable(mosquitto):
+    request_count = [0]
+
+    snapshot = {
+        "vehicles": [
+            {
+                "serial": "MT-EB-01",
+                "municipality": "offline-test-municipality",
+                "hub": "central-hub",
+                "batteryCapacityWh": 500,
+            }
+        ],
+        "hubs": [
+            {
+                "municipality": "offline-test-municipality",
+                "hub": "central-hub",
+                "latitude": 38.7223,
+                "longitude": -9.1393,
+            },
+            {
+                "municipality": "offline-test-municipality",
+                "hub": "north-hub",
+                "latitude": 38.7300,
+                "longitude": -9.1400,
+            }
+        ],
+    }
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            request_count[0] += 1
+            body = json.dumps(snapshot).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, format, *args):
+            return
+
+    registry        = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    registry_thread = threading.Thread(target=registry.serve_forever, daemon=True)
+    registry_thread.start()
+
+    messages  = queue.Queue()
+    connected = threading.Event()
+
+    def on_connect(client, userdata, flags, reason_code, properties):
+
+        if reason_code == 0:
+            client.subscribe("telemetry/#")
+            connected.set()
+
+    def on_message(client, userdata, message):
+        messages.put((message.topic, json.loads(message.payload)))
+
+    subscriber = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
+    subscriber.username_pw_set("viewer", "demo-viewer-password")
+    subscriber.on_connect = on_connect
+    subscriber.on_message = on_message
+    subscriber.connect("127.0.0.1", 1883)
+    subscriber.loop_start()
+    process = None
+
+    try:
+        assert connected.wait(5)
+        environment = os.environ.copy()
+        environment.update(PUBLISH_RATE="8", VEHICLE_COUNT="1", MQTT_HOST="127.0.0.1", MQTT_PORT="1883", MQTT_USERNAME="simulator", 
+                           MQTT_PASSWORD="demo-simulator-password", FAULT_PROBABILITY="0", 
+                           SIMULATOR_REGISTRY_URL=( f"http://127.0.0.1:{registry.server_port}/internal/simulator/fleet"),
+                           SIMULATOR_API_KEY=REGISTRY_API_KEY,
+                           )
+
+        process = subprocess.Popen( 
+            [sys.executable, "-m", "simulator"], 
+            cwd    = ROOT,
+            env    = environment,
+            stdout = subprocess.DEVNULL,
+            stderr = subprocess.PIPE,
+            text   = True,
+        )
+
+        try:
+            first_topic, first_payload = messages.get(timeout=10)
+        except queue.Empty:
+            process.terminate()
+
+            _, stderr = process.communicate(timeout=5)
+            pytest.fail( "Simulator did not publish its first telemetry event " f"(exit code {process.returncode}):\n{stderr}")
+
+        SCHEMA_VALIDATOR.validate(first_payload)
+        assert first_topic == ("telemetry/offline-test-municipality/MT-EB-01")
+
+        registry.shutdown()
+        registry_thread.join()
+        registry.server_close()
+
+        second_topic, second_payload = messages.get(timeout=5)
+        SCHEMA_VALIDATOR.validate(second_payload)
+
+        assert second_topic == first_topic
+        assert second_payload["municipality"] == first_payload["municipality"]
+        assert request_count[0] == 1
+
+    finally:
+        if process is not None and process.poll() is None:
+            process.terminate()
+            _, stderr = process.communicate(timeout=5)
+            assert process.returncode == 0, stderr
+
+        subscriber.disconnect()
+        subscriber.loop_stop()
+
+        if registry_thread.is_alive():
+
+            registry.shutdown()
+            registry_thread.join()
+            registry.server_close()
+
+
 @pytest.mark.requirements("MT-43")
 def test_configured_rate_and_fleet_size_apply_after_restart(mosquitto, registry_server):
     first_run, first_fleet, first_types = collect_run(10, mosquitto, registry_server)
