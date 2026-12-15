@@ -59,6 +59,16 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Long>, JpaSpec
               and v.municipality.id = :municipalityId
               and v.deleted = false
             """)
+    Optional<Vehicle> findForFleetMutation(
+            @Param("id") Long id, @Param("municipalityId") Long municipalityId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select v from Vehicle v
+            where v.id = :id
+              and v.municipality.id = :municipalityId
+              and v.deleted = false
+            """)
     Optional<Vehicle> findForReservation(
             @Param("id") Long id, @Param("municipalityId") Long municipalityId);
 
