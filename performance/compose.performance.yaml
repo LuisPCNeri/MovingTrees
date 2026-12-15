@@ -1,0 +1,38 @@
+services:
+  perf-seed-telemetry:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["python", "/performance/publish_batteries.py"]
+    environment:
+      PYTHONPATH: /app
+      SIMULATOR_REGISTRY_URL: http://backend:8080/internal/simulator/fleet
+      SIMULATOR_API_KEY: ${SIMULATOR_API_KEY:?Set SIMULATOR_API_KEY}
+      MQTT_HOST: broker
+      MQTT_PORT: 1883
+      MQTT_USERNAME: simulator
+      MQTT_PASSWORD: ${MQTT_SIMULATOR_PASSWORD:?Set MQTT_SIMULATOR_PASSWORD}
+      PERF_SERIAL_PREFIX: ${PERF_SERIAL_PREFIX:-PERF-}
+      PERF_BATTERY_LEVEL: ${PERF_BATTERY_LEVEL:-95}
+    volumes:
+      - ./performance:/performance:ro
+    depends_on:
+      backend:
+        condition: service_started
+      broker:
+        condition: service_started
+
+  k6:
+    image: grafana/k6:2.0.0
+    working_dir: /scripts
+    entrypoint: ["k6"]
+    environment:
+      BASE_URL: ${PERF_BASE_URL:-http://frontend:8080}
+      SLO_PROFILE: ${SLO_PROFILE:-real}
+      K6_WEB_DASHBOARD: "false"
+    volumes:
+      - ./performance/k6:/scripts:ro
+      - ./performance/results:/results
+    depends_on:
+      frontend:
+        condition: service_started
