@@ -13,6 +13,7 @@ import jakarta.validation.Valid;
 import pt.ua.MovingTree.dtos.LogInRequest;
 import pt.ua.MovingTree.dtos.SessionProfileResponse;
 import pt.ua.MovingTree.dtos.UserResponse;
+import pt.ua.MovingTree.exceptions.UnauthenticatedException;
 import pt.ua.MovingTree.security.HttpSessionCallerContext;
 import pt.ua.MovingTree.services.SessionProfileService;
 import pt.ua.MovingTree.services.UserSignInService;
@@ -48,5 +49,15 @@ public class AuthController {
         session.setAttribute(HttpSessionCallerContext.TEAM_ID_ATTRIBUTE, uRep.teamId());
 
         return ResponseEntity.ok(uRep);
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(HttpServletRequest httpRequest) {
+        HttpSession session = httpRequest.getSession(false);
+        if (session == null || session.getAttribute(HttpSessionCallerContext.USER_ID_ATTRIBUTE) == null) {
+            throw new UnauthenticatedException();
+        }
+        session.invalidate();
+        return ResponseEntity.noContent().build();
     }
 }

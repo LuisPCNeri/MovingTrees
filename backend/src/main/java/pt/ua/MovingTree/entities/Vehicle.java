@@ -12,17 +12,20 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import java.time.Instant;
+import org.hibernate.annotations.Filter;
 import pt.ua.MovingTree.enums.TelemetryEventType;
 import pt.ua.MovingTree.enums.VehicleStatus;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import pt.ua.MovingTree.security.MunicipalityFilter;
 
 @Entity
 @Table(name = "vehicle", uniqueConstraints = @UniqueConstraint(
         name = "uq_vehicle_unique_serial", columnNames = "unique_serial"))
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Filter(name = MunicipalityFilter.NAME, deduceAliasInjectionPoints = false, condition = MunicipalityFilter.DIRECT_CONDITION)
 public class Vehicle {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

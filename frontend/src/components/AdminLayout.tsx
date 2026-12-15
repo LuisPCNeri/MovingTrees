@@ -1,19 +1,23 @@
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   Bike,
+  ChartColumn,
   CalendarDays,
   ClockArrowLeft,
   Command,
   LayoutGrid,
   Leaf,
+  HeartPulse,
   MapPin,
   Menu,
   Navigation,
   Search,
   SlidersVertical,
   Sparkles,
+  TriangleExclamationPoint,
   Users,
   Wallet,
+  Wrench,
   X,
   type LucideIcon,
 } from 'lucide-react'
@@ -30,12 +34,15 @@ const ROLE_NAV: Record<Role, Nav> = {
   MUNICIPAL_ADMINISTRATOR: [
     ['Users', Users, '/admin/users'],
     ['Rules and rates', SlidersVertical, '/admin/rules'],
-    ['Payments', Wallet, '/admin/payments/config'],
+    ['Payments', Wallet, '/admin/payments'],
+    ['Analytics', ChartColumn, '/admin/dashboard'],
+    ['System health', HeartPulse, '/admin/system-health'],
   ],
   FLEET_OPERATOR: [
     ['Overview', LayoutGrid, '/fleet/dashboard'],
     ['Vehicles', Bike, '/fleet/vehicles'],
     ['Hubs', MapPin, '/hubs'],
+    ['Maintenance', Wrench, '/maintenance'],
   ],
   FIELD_WORKER: [
     ['Vehicles', Leaf, '/vehicles'],
@@ -43,8 +50,9 @@ const ROLE_NAV: Record<Role, Nav> = {
     ['My reservations', CalendarDays, '/reservations'],
     ['Active trip', Navigation, '/trips/active'],
     ['Trip history', ClockArrowLeft, '/trips'],
+    ['Report a problem', TriangleExclamationPoint, '/report-problem'],
   ],
-  FIELD_TECHNICIAN: [],
+  FIELD_TECHNICIAN: [['My repairs', Wrench, '/tech/tickets']],
   CLIENT_MANAGER: [],
   PLATFORM_ADMIN: [],
 }
@@ -54,6 +62,7 @@ const MORE: Partial<Record<Role, [label: string, href: string][]>> = {
   MUNICIPAL_ADMINISTRATOR: [
     ['Create user', '/admin/users/new'],
     ['Rules history', '/admin/rules/history'],
+    ['Payment settings', '/admin/payments/config'],
   ],
   FLEET_OPERATOR: [
     ['Live fleet', '/fleet/live'],
@@ -62,6 +71,7 @@ const MORE: Partial<Record<Role, [label: string, href: string][]>> = {
     ['Hub occupancy', '/hubs/overview'],
     ['Occupancy alerts', '/alerts'],
     ['Register hub', '/hubs/new'],
+    ['New maintenance ticket', '/maintenance/new'],
   ],
 }
 
@@ -77,6 +87,10 @@ export function AdminLayout(props: Props) {
 
 export function FieldWorkerLayout(props: Props) {
   return <Shell role="FIELD_WORKER" {...props} />
+}
+
+export function TechnicianLayout(props: Props) {
+  return <Shell role="FIELD_TECHNICIAN" {...props} />
 }
 
 /**

@@ -2,6 +2,7 @@ package pt.ua.MovingTree.controllers;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -143,6 +144,33 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.fieldErrors.password").exists());
 
         verifyNoInteractions(userSignInService);
+    }
+
+    @Test
+    void logoutInvalidatesAuthenticatedSession() throws Exception {
+        MockHttpSession session = sessionWithCallerIdentity();
+
+        mockMvc.perform(post("/auth/logout").session(session))
+                .andExpect(status().isNoContent());
+
+        assertTrue(session.isInvalid());
+        verifyNoInteractions(userSignInService, sessionProfileService);
+    }
+
+    @Test
+    void logoutWithoutSessionReturnsUnauthorized() throws Exception {
+        mockMvc.perform(post("/auth/logout"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Authentication required"));
+    }
+
+    @Test
+    void logoutWithAnonymousSessionReturnsUnauthorized() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+
+        mockMvc.perform(post("/auth/logout").session(session))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Authentication required"));
     }
 
     private String credentialFailure(String username, String password) throws Exception {

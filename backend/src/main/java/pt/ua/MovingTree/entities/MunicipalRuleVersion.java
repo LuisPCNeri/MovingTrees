@@ -20,7 +20,9 @@ import java.util.Collections;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.Filter;
 import pt.ua.MovingTree.repositories.MunicipalRuleTeamVehicleTypeRepository.TeamRestriction;
+import pt.ua.MovingTree.security.MunicipalityFilter;
 
 @Entity
 @Table(name = "municipal_rule_version", uniqueConstraints = {
@@ -28,6 +30,7 @@ import pt.ua.MovingTree.repositories.MunicipalRuleTeamVehicleTypeRepository.Team
 })
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Filter(name = MunicipalityFilter.NAME, deduceAliasInjectionPoints = false, condition = MunicipalityFilter.DIRECT_CONDITION)
 public class MunicipalRuleVersion {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

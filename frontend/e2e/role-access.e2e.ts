@@ -35,7 +35,7 @@ test('an administrator only sees municipal sections and is refused a fleet page'
   await signIn(page, 'MUNICIPAL_ADMINISTRATOR')
 
   await expect(page).toHaveURL(/\/admin\/users$/)
-  await expect(sections(page).getByRole('link')).toHaveText(['Users', 'Rules and rates', 'Payments'])
+  await expect(sections(page).getByRole('link')).toHaveText(['Users', 'Rules and rates', 'Payments', 'Analytics', 'System health'])
 
   const requests = apiRequests(page)
   await page.goto('/fleet/dashboard')
@@ -50,7 +50,7 @@ test('a fleet operator only sees fleet sections and is refused the users page', 
   await signIn(page, 'FLEET_OPERATOR')
 
   await expect(page).toHaveURL(/\/fleet\/dashboard$/)
-  await expect(sections(page).getByRole('link')).toHaveText(['Overview', 'Vehicles', 'Hubs'])
+  await expect(sections(page).getByRole('link')).toHaveText(['Overview', 'Vehicles', 'Hubs', 'Maintenance'])
 
   const requests = apiRequests(page)
   await page.goto('/admin/users')

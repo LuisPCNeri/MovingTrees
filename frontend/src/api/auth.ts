@@ -29,6 +29,7 @@ export const HOME: Partial<Record<Role, string>> = {
   MUNICIPAL_ADMINISTRATOR: '/admin/users',
   FLEET_OPERATOR: '/fleet/dashboard',
   FIELD_WORKER: '/vehicles',
+  FIELD_TECHNICIAN: '/tech/tickets',
 }
 
 const ADMINISTRATOR: Role[] = ['MUNICIPAL_ADMINISTRATOR']
@@ -43,10 +44,11 @@ const EVERYONE: Role[] = ['MUNICIPAL_ADMINISTRATOR', 'FLEET_OPERATOR', 'FIELD_WO
 const ROUTE_ROLES: [pattern: RegExp, roles: Role[]][] = [
   [/^\/admin\//, ADMINISTRATOR],
   [/^\/(fleet|hubs)(\/|$)/, FLEET_OPERATOR],
-  [/^\/alerts$/, FLEET_OPERATOR],
+  [/^\/(alerts|maintenance)(\/|$)/, FLEET_OPERATOR],
+  [/^\/tech\//, ['FIELD_TECHNICIAN']],
   // the backend also lets operators read a reservation
   [/^\/reservations\/[^/]+$/, ['FIELD_WORKER', 'FLEET_OPERATOR']],
-  [/^\/(vehicles|reservations|recommend|trips)(\/|$)/, FIELD_WORKER],
+  [/^\/(vehicles|reservations|recommend|trips|report-problem)(\/|$)/, FIELD_WORKER],
   [/^\/notifications$/, EVERYONE],
 ]
 

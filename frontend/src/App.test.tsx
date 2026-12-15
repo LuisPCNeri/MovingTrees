@@ -29,7 +29,7 @@ describe('App', () => {
       sections()
         .getAllByRole('link')
         .map((a) => a.textContent),
-    ).toEqual(['Overview', 'Vehicles', 'Hubs'])
+    ).toEqual(['Overview', 'Vehicles', 'Hubs', 'Maintenance'])
     expect(screen.getByText('Paulo Reis')).toBeTruthy()
     expect(screen.getByText('Fleet operator')).toBeTruthy()
   })

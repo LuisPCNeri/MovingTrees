@@ -12,10 +12,18 @@ interface Props<T> {
   load: (page: number, signal: AbortSignal) => Promise<Page<T>>
   /** what changed, shown before the time */
   entry: (change: T) => ReactNode
+  /** the time shown for an entry; defaults to its occurredAt */
+  at?: (change: T) => string
+  empty?: string
 }
 
-/** Status changes, oldest first, one page at a time. */
-export function StatusHistory<T extends { id: number; occurredAt: string }>({ load, entry }: Props<T>) {
+/** Status changes, oldest first, one page at a time; also lists other dated records through `at`. */
+export function StatusHistory<T extends { id: number }>({
+  load,
+  entry,
+  at = (change) => (change as T & { occurredAt: string }).occurredAt,
+  empty = 'No status changes yet.',
+}: Props<T>) {
   const [page, setPage] = useState(0)
   const { data, error } = useLoad(useCallback((signal: AbortSignal) => load(page, signal), [load, page]))
 
@@ -26,7 +34,7 @@ export function StatusHistory<T extends { id: number; occurredAt: string }>({ lo
       </p>
     )
   if (!data) return <p className="mt-4 text-sm text-slate-500">Loading…</p>
-  if (!data.content.length) return <p className="mt-4 text-sm text-slate-500">No status changes yet.</p>
+  if (!data.content.length) return <p className="mt-4 text-sm text-slate-500">{empty}</p>
 
   return (
     <>
@@ -38,8 +46,8 @@ export function StatusHistory<T extends { id: number; occurredAt: string }>({ lo
               className="absolute top-1/2 left-0 size-[11px] -translate-y-1/2 rounded-full border-2 border-paper bg-brand shadow-[0_0_0_1px_var(--color-line)]"
             />
             <span className="flex flex-wrap items-center gap-2">{entry(change)}</span>
-            <time dateTime={change.occurredAt} className="text-[0.68rem] font-medium tracking-wide text-slate-500 tabular-nums">
-              {dateTime(change.occurredAt)}
+            <time dateTime={at(change)} className="text-[0.68rem] font-medium tracking-wide text-slate-500 tabular-nums">
+              {dateTime(at(change))}
             </time>
           </li>
         ))}

@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { AdminLayout, FieldWorkerLayout } from './AdminLayout'
+import { AdminLayout, FieldWorkerLayout, TechnicianLayout } from './AdminLayout'
 import { SessionContext } from './session'
 import { profile } from '../test/session'
 import type { Role } from '../api/users'
@@ -29,7 +29,7 @@ describe('AdminLayout', () => {
     history.replaceState({}, '', '/hubs')
     render(<AdminLayout active="Hubs" breadcrumb="Municipality / Hubs" children={null} />)
 
-    expect(links()).toEqual({ Overview: '/fleet/dashboard', Vehicles: '/fleet/vehicles', Hubs: '/hubs' })
+    expect(links()).toEqual({ Overview: '/fleet/dashboard', Vehicles: '/fleet/vehicles', Hubs: '/hubs', Maintenance: '/maintenance' })
     expect(sections().getByRole('link', { name: 'Hubs' }).getAttribute('aria-current')).toBe('page')
   })
 
@@ -43,7 +43,15 @@ describe('AdminLayout', () => {
       'My reservations': '/reservations',
       'Active trip': '/trips/active',
       'Trip history': '/trips',
+      'Report a problem': '/report-problem',
     })
+  })
+
+  it('before the session is known, a technician page shows the technician sections', () => {
+    history.replaceState({}, '', '/tech/tickets')
+    render(<TechnicianLayout active="My repairs" breadcrumb="Technician / My repairs" children={null} />)
+
+    expect(links()).toEqual({ 'My repairs': '/tech/tickets' })
   })
 
   it('shows no sections rather than guessing on a page every role can open', () => {
@@ -57,7 +65,13 @@ describe('AdminLayout', () => {
     history.replaceState({}, '', '/notifications')
     signedIn('MUNICIPAL_ADMINISTRATOR')
 
-    expect(links()).toEqual({ Users: '/admin/users', 'Rules and rates': '/admin/rules', Payments: '/admin/payments/config' })
+    expect(links()).toEqual({
+      Users: '/admin/users',
+      'Rules and rates': '/admin/rules',
+      Payments: '/admin/payments',
+      Analytics: '/admin/dashboard',
+      'System health': '/admin/system-health',
+    })
     expect(screen.getByText('Paulo Reis')).toBeTruthy()
     expect(screen.getByText('Municipal administrator')).toBeTruthy()
   })

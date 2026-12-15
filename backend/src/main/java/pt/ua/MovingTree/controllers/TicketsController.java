@@ -30,6 +30,8 @@ import pt.ua.MovingTree.dtos.RecordMaintenanceInterventionRequest;
 import pt.ua.MovingTree.dtos.PagedResponse;
 import pt.ua.MovingTree.enums.MaintenanceTicketSeverity;
 import pt.ua.MovingTree.enums.MaintenanceTicketStatus;
+import pt.ua.MovingTree.security.Permission;
+import pt.ua.MovingTree.security.RequiresPermission;
 import pt.ua.MovingTree.services.MaintenanceTicketCreationService;
 import pt.ua.MovingTree.services.MaintenanceTicketQueryService;
 import pt.ua.MovingTree.services.MaintenanceTicketAssignmentService;
@@ -71,6 +73,7 @@ public class TicketsController {
     }
 
     @GetMapping
+    @RequiresPermission(Permission.TICKET_MANAGE)
     public PagedResponse<MaintenanceTicketResponse> list(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
@@ -83,28 +86,33 @@ public class TicketsController {
     }
 
     @GetMapping("/{id}")
+    @RequiresPermission(Permission.TICKET_MANAGE)
     public MaintenanceTicketDetailsResponse getById(@PathVariable Long id) {
         return queryService.getById(id);
     }
 
     @PatchMapping("/{id}/assign")
+    @RequiresPermission(Permission.TICKET_MANAGE)
     public MaintenanceTicketResponse assign(
             @PathVariable Long id, @Valid @RequestBody AssignMaintenanceTicketRequest request) {
         return assignmentService.assign(id, request);
     }
 
     @PatchMapping("/{id}/status")
+    @RequiresPermission(Permission.TICKET_STATUS)
     public MaintenanceTicketResponse advance(
             @PathVariable Long id, @Valid @RequestBody AdvanceMaintenanceTicketStatusRequest request) {
         return statusService.advance(id, request);
     }
 
     @GetMapping("/{id}/interventions")
+    @RequiresPermission(Permission.INTERVENTION_VIEW)
     public List<MaintenanceInterventionResponse> listInterventions(@PathVariable Long id) {
         return interventionQueryService.list(id);
     }
 
     @PostMapping("/{id}/interventions")
+    @RequiresPermission(Permission.INTERVENTION_MANAGE)
     public ResponseEntity<MaintenanceInterventionResponse> recordIntervention(
             @PathVariable Long id,
             @Valid @RequestBody RecordMaintenanceInterventionRequest request) {
@@ -117,6 +125,7 @@ public class TicketsController {
     }
 
     @PostMapping
+    @RequiresPermission(Permission.TICKET_MANAGE)
     public ResponseEntity<MaintenanceTicketResponse> create(
             @Valid @RequestBody CreateMaintenanceTicketRequest request) {
         MaintenanceTicketResponse created = creationService.create(request);
@@ -128,6 +137,7 @@ public class TicketsController {
     }
 
     @PostMapping(value = "/reports", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @RequiresPermission(Permission.FIELD_REPORT)
     public ResponseEntity<MaintenanceTicketResponse> report(
             @Valid @ModelAttribute FieldProblemReportRequest request,
             @RequestPart(name = "photo", required = false) MultipartFile photo) {
@@ -141,6 +151,7 @@ public class TicketsController {
     }
 
     @GetMapping("/{id}/photo")
+    @RequiresPermission(Permission.TICKET_PHOTO)
     public ResponseEntity<byte[]> photo(@PathVariable Long id) {
         TicketPhotoContent photo = photoQueryService.getPhoto(id);
         return ResponseEntity.ok()
