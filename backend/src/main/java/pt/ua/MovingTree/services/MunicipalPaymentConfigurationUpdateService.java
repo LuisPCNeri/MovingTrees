@@ -2,8 +2,7 @@ package pt.ua.MovingTree.services;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import pt.ua.MovingTree.dtos.PaymentConfigurationResponse;
-import pt.ua.MovingTree.dtos.UpdatePaymentConfigurationRequest;
+import pt.ua.MovingTree.dtos.PaymentConfiguration;
 
 @Service
 @Transactional
@@ -14,9 +13,9 @@ public class MunicipalPaymentConfigurationUpdateService {
         this.municipalRulesService = municipalRulesService;
     }
 
-    public PaymentConfigurationResponse updateMine(UpdatePaymentConfigurationRequest request) {
+    public PaymentConfiguration updateMine(PaymentConfiguration request) {
         var rules = municipalRulesService.updatePaymentConfigurationMine(
                 request.depositAmount(), request.overtimeRatePerMinute());
-        return new PaymentConfigurationResponse(rules.depositAmount(), rules.overtimeRatePerMinute());
+        return new PaymentConfiguration(rules.depositAmount(), rules.overtimeRatePerMinute());
     }
 }

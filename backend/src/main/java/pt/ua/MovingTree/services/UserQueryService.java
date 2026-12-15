@@ -9,7 +9,6 @@ import pt.ua.MovingTree.dtos.PagedResponse;
 import pt.ua.MovingTree.dtos.UserFilter;
 import pt.ua.MovingTree.dtos.UserResponse;
 import pt.ua.MovingTree.entities.AppUser;
-import pt.ua.MovingTree.exceptions.InvalidPagingException;
 import pt.ua.MovingTree.exceptions.UserNotFoundException;
 import pt.ua.MovingTree.repositories.AppUserRepository;
 import pt.ua.MovingTree.repositories.AppUserSpecifications;
@@ -18,7 +17,7 @@ import pt.ua.MovingTree.security.CallerGuard;
 @Service
 @Transactional(readOnly = true)
 public class UserQueryService {
-    public static final int MAX_PAGE_SIZE = 100;
+    public static final int MAX_PAGE_SIZE = Paging.MAX_PAGE_SIZE;
 
     private final AppUserRepository userRepository;
     private final CallerGuard callerGuard;
@@ -29,12 +28,7 @@ public class UserQueryService {
     }
 
     public PagedResponse<UserResponse> list(int page, int size, UserFilter filter) {
-        if (page < 0) {
-            throw new InvalidPagingException("page must be greater than or equal to 0");
-        }
-        if (size < 1 || size > MAX_PAGE_SIZE) {
-            throw new InvalidPagingException("size must be between 1 and " + MAX_PAGE_SIZE);
-        }
+        Paging.validate(page, size);
         Long municipalityId = callerGuard.requireMunicipalAdministrator();
         Page<AppUser> users = userRepository.findAll(
                 AppUserSpecifications.forListing(municipalityId, filter),

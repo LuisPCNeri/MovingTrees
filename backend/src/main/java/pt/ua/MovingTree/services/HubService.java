@@ -67,9 +67,7 @@ public class HubService {
     @Transactional(readOnly = true)
     public List<HubResponse> list() {
         Long municipalityId = callerGuard.requireFleetOperatorOrFieldWorker().municipalityId();
-        return hubRepository.findAllWithOccupancyByMunicipalityId(municipalityId).stream()
-                .map(HubResponse::from)
-                .toList();
+        return hubRepository.findAllWithOccupancyByMunicipalityId(municipalityId);
     }
 
     @Transactional(readOnly = true)
