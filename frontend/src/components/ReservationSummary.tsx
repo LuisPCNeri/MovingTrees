@@ -9,15 +9,19 @@ export function ReservationSummary({ reservation: r, headingId }: { reservation:
   return (
     <>
       <ReservationStatusBadge status={r.status} />
-      <h2 id={headingId} className="mt-4 text-xl font-semibold">
+      <h2 id={headingId} className="mt-4 text-2xl leading-tight text-forest">
         {r.vehicleName} · {r.vehicleCode}
       </h2>
-      <p className="mt-3 flex items-center gap-2 text-sm text-slate-700">
-        <Clock className="size-4 text-slate-500" aria-hidden />
+      <p className="mt-3 flex items-center gap-2 text-sm font-medium text-slate-500">
+        <span className="grid size-6 place-items-center rounded-full bg-mint/45 text-forest" aria-hidden>
+          <Clock className="size-3.5" />
+        </span>
         {date.format(start)} · {time.format(start)} – {time.format(new Date(r.endAt))}
       </p>
-      <p className="mt-2 flex items-center gap-2 text-sm text-slate-700">
-        <MapPin className="size-4 text-slate-500" aria-hidden />
+      <p className="mt-2 flex items-center gap-2 text-sm font-medium text-slate-500">
+        <span className="grid size-6 place-items-center rounded-full bg-mint/45 text-forest" aria-hidden>
+          <MapPin className="size-3.5" />
+        </span>
         {r.hubName}
       </p>
     </>

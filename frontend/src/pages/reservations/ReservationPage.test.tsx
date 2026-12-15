@@ -43,7 +43,7 @@ describe('ReservationPage', () => {
   it('opens in the field worker area with My reservations selected', async () => {
     const fetch = mockReservation()
     render(<ReservationPage id="42" />)
-    expect(screen.getByText('Field worker').tagName).toBe('P')
+    expect(screen.getByText('Field agent').tagName).toBe('P')
     expect(screen.getByText('My reservations', { selector: '[aria-current="page"]' })).toBeTruthy()
     expect(
       within(screen.getByRole('navigation', { name: 'Breadcrumb' }))

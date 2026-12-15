@@ -75,7 +75,7 @@ describe('TicketPage', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: action }))
 
-    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Reassign', action])
+    expect(within(screen.getByRole('main')).getAllByRole('button').map((b) => b.textContent)).toEqual(['Reassign', action])
     expect(patches(fetch)).toEqual([['/api/tickets/12/status', expect.objectContaining({ body: JSON.stringify({ status: next }) })]])
   })
 
@@ -83,7 +83,7 @@ describe('TicketPage', () => {
     open(details('CLOSED', 5))
 
     expect(await screen.findByText('This ticket is closed.')).toBeTruthy()
-    expect(screen.queryAllByRole('button')).toHaveLength(0)
+    expect(within(screen.getByRole('main')).queryAllByRole('button')).toHaveLength(0)
   })
 
   it('assigns the ticket to the chosen technician and reloads it', async () => {

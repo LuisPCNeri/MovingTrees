@@ -18,7 +18,7 @@ const REASONS: Record<UnavailableReason, [LucideIcon, string]> = {
 export function VehicleStatusBadge({ status }: { status: VehicleStatus }) {
   const [Icon, colours] = BADGES[status]
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs ring-1 ${colours}`}>
+    <span className={`chip ring-1 ${colours}`}>
       <Icon className="size-3" aria-hidden />
       {VEHICLE_STATUS_LABELS[status]}
     </span>

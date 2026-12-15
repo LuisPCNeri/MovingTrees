@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type FormEvent, type ReactNode } from 'react'
+import { X } from 'lucide-react'
 import { Banner } from './form'
 import { BUTTON_PRIMARY, BUTTON_SECONDARY } from './styles'
 
@@ -35,12 +36,23 @@ export function DialogForm({ title, error, saving, submitLabel, onSubmit, onChan
         e.preventDefault()
         onClose()
       }}
-      className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-xl border border-slate-200 bg-white p-6 shadow-lg backdrop:bg-slate-900/40"
+      className="m-auto w-[calc(100%-2rem)] max-w-lg overflow-hidden rounded-2xl border border-line bg-paper p-0 shadow-[0_40px_120px_-30px_rgb(14_58_42/0.55)] backdrop:bg-forest/45 backdrop:backdrop-blur-[3px]"
     >
-      <form onSubmit={onSubmit} onChange={onChange} noValidate>
-        <h2 id={heading} className="text-lg font-semibold">
-          {title}
-        </h2>
+      <div aria-hidden className="h-1 w-full bg-gradient-to-r from-forest via-brand to-gold" />
+      <form onSubmit={onSubmit} onChange={onChange} noValidate className="p-6">
+        <div className="flex items-start justify-between gap-4">
+          <h2 id={heading} className="text-2xl text-forest">
+            {title}
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="grid size-8 shrink-0 place-items-center rounded-full text-slate-500 transition-colors hover:bg-canvas hover:text-forest"
+          >
+            <X className="size-4" aria-hidden />
+          </button>
+        </div>
         {error && <Banner tone="error">{error}</Banner>}
         {children}
         <div className="mt-8 flex flex-wrap gap-3">

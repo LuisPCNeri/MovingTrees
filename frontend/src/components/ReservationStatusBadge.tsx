@@ -12,7 +12,7 @@ const BADGES: Record<ReservationStatus, [LucideIcon, string]> = {
 export function ReservationStatusBadge({ status }: { status: ReservationStatus }) {
   const [Icon, colours] = BADGES[status]
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs ring-1 ${colours}`}>
+    <span className={`chip ring-1 ${colours}`}>
       <Icon className="size-3" aria-hidden />
       {RESERVATION_LABELS[status]}
     </span>

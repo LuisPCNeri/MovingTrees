@@ -38,11 +38,15 @@ export function StatusHistory<T extends { id: number }>({
 
   return (
     <>
-      <ol className="mt-4 divide-y divide-slate-100">
+      <ol className="relative mt-5 space-y-1 before:absolute before:top-3 before:bottom-3 before:left-[5px] before:w-px before:bg-line">
         {data.content.map((change) => (
-          <li key={change.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
+          <li key={change.id} className="relative flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pl-7">
+            <span
+              aria-hidden
+              className="absolute top-1/2 left-0 size-[11px] -translate-y-1/2 rounded-full border-2 border-paper bg-brand shadow-[0_0_0_1px_var(--color-line)]"
+            />
             <span className="flex flex-wrap items-center gap-2">{entry(change)}</span>
-            <time dateTime={at(change)} className="text-xs text-slate-500">
+            <time dateTime={at(change)} className="text-[0.68rem] font-medium tracking-wide text-slate-500 tabular-nums">
               {dateTime(at(change))}
             </time>
           </li>
@@ -64,11 +68,11 @@ export function VehicleStatusHistory({ vehicleId }: { vehicleId: number }) {
           {change.fromStatus && (
             <>
               <VehicleStatusBadge status={change.fromStatus} />
-              <ArrowRight className="size-3.5 text-slate-400" aria-label="to" />
+              <ArrowRight className="size-3.5 text-slate-500" aria-label="to" />
             </>
           )}
           <VehicleStatusBadge status={change.toStatus} />
-          <span className="text-sm text-slate-700">{change.reason}</span>
+          <span className="text-sm text-slate-500">{change.reason}</span>
         </>
       )}
     />
