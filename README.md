@@ -36,6 +36,32 @@ default; override them with `POSTGRES_DB`, `POSTGRES_USER`, and
 `POSTGRES_PORT`, and `MQTT_PORT` if the defaults are occupied. Never commit
 `.env`.
 
+## Full-stack E2E tests
+
+The root e2e/ suite drives the production NGINX frontend, Spring Boot backend,
+PostgreSQL, Mosquitto, and telemetry simulator through an isolated Compose
+project. It seeds its own E2E municipality, hubs, vehicles, and users, and
+removes its volumes when it finishes.
+
+Install the browser once:
+```
+cd e2e
+npm ci --ignore-scripts
+npm run test:e2e:install
+cd ..
+```
+
+Then run the full suite from the repository root (Docker is required):
+
+bash scripts/run-e2e-fullstack.sh
+
+The script uses movingtrees-e2e and test-only ports and credentials, so it
+does not need .env or touch the local development stack. Use E2E_KEEP=1 to
+keep the stack running after a run. Pass a spec path to run a subset, for
+example bash scripts/run-e2e-fullstack.sh tests/telemetry.e2e.ts. Reports are
+written under e2e/reports/. The frontend/e2e/ suite remains the faster
+browser suite with mocked API responses.
+
 ## Performance SLOs
 
 The k6 critical-flow load test and its SLO table are documented in

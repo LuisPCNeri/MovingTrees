@@ -43,6 +43,7 @@ coverage/
 .pytest_cache/
 /reports/
 /frontend/reports/
+/e2e/reports/
 /performance/results/*.json
 
 # Python

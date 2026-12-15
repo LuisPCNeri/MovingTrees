@@ -31,12 +31,16 @@ those events to update its live view of vehicles.
 │   ├── src/test/java/                   # unit and integration tests
 │   └── pom.xml                           # Maven dependencies and build
 ├── frontend/
-│   ├── src/api/                         # API calls and shared API hooks
+│   ├── src/api/                         # API calls and shared hooks
 │   ├── src/components/                  # reusable UI components
 │   ├── src/pages/                       # screens, grouped by product area
 │   ├── src/test/                        # shared UI test helpers
-│   ├── e2e/                             # Playwright browser tests
+│   ├── e2e/                             # mocked Playwright browser tests
 │   └── package.json                     # npm scripts and dependencies
+├── e2e/
+│   ├── tests/                           # full-stack Playwright browser flows
+│   ├── seed.sql                         # isolated E2E dataset
+│   └── playwright.config.ts             # browser suite configuration
 ├── simulator/
 │   ├── generators/                      # battery, GPS, lock, and fault models
 │   ├── tests/                           # Python unit and integration tests
@@ -215,7 +219,7 @@ Tailwind CSS 4.
 - `frontend/src/api/` contains typed backend calls and hooks. Keep endpoint
   details here rather than scattering `fetch` calls throughout page markup.
 - `frontend/src/test/` contains shared test setup and helpers such as API mocks.
-- `frontend/e2e/` contains Playwright browser tests.
+- `frontend/e2e/` contains mocked Playwright browser tests.
 
 `App.tsx` currently maps URL paths to pages with a small path switch and normal
 anchor navigation. Keep new route matching consistent with this approach unless
@@ -255,6 +259,27 @@ npm run build
 The component tests use Vitest and Testing Library. Playwright tests exercise
 browser flows and mock API responses, so they do not normally need the backend
 to be running. `npm run build` type-checks and bundles the app.
+
+### Full-stack E2E checks
+
+The root `e2e/` suite exercises the real UI, REST API, PostgreSQL, Mosquitto,
+and telemetry simulator through an isolated Compose project. From the
+repository root (Docker is required):
+
+```sh
+cd e2e
+npm ci --ignore-scripts
+npm run test:e2e:install   # first run only; downloads Chromium
+cd ..
+bash scripts/run-e2e-fullstack.sh
+```
+
+The script starts `movingtrees-e2e` on test-only ports with test-only
+credentials, seeds `e2e/seed.sql`, waits for simulator telemetry, and removes
+its volumes afterwards. Set `E2E_KEEP=1` to keep the stack for debugging, and
+pass a spec path to run a subset, for example
+`bash scripts/run-e2e-fullstack.sh tests/telemetry.e2e.ts`. Reports are written
+to `e2e/reports/`.
 
 In production, NGINX serves the built single-page application and proxies
 `/api/` requests to the backend, removing the `/api` prefix. It also forwards
@@ -316,6 +341,7 @@ checks the changed paths and runs only the relevant project jobs:
 | Backend | Maven `verify`, including unit tests, Testcontainers integration tests, and JaCoCo coverage. |
 | Simulator | Install pinned Python requirements and run `pytest`. |
 | NGINX proxy | Run `scripts/test-nginx-config.sh` with Docker Compose. |
+| Full-stack E2E | Run the root `e2e/` Playwright suite through `scripts/run-e2e-fullstack.sh` with Docker Compose. |
 
 Changes to workflow configuration are set up to trigger the affected CI jobs.
 If your change crosses project boundaries, update the workflow's path filter
