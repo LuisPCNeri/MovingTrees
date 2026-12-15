@@ -25,6 +25,24 @@ test('live telemetry updates, a fault notification and its automatic maintenance
 
   injectFault('E2E-BIKE-02', 'brake_failure', 'critical')
 
+  await expect
+    .poll(
+      async () => {
+        const response = await page.request.get('/api/notifications?page=0&size=20')
+        if (!response.ok()) return false
+        const body = (await response.json()) as {
+          content?: Array<{ type: string; reference: string }>
+        }
+        return (
+          body.content?.some(
+            (notification) => notification.type === 'VEHICLE_FAULT' && notification.reference === 'E2E-BIKE-02',
+          ) ?? false
+        )
+      },
+      { timeout: 15_000 },
+    )
+    .toBe(true)
+
   const bell = page.getByRole('banner').getByRole('link', { name: /^Notifications/ })
   await bell.click()
   await expect(page.getByRole('heading', { name: 'Notifications', exact: true })).toBeVisible()
