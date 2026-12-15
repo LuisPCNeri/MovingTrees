@@ -14,13 +14,16 @@ import jakarta.persistence.UniqueConstraint;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.Filter;
 import pt.ua.MovingTree.enums.MaintenanceTicketSeverity;
+import pt.ua.MovingTree.security.MunicipalityFilter;
 
 @Entity
 @Table(name = "maintenance_sla_rule", uniqueConstraints = @UniqueConstraint(
         name = "uq_maintenance_sla_municipality_severity", columnNames = {"municipality_id", "severity"}))
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Filter(name = MunicipalityFilter.NAME, deduceAliasInjectionPoints = false, condition = MunicipalityFilter.DIRECT_CONDITION)
 public class MaintenanceSlaRule {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

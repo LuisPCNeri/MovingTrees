@@ -14,12 +14,15 @@ import java.time.Instant;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.Filter;
 import pt.ua.MovingTree.enums.OccupancyLimitType;
+import pt.ua.MovingTree.security.MunicipalityFilter;
 
 @Entity
 @Table(name = "occupancy_alert")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Filter(name = MunicipalityFilter.NAME, deduceAliasInjectionPoints = false, condition = MunicipalityFilter.HUB_CONDITION)
 public class OccupancyAlert {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

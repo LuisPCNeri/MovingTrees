@@ -21,6 +21,8 @@ import pt.ua.MovingTree.dtos.UpdateUserStatusRequest;
 import pt.ua.MovingTree.dtos.UserResponse;
 import pt.ua.MovingTree.enums.AppUserRole;
 import pt.ua.MovingTree.enums.AppUserStatus;
+import pt.ua.MovingTree.security.Permission;
+import pt.ua.MovingTree.security.RequiresPermission;
 import pt.ua.MovingTree.services.UserQueryService;
 import pt.ua.MovingTree.services.UserRegistrationService;
 import pt.ua.MovingTree.services.UserStatusService;
@@ -43,6 +45,7 @@ public class UsersController {
     }
 
     @GetMapping
+    @RequiresPermission(Permission.USER_MANAGE)
     public PagedResponse<UserResponse> list(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
@@ -54,21 +57,25 @@ public class UsersController {
     }
 
     @GetMapping("/{id}")
+    @RequiresPermission(Permission.USER_MANAGE)
     public UserResponse getById(@PathVariable long id) {
         return queryService.getById(id);
     }
 
     @PutMapping("/{id}")
+    @RequiresPermission(Permission.USER_MANAGE)
     public UserResponse update(@PathVariable long id, @Valid @RequestBody UpdateUserRequest request) {
         return updateService.update(id, request);
     }
 
     @PatchMapping("/{id}/status")
+    @RequiresPermission(Permission.USER_MANAGE)
     public UserResponse changeStatus(@PathVariable long id, @Valid @RequestBody UpdateUserStatusRequest request) {
         return statusService.changeStatus(id, request);
     }
 
     @PostMapping
+    @RequiresPermission(Permission.USER_MANAGE)
     public ResponseEntity<UserResponse> register(@Valid @RequestBody CreateUserRequest request) {
         UserResponse created = registrationService.register(request);
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()

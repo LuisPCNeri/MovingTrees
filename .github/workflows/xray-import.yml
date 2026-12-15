@@ -48,7 +48,7 @@ jobs:
             -H "Accept: application/vnd.github.raw" > xray_story_folders.py
 
       - name: Download test reports
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: "*-test-reports"
           path: reports
