@@ -2,7 +2,6 @@ package pt.ua.MovingTree.services;
 
 import java.time.Clock;
 import java.time.Instant;
-import java.util.List;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,22 +13,22 @@ import pt.ua.MovingTree.repositories.ReservationRepository;
 
 @Service
 public class ReservationLifecycleScheduler {
-    private static final List<ReservationStatus> ACTIVE_STATUSES =
-            List.of(ReservationStatus.CONFIRMED, ReservationStatus.IN_PROGRESS);
-
     private final ReservationRepository reservationRepository;
     private final VehicleLifecycleService vehicleLifecycleService;
     private final ReservationStatusHistoryService statusHistoryService;
+    private final TripPaymentProcessor paymentProcessor;
     private final Clock clock;
 
     public ReservationLifecycleScheduler(
             ReservationRepository reservationRepository,
             VehicleLifecycleService vehicleLifecycleService,
             ReservationStatusHistoryService statusHistoryService,
+            TripPaymentProcessor paymentProcessor,
             Clock clock) {
         this.reservationRepository = reservationRepository;
         this.vehicleLifecycleService = vehicleLifecycleService;
         this.statusHistoryService = statusHistoryService;
+        this.paymentProcessor = paymentProcessor;
         this.clock = clock;
     }
 
@@ -71,6 +70,7 @@ public class ReservationLifecycleScheduler {
             reservation.expire();
             reservationRepository.save(reservation);
             statusHistoryService.record(reservation, ReservationStatus.EXPIRED);
+            paymentProcessor.releaseDeposit(reservation);
             releaseVehicleIfUnblocked(reservation, now, "Reservation expired");
         }
     }
@@ -81,7 +81,7 @@ public class ReservationLifecycleScheduler {
             return;
         }
         boolean stillOccupied = reservationRepository.existsActiveAtExcluding(
-                vehicle.getId(), reservation.getId(), now, ACTIVE_STATUSES);
+                vehicle.getId(), reservation.getId(), now, ReservationStatus.ACTIVE_STATUSES);
         if (!stillOccupied) {
             vehicleLifecycleService.changeStatus(vehicle, VehicleStatus.AVAILABLE, reason);
         }

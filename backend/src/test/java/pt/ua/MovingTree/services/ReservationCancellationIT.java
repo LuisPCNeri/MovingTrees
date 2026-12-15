@@ -31,7 +31,7 @@ import pt.ua.MovingTree.support.PostgresIntegrationTest;
 @DisplayName("Reservation cancellation integration tests")
 class ReservationCancellationIT extends PostgresIntegrationTest {
     @Autowired
-    private ReservationService reservationService;
+    private ReservationCancellationService cancellationService;
     @Autowired
     private JdbcTemplate jdbc;
     @PersistenceContext
@@ -51,7 +51,7 @@ class ReservationCancellationIT extends PostgresIntegrationTest {
         when(callerGuard.requireFieldWorker()).thenReturn(fixture.municipalityId());
         when(callerGuard.requireCallerUserId()).thenReturn(fixture.userId());
 
-        ReservationResponse response = reservationService.cancel(fixture.reservationId());
+        ReservationResponse response = cancellationService.cancel(fixture.reservationId());
         entityManager.flush();
 
         assertEquals(ReservationStatus.CANCELLED, response.status());
@@ -71,6 +71,36 @@ class ReservationCancellationIT extends PostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("Cancellation releases a held deposit without creating a trip")
+    void cancellationReleasesDepositHold() {
+        Instant now = Instant.now();
+        Fixture fixture = fixture("cancel-it-deposit-release", "CONFIRMED", now.minus(Duration.ofMinutes(5)),
+                now.plus(Duration.ofMinutes(55)));
+        long teamId = teamId(fixture);
+        long accountId = jdbc.queryForObject("""
+                insert into team_payment_account (municipality_id, team_id) values (?, ?) returning id
+                """, Long.class, fixture.municipalityId(), teamId);
+        jdbc.update("""
+                insert into ledger_entry (
+                    municipality_id, team_account_id, team_id, worker_id, vehicle_id, reservation_id,
+                    entry_type, amount, test_transaction, rule_snapshot
+                ) values (?, ?, ?, ?, ?, ?, 'DEPOSIT_HOLD', 10.00, true, '{"depositAmount":10.00}'::jsonb)
+                """, fixture.municipalityId(), accountId, teamId, fixture.userId(),
+                fixture.vehicleId(), fixture.reservationId());
+        when(callerGuard.requireFieldWorker()).thenReturn(fixture.municipalityId());
+        when(callerGuard.requireCallerUserId()).thenReturn(fixture.userId());
+
+        cancellationService.cancel(fixture.reservationId());
+        entityManager.flush();
+
+        assertEquals(1, jdbc.queryForObject("""
+                select count(*) from ledger_entry
+                where reservation_id = ? and entry_type = 'DEPOSIT_RELEASE'
+                  and amount = -10.00 and trip_id is null
+                """, Integer.class, fixture.reservationId()));
+    }
+
+    @Test
     @DisplayName("Rejects cancellation while a trip is active without writing history")
     void rejectsCancellationWhileTripIsActive() {
         Instant now = Instant.now();
@@ -81,7 +111,7 @@ class ReservationCancellationIT extends PostgresIntegrationTest {
         when(callerGuard.requireCallerUserId()).thenReturn(fixture.userId());
 
         assertThrows(ReservationNotCancellableException.class,
-                () -> reservationService.cancel(fixture.reservationId()));
+                () -> cancellationService.cancel(fixture.reservationId()));
 
         assertEquals("IN_PROGRESS", jdbc.queryForObject(
                 "select status from reservation where id = ?", String.class, fixture.reservationId()));
@@ -102,7 +132,7 @@ class ReservationCancellationIT extends PostgresIntegrationTest {
         when(callerGuard.requireFieldWorker()).thenReturn(fixture.municipalityId());
         when(callerGuard.requireCallerUserId()).thenReturn(fixture.userId());
 
-        reservationService.cancel(fixture.reservationId());
+        cancellationService.cancel(fixture.reservationId());
         entityManager.flush();
 
         assertEquals("CANCELLED", jdbc.queryForObject(
@@ -150,6 +180,11 @@ class ReservationCancellationIT extends PostgresIntegrationTest {
                 insert into reservation_event (reservation_id, status, occurred_at)
                 values (?, ?, ?)
                 """, reservationId, status, OffsetDateTime.ofInstant(occurredAt, ZoneOffset.UTC));
+    }
+
+    private long teamId(Fixture fixture) {
+        return jdbc.queryForObject(
+                "select team_id from app_user where id = ?", Long.class, fixture.userId());
     }
 
     private record Fixture(long reservationId, long municipalityId, long userId, long vehicleId) {

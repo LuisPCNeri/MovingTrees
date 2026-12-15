@@ -122,6 +122,10 @@ class TripPaymentProcessorContractTest {
         }
 
         @Override
+        public void releaseDeposit(Reservation reservation) {
+        }
+
+        @Override
         public void process(pt.ua.MovingTree.entities.Trip trip) {
         }
     }

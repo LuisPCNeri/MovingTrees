@@ -19,9 +19,6 @@ import pt.ua.MovingTree.security.CallerGuard;
 @Service
 @Transactional(readOnly = true)
 public class VehicleAvailabilityService {
-    private static final List<ReservationStatus> BOOKED_STATUSES =
-            List.of(ReservationStatus.CONFIRMED, ReservationStatus.IN_PROGRESS);
-
     private final VehicleRepository vehicleRepository;
     private final ReservationRepository reservationRepository;
     private final CallerGuard callerGuard;
@@ -44,7 +41,7 @@ public class VehicleAvailabilityService {
             throw new VehicleNotFoundException(vehicleId);
         }
         List<ReservationPeriod> booked = reservationRepository.findBookedPeriods(
-                vehicleId, from, to, BOOKED_STATUSES);
+                vehicleId, from, to, ReservationStatus.ACTIVE_STATUSES);
         return new VehicleAvailabilityResponse(vehicleId, from, to, mergeAndSort(booked, from, to));
     }
 

@@ -38,13 +38,15 @@ class ReservationLifecycleSchedulerTest {
     private VehicleLifecycleService vehicleLifecycleService;
     @Mock
     private ReservationStatusHistoryService statusHistoryService;
+    @Mock
+    private TripPaymentProcessor paymentProcessor;
 
     private ReservationLifecycleScheduler scheduler;
 
     @BeforeEach
     void setUp() {
         scheduler = new ReservationLifecycleScheduler(
-                reservationRepository, vehicleLifecycleService, statusHistoryService, FIXED_CLOCK);
+                reservationRepository, vehicleLifecycleService, statusHistoryService, paymentProcessor, FIXED_CLOCK);
     }
 
     @Test
@@ -61,6 +63,7 @@ class ReservationLifecycleSchedulerTest {
         verify(reservation).expire();
         verify(reservationRepository).save(reservation);
         verify(statusHistoryService).record(reservation, ReservationStatus.EXPIRED);
+        verify(paymentProcessor).releaseDeposit(reservation);
         verify(vehicleLifecycleService)
                 .changeStatus(reservation.getVehicle(), VehicleStatus.AVAILABLE, "Reservation expired");
     }

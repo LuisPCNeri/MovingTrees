@@ -1,6 +1,9 @@
 package pt.ua.MovingTree.services;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -51,6 +54,8 @@ class LedgerTestPaymentAdapterTest {
         Trip trip = trip(fixture, START.plusSeconds(3_600));
         when(ledgerRepository.findByReservation_IdAndTypeOrderByIdAsc(
                 55L, LedgerEntryType.DEPOSIT_HOLD)).thenReturn(List.of(hold(fixture)));
+        when(ledgerRepository.findByReservation_IdAndTypeOrderByIdAsc(
+                55L, LedgerEntryType.DEPOSIT_RELEASE)).thenReturn(List.of());
         when(accountRepository.findByTeam_Id(22L)).thenReturn(Optional.of(fixture.account()));
 
         new LedgerTestPaymentAdapter(accountRepository, ledgerRepository).process(trip);
@@ -69,6 +74,8 @@ class LedgerTestPaymentAdapterTest {
         Trip trip = trip(fixture, START.plusSeconds(3_660));
         when(ledgerRepository.findByReservation_IdAndTypeOrderByIdAsc(
                 55L, LedgerEntryType.DEPOSIT_HOLD)).thenReturn(List.of(hold(fixture)));
+        when(ledgerRepository.findByReservation_IdAndTypeOrderByIdAsc(
+                55L, LedgerEntryType.DEPOSIT_RELEASE)).thenReturn(List.of());
         when(accountRepository.findByTeam_Id(22L)).thenReturn(Optional.of(fixture.account()));
 
         new LedgerTestPaymentAdapter(accountRepository, ledgerRepository).process(trip);
@@ -79,6 +86,39 @@ class LedgerTestPaymentAdapterTest {
         assertEquals(LedgerEntryType.OVERTIME_CHARGE, overtime.getType());
         assertEquals(new BigDecimal("0.50"), overtime.getAmount());
         assertEquals(new BigDecimal("0.50"), fixture.reservation().getOvertimeCharge());
+    }
+
+    @Test
+    @DisplayName("Releases the deposit when a reservation is cancelled before a trip")
+    void releasesDepositForCancelledReservation() {
+        Fixture fixture = fixture(60);
+        when(ledgerRepository.findByReservation_IdAndTypeOrderByIdAsc(
+                55L, LedgerEntryType.DEPOSIT_HOLD)).thenReturn(List.of(hold(fixture)));
+        when(ledgerRepository.findByReservation_IdAndTypeOrderByIdAsc(
+                55L, LedgerEntryType.DEPOSIT_RELEASE)).thenReturn(List.of());
+        when(accountRepository.findByTeam_Id(22L)).thenReturn(Optional.of(fixture.account()));
+
+        new LedgerTestPaymentAdapter(accountRepository, ledgerRepository).releaseDeposit(fixture.reservation());
+
+        ArgumentCaptor<LedgerEntry> entryCaptor = ArgumentCaptor.forClass(LedgerEntry.class);
+        verify(ledgerRepository).save(entryCaptor.capture());
+        assertEquals(LedgerEntryType.DEPOSIT_RELEASE, entryCaptor.getValue().getType());
+        assertEquals(new BigDecimal("-10.00"), entryCaptor.getValue().getAmount());
+        assertNull(entryCaptor.getValue().getTrip());
+    }
+
+    @Test
+    @DisplayName("Does not release a deposit more than once")
+    void doesNotReleaseDepositMoreThanOnce() {
+        Fixture fixture = fixture(60);
+        when(ledgerRepository.findByReservation_IdAndTypeOrderByIdAsc(
+                55L, LedgerEntryType.DEPOSIT_HOLD)).thenReturn(List.of(hold(fixture)));
+        when(ledgerRepository.findByReservation_IdAndTypeOrderByIdAsc(
+                55L, LedgerEntryType.DEPOSIT_RELEASE)).thenReturn(List.of(org.mockito.Mockito.mock(LedgerEntry.class)));
+
+        new LedgerTestPaymentAdapter(accountRepository, ledgerRepository).releaseDeposit(fixture.reservation());
+
+        verify(ledgerRepository, never()).save(any(LedgerEntry.class));
     }
 
     private Trip trip(Fixture fixture, Instant endedAt) {
