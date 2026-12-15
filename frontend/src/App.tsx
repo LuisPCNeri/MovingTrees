@@ -1,3 +1,8 @@
+import { useEffect, useState } from 'react'
+import { currentSession, rolesFor, type Profile } from './api/auth'
+import type { ApiError } from './api/users'
+import { SessionContext } from './components/session'
+import { navigate, takesOverClick } from './nav'
 import { ForbiddenPage } from './pages/ForbiddenPage'
 import { LoginPage } from './pages/LoginPage'
 import { DashboardPage } from './pages/admin/DashboardPage'
@@ -40,9 +45,8 @@ import { BrowseVehiclesPage } from './pages/vehicles/BrowseVehiclesPage'
 import { WorkerVehiclePage } from './pages/vehicles/WorkerVehiclePage'
 import { RecommendPage } from './pages/recommendations/RecommendPage'
 
-// shortcut: path switch with plain <a> links (full reloads), move to a router when navigation grows
-export default function App() {
-  const path = location.pathname
+/** The screen for a path; a plain switch, since the app has no router library. */
+function screen(path: string) {
   if (path === '/forbidden') return <ForbiddenPage />
   if (path === '/admin/users') return <UsersPage />
   if (path === '/admin/dashboard') return <DashboardPage />
@@ -100,4 +104,81 @@ export default function App() {
   const work = path.match(/^\/tech\/tickets\/(\d+)\/intervention$/)
   if (work) return <InterventionPage id={work[1]} />
   return <LoginPage />
+}
+
+type SessionState = { status: 'loading' } | { status: 'signedIn'; profile: Profile } | { status: 'signedOut' } | { status: 'unknown' }
+
+/** Swaps screens on in-app link clicks without reloading, and checks the page's role against the session first. */
+export default function App() {
+  const [url, setUrl] = useState(location.pathname + location.search)
+  const [session, setSession] = useState<SessionState>({ status: 'loading' })
+  const path = location.pathname
+
+  useEffect(() => {
+    const controller = new AbortController()
+    currentSession(controller.signal)
+      .then((profile) => setSession({ status: 'signedIn', profile }))
+      .catch((error: ApiError) => {
+        if (error.name === 'AbortError') return
+        // only a 401 proves there is no session; other failures leave the page to the backend's own checks
+        setSession({ status: error.status === 401 ? 'signedOut' : 'unknown' })
+      })
+    return () => controller.abort()
+  }, [])
+
+  useEffect(() => {
+    const sync = () => {
+      setUrl(location.pathname + location.search)
+      window.scrollTo(0, 0)
+    }
+    const onClick = (e: MouseEvent) => {
+      if (!takesOverClick(e)) return
+      e.preventDefault()
+      navigate((e.target as Element).closest('a')!.getAttribute('href')!)
+    }
+    window.addEventListener('popstate', sync)
+    document.addEventListener('click', onClick)
+    return () => {
+      window.removeEventListener('popstate', sync)
+      document.removeEventListener('click', onClick)
+    }
+  }, [])
+
+  const roles = rolesFor(path)
+  const redirect = !roles
+    ? null
+    : session.status === 'signedOut'
+      ? '/'
+      : session.status === 'signedIn' && !roles.includes(session.profile.role)
+        ? '/forbidden'
+        : null
+
+  useEffect(() => {
+    if (redirect) navigate(redirect)
+  }, [redirect])
+
+  // a guarded page waits for the session, so it never renders (or asks for data) for the wrong role
+  const waiting = roles && (session.status === 'loading' || redirect)
+  return (
+    <SessionContext.Provider value={session.status === 'signedIn' ? session.profile : null}>
+      {waiting ? (
+        <CheckingSession />
+      ) : (
+        <div key={url} className="page-enter">
+          {screen(path)}
+        </div>
+      )}
+    </SessionContext.Provider>
+  )
+}
+
+function CheckingSession() {
+  return (
+    <main aria-busy="true" className="grid min-h-screen place-items-center px-6">
+      <p role="status" className="flex items-center gap-3 text-sm font-medium text-slate-600">
+        <span aria-hidden className="size-2 animate-pulse rounded-full bg-brand" />
+        Checking your session…
+      </p>
+    </main>
+  )
 }

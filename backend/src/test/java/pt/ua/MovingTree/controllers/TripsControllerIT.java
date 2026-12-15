@@ -153,6 +153,39 @@ class TripsControllerIT extends PostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("Excludes trips ending exactly at the exclusive from bound")
+    void excludesTripEndingAtFromBound() throws Exception {
+        Fixture fixture = fixture();
+        trip(fixture, fixture.callerId(), fixture.firstVehicleId(),
+                "COMPLETED", "2030-01-05T10:00:00Z");
+
+        mockMvc.perform(get("/trips").session(session(fixture))
+                        .param("status", "PAST")
+                        .param("from", "2030-01-05T11:00:00Z")
+                        .param("to", "2030-01-06T00:00:00Z"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(0))
+                .andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    @Test
+    @DisplayName("Includes an active trip that started before the from bound")
+    void includesActiveTripOverlappingFromBound() throws Exception {
+        Fixture fixture = fixture();
+        long activeTripId = trip(fixture, fixture.callerId(), fixture.firstVehicleId(),
+                "IN_PROGRESS", "2030-01-05T10:00:00Z");
+
+        mockMvc.perform(get("/trips").session(session(fixture))
+                        .param("status", "ACTIVE")
+                        .param("from", "2030-01-05T10:30:00Z")
+                        .param("to", "2030-01-06T00:00:00Z"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(activeTripId))
+                .andExpect(jsonPath("$.totalElements").value(1));
+    }
+
+    @Test
     @DisplayName("Trip charge endpoint returns the amounts recorded in the charge view")
     void returnsChargesMatchingLedger() throws Exception {
         Fixture fixture = fixture();

@@ -39,7 +39,7 @@ export function FleetDashboardPage() {
           Could not load the fleet counts.
         </p>
       )}
-      <div className="mt-6 grid gap-4 sm:grid-cols-3 xl:grid-cols-6">
+      <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-6">
         <StatButton label="Total fleet" value={total} icon={Bike} pressed={query.status === ''} onClick={() => showStatus('')} />
         {Object.entries(VEHICLE_STATUS_LABELS).map(([key, label]) => (
           <StatButton

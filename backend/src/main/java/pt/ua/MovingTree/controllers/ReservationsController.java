@@ -19,19 +19,27 @@ import pt.ua.MovingTree.dtos.StartImmediateReservationRequest;
 import pt.ua.MovingTree.enums.ReservationStatus;
 import pt.ua.MovingTree.security.Permission;
 import pt.ua.MovingTree.security.RequiresPermission;
-import pt.ua.MovingTree.services.ReservationService;
+import pt.ua.MovingTree.services.ReservationCancellationService;
+import pt.ua.MovingTree.services.ReservationCreationService;
+import pt.ua.MovingTree.services.ReservationQueryService;
 import pt.ua.MovingTree.services.ReservationStatusHistoryService;
 
 @RestController
 @RequestMapping("/reservations")
 public class ReservationsController {
-    private final ReservationService reservationService;
+    private final ReservationCreationService creationService;
+    private final ReservationCancellationService cancellationService;
+    private final ReservationQueryService reservationQueryService;
     private final ReservationStatusHistoryService statusHistoryService;
 
     public ReservationsController(
-            ReservationService reservationService,
+            ReservationCreationService creationService,
+            ReservationCancellationService cancellationService,
+            ReservationQueryService reservationQueryService,
             ReservationStatusHistoryService statusHistoryService) {
-        this.reservationService = reservationService;
+        this.creationService = creationService;
+        this.cancellationService = cancellationService;
+        this.reservationQueryService = reservationQueryService;
         this.statusHistoryService = statusHistoryService;
     }
 
@@ -39,14 +47,14 @@ public class ReservationsController {
     @ResponseStatus(HttpStatus.CREATED)
     @RequiresPermission(Permission.RESERVATION_CREATE)
     public ReservationResponse create(@Valid @RequestBody CreateReservationRequest request) {
-        return reservationService.create(request);
+        return creationService.create(request);
     }
 
     @PostMapping("/immediate")
     @ResponseStatus(HttpStatus.CREATED)
     @RequiresPermission(Permission.RESERVATION_CREATE)
     public ReservationResponse startImmediate(@Valid @RequestBody StartImmediateReservationRequest request) {
-        return reservationService.startImmediate(request);
+        return creationService.startImmediate(request);
     }
 
     @GetMapping
@@ -57,13 +65,13 @@ public class ReservationsController {
             @RequestParam(required = false) Instant to,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return reservationService.listMine(status, from, to, page, size);
+        return reservationQueryService.listMine(status, from, to, page, size);
     }
 
     @GetMapping("/{id}")
     @RequiresPermission(Permission.RESERVATION_VIEW)
     public ReservationResponse getById(@PathVariable Long id) {
-        return reservationService.getById(id);
+        return reservationQueryService.getById(id);
     }
 
     @GetMapping("/{id}/history")
@@ -78,6 +86,6 @@ public class ReservationsController {
     @PostMapping("/{id}/cancel")
     @RequiresPermission(Permission.RESERVATION_CANCEL)
     public ReservationResponse cancel(@PathVariable Long id) {
-        return reservationService.cancel(id);
+        return cancellationService.cancel(id);
     }
 }

@@ -7,7 +7,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import pt.ua.MovingTree.dtos.HubOccupancyOverviewRow;
-import pt.ua.MovingTree.dtos.HubOccupancyRow;
+import pt.ua.MovingTree.dtos.HubResponse;
 import pt.ua.MovingTree.entities.Hub;
 
 public interface HubRepository extends JpaRepository<Hub, Long> {
@@ -20,7 +20,7 @@ public interface HubRepository extends JpaRepository<Hub, Long> {
     List<Hub> findAllByMunicipality_Id(Long municipalityId);
 
     @Query("""
-            select new pt.ua.MovingTree.dtos.HubOccupancyRow(
+            select new pt.ua.MovingTree.dtos.HubResponse(
                 h.id, h.name, h.latitude, h.longitude, h.greenSpace, m.name, count(v.id))
             from Hub h
             join h.municipality m
@@ -29,7 +29,7 @@ public interface HubRepository extends JpaRepository<Hub, Long> {
             group by h.id, h.name, h.latitude, h.longitude, h.greenSpace, m.name
             order by h.name
             """)
-    List<HubOccupancyRow> findAllWithOccupancyByMunicipalityId(@Param("municipalityId") Long municipalityId);
+    List<HubResponse> findAllWithOccupancyByMunicipalityId(@Param("municipalityId") Long municipalityId);
 
     @Query("""
             select new pt.ua.MovingTree.dtos.HubOccupancyOverviewRow(

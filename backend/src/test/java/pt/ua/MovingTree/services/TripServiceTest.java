@@ -24,12 +24,12 @@ import org.springframework.data.domain.Sort;
 import pt.ua.MovingTree.enums.AppUserRole;
 import pt.ua.MovingTree.entities.AppUser;
 import pt.ua.MovingTree.entities.Reservation;
-import pt.ua.MovingTree.enums.ReservationStatus;
+import pt.ua.MovingTree.entities.Trip;
 import pt.ua.MovingTree.enums.TripStatus;
 import pt.ua.MovingTree.exceptions.ForbiddenOperationException;
 import pt.ua.MovingTree.exceptions.InvalidReservationPeriodException;
 import pt.ua.MovingTree.exceptions.TripNotFoundException;
-import pt.ua.MovingTree.repositories.ReservationRepository;
+import pt.ua.MovingTree.repositories.TripRepository;
 import pt.ua.MovingTree.security.CallerGuard;
 
 @ExtendWith(MockitoExtension.class)
@@ -41,7 +41,7 @@ class TripServiceTest {
     private static final Instant DEFAULT_TO = Instant.parse("9999-12-31T23:59:59Z");
 
     @Mock
-    private ReservationRepository reservationRepository;
+    private TripRepository tripRepository;
     @Mock
     private CallerGuard callerGuard;
 
@@ -49,10 +49,10 @@ class TripServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new TripService(reservationRepository, callerGuard);
+        service = new TripService(tripRepository, callerGuard);
         lenient().when(callerGuard.requireFieldWorkerTripViewer()).thenReturn(
                 new CallerGuard.CallerIdentity(7L, AppUserRole.FIELD_WORKER, 42L));
-        lenient().when(reservationRepository.findTripsForCaller(
+        lenient().when(tripRepository.findForCaller(
                 any(), any(), any(), any(Instant.class), any(Instant.class), any(Long.class), any()))
                 .thenReturn(new PageImpl<>(List.of()));
     }
@@ -62,10 +62,10 @@ class TripServiceTest {
     void groupsActiveAndPastTripsByDefault() {
         service.listMine(null, null, null, null, 0, 20);
 
-        verify(reservationRepository).findTripsForCaller(
+        verify(tripRepository).findForCaller(
                 org.mockito.ArgumentMatchers.eq(7L),
                 org.mockito.ArgumentMatchers.eq(42L),
-                org.mockito.ArgumentMatchers.eq(List.of(ReservationStatus.IN_PROGRESS, ReservationStatus.COMPLETED)),
+                org.mockito.ArgumentMatchers.isNull(),
                 org.mockito.ArgumentMatchers.eq(DEFAULT_FROM),
                 org.mockito.ArgumentMatchers.eq(DEFAULT_TO),
                 org.mockito.ArgumentMatchers.eq(-1L),
@@ -76,16 +76,16 @@ class TripServiceTest {
     @DisplayName("Maps ACTIVE and PAST filters to their trip lifecycle statuses")
     void mapsTripStatusFilters() {
         service.listMine(TripStatus.ACTIVE, null, null, null, 0, 20);
-        verify(reservationRepository).findTripsForCaller(
+        verify(tripRepository).findForCaller(
                 org.mockito.ArgumentMatchers.eq(7L), org.mockito.ArgumentMatchers.eq(42L),
-                org.mockito.ArgumentMatchers.eq(List.of(ReservationStatus.IN_PROGRESS)),
+                org.mockito.ArgumentMatchers.eq(TripStatus.ACTIVE),
                 org.mockito.ArgumentMatchers.eq(DEFAULT_FROM), org.mockito.ArgumentMatchers.eq(DEFAULT_TO),
                 org.mockito.ArgumentMatchers.eq(-1L), any());
 
         service.listMine(TripStatus.PAST, null, null, null, 0, 20);
-        verify(reservationRepository).findTripsForCaller(
+        verify(tripRepository).findForCaller(
                 org.mockito.ArgumentMatchers.eq(7L), org.mockito.ArgumentMatchers.eq(42L),
-                org.mockito.ArgumentMatchers.eq(List.of(ReservationStatus.COMPLETED)),
+                org.mockito.ArgumentMatchers.eq(TripStatus.PAST),
                 org.mockito.ArgumentMatchers.eq(DEFAULT_FROM), org.mockito.ArgumentMatchers.eq(DEFAULT_TO),
                 org.mockito.ArgumentMatchers.eq(-1L), any());
     }
@@ -95,13 +95,13 @@ class TripServiceTest {
     void appliesFiltersAndOrdering() {
         service.listMine(TripStatus.PAST, FROM, TO, 9L, 2, 5);
 
-        verify(reservationRepository).findTripsForCaller(
+        verify(tripRepository).findForCaller(
                 org.mockito.ArgumentMatchers.eq(7L), org.mockito.ArgumentMatchers.eq(42L),
-                org.mockito.ArgumentMatchers.eq(List.of(ReservationStatus.COMPLETED)),
+                org.mockito.ArgumentMatchers.eq(TripStatus.PAST),
                 org.mockito.ArgumentMatchers.eq(FROM), org.mockito.ArgumentMatchers.eq(TO),
                 org.mockito.ArgumentMatchers.eq(9L),
                 org.mockito.ArgumentMatchers.eq(PageRequest.of(2, 5,
-                        Sort.by(Sort.Order.desc("startAt"), Sort.Order.desc("id")))));
+                        Sort.by(Sort.Order.desc("startedAt"), Sort.Order.desc("id")))));
     }
 
     @Test
@@ -114,8 +114,8 @@ class TripServiceTest {
     @Test
     @DisplayName("Returns deposit, overtime, and their sum for a trip")
     void returnsTripChargeTotal() {
-        Reservation trip = trip(91L, 42L, new BigDecimal("12.50"), new BigDecimal("3.25"));
-        when(reservationRepository.findWithDetailsByIdAndMunicipality_Id(91L, 7L))
+        Trip trip = trip(91L, 42L, new BigDecimal("12.50"), new BigDecimal("3.25"));
+        when(tripRepository.findWithDetailsByIdAndMunicipality_Id(91L, 7L))
                 .thenReturn(Optional.of(trip));
 
         var charges = service.getCharges(91L);
@@ -129,8 +129,8 @@ class TripServiceTest {
     @Test
     @DisplayName("Returns zero total for a trip without charges")
     void returnsZeroForTripWithoutCharges() {
-        Reservation trip = trip(92L, 42L, BigDecimal.ZERO, BigDecimal.ZERO);
-        when(reservationRepository.findWithDetailsByIdAndMunicipality_Id(92L, 7L))
+        Trip trip = trip(92L, 42L, BigDecimal.ZERO, BigDecimal.ZERO);
+        when(tripRepository.findWithDetailsByIdAndMunicipality_Id(92L, 7L))
                 .thenReturn(Optional.of(trip));
 
         var charges = service.getCharges(92L);
@@ -143,7 +143,7 @@ class TripServiceTest {
     @Test
     @DisplayName("Returns 404 for an unknown trip")
     void returnsNotFoundForUnknownTrip() {
-        when(reservationRepository.findWithDetailsByIdAndMunicipality_Id(93L, 7L))
+        when(tripRepository.findWithDetailsByIdAndMunicipality_Id(93L, 7L))
                 .thenReturn(Optional.empty());
 
         assertThrows(TripNotFoundException.class, () -> service.getCharges(93L));
@@ -152,34 +152,33 @@ class TripServiceTest {
     @Test
     @DisplayName("Rejects charge access to another worker's trip")
     void rejectsAnotherWorkersTrip() {
-        Reservation trip = trip(94L, 43L, BigDecimal.ZERO, BigDecimal.ZERO);
-        when(reservationRepository.findWithDetailsByIdAndMunicipality_Id(94L, 7L))
+        Trip trip = trip(94L, 43L, BigDecimal.ZERO, BigDecimal.ZERO);
+        when(tripRepository.findWithDetailsByIdAndMunicipality_Id(94L, 7L))
                 .thenReturn(Optional.of(trip));
 
         assertThrows(ForbiddenOperationException.class, () -> service.getCharges(94L));
     }
 
     @Test
-    @DisplayName("Hides reservations that have not become trips")
-    void hidesNonTripReservationCharges() {
-        Reservation reservation = trip(95L, 42L, BigDecimal.ZERO, BigDecimal.ZERO);
-        when(reservation.getStatus()).thenReturn(ReservationStatus.CONFIRMED);
-        when(reservationRepository.findWithDetailsByIdAndMunicipality_Id(95L, 7L))
-                .thenReturn(Optional.of(reservation));
+    @DisplayName("Does not treat a reservation id as a trip id")
+    void doesNotTreatReservationIdAsTripId() {
+        when(tripRepository.findWithDetailsByIdAndMunicipality_Id(95L, 7L))
+                .thenReturn(Optional.empty());
 
         assertThrows(TripNotFoundException.class, () -> service.getCharges(95L));
-        verify(reservationRepository).findWithDetailsByIdAndMunicipality_Id(95L, 7L);
+        verify(tripRepository).findWithDetailsByIdAndMunicipality_Id(95L, 7L);
     }
 
-    private Reservation trip(Long id, Long userId, BigDecimal deposit, BigDecimal overtime) {
-        Reservation trip = mock(Reservation.class);
+    private Trip trip(Long id, Long userId, BigDecimal deposit, BigDecimal overtime) {
+        Trip trip = mock(Trip.class);
         AppUser user = mock(AppUser.class);
+        Reservation reservation = mock(Reservation.class);
         lenient().when(trip.getId()).thenReturn(id);
         lenient().when(trip.getUser()).thenReturn(user);
         lenient().when(user.getId()).thenReturn(userId);
-        lenient().when(trip.getStatus()).thenReturn(ReservationStatus.COMPLETED);
-        lenient().when(trip.getDepositCharge()).thenReturn(deposit);
-        lenient().when(trip.getOvertimeCharge()).thenReturn(overtime);
+        lenient().when(trip.getReservation()).thenReturn(reservation);
+        lenient().when(reservation.getDepositCharge()).thenReturn(deposit);
+        lenient().when(reservation.getOvertimeCharge()).thenReturn(overtime);
         return trip;
     }
 }

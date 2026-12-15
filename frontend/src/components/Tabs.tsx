@@ -11,23 +11,32 @@ export function Tabs<K extends string>({
   onChange: (tab: K) => void
 }) {
   return (
-    <div role="tablist" aria-label={label} className="mt-4 flex gap-1 border-b border-slate-200">
-      {(Object.entries(tabs) as [K, string][]).map(([key, name]) => (
-        <button
-          key={key}
-          type="button"
-          role="tab"
-          id={`tab-${key}`}
-          aria-selected={value === key}
-          aria-controls={`panel-${key}`}
-          onClick={() => onChange(key)}
-          className={`-mb-px border-b-2 px-3 py-2 text-sm ${
-            value === key ? 'border-brand font-semibold text-forest' : 'border-transparent text-slate-600 hover:text-slate-900'
-          }`}
-        >
-          {name}
-        </button>
-      ))}
+    <div role="tablist" aria-label={label} className="mt-4 flex gap-1 overflow-x-auto border-b border-line/80">
+      {(Object.entries(tabs) as [K, string][]).map(([key, name]) => {
+        const current = value === key
+        return (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            id={`tab-${key}`}
+            aria-selected={current}
+            aria-controls={`panel-${key}`}
+            onClick={() => onChange(key)}
+            className={`relative -mb-px shrink-0 border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors ${
+              current ? 'border-gold text-forest' : 'border-transparent text-slate-500 hover:text-forest'
+            }`}
+          >
+            {name}
+            {current && (
+              <span
+                aria-hidden
+                className="absolute inset-x-3 -bottom-px h-0.5 rounded-full bg-gold shadow-[0_0_10px_rgb(183_138_69/0.6)]"
+              />
+            )}
+          </button>
+        )
+      })}
     </div>
   )
 }

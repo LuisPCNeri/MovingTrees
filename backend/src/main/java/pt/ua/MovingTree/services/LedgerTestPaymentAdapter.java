@@ -53,13 +53,14 @@ public class LedgerTestPaymentAdapter implements TripPaymentProcessor {
     }
 
     @Override
+    public void releaseDeposit(Reservation reservation) {
+        releaseHeldDeposit(reservation, null);
+    }
+
+    @Override
     public void process(Trip trip) {
         var reservation = trip.getReservation();
-        var holds = ledgerRepository.findByReservation_IdAndTypeOrderByIdAsc(
-                reservation.getId(), LedgerEntryType.DEPOSIT_HOLD);
-        BigDecimal heldDeposit = holds.stream()
-                .map(LedgerEntry::getAmount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        releaseHeldDeposit(reservation, trip);
         TeamPaymentAccount account = accountFor(reservation.getTeam(), reservation.getMunicipality());
         var municipality = reservation.getMunicipality();
         var rules = reservation.getRuleVersion();
@@ -68,11 +69,6 @@ public class LedgerTestPaymentAdapter implements TripPaymentProcessor {
         int maxDuration = rules == null
                 ? reservation.getMaxDurationMinutesSnapshot() : rules.getMaxTripDurationMinutes();
 
-        if (heldDeposit.signum() > 0) {
-            ledgerRepository.save(new LedgerEntry(
-                    account, reservation.getUser(), reservation.getVehicle(), reservation, trip,
-                    LedgerEntryType.DEPOSIT_RELEASE, heldDeposit.negate(), holds.getFirst().getRuleSnapshot()));
-        }
         long elapsedMinutes = Duration.between(trip.getStartedAt(), trip.getEndedAt()).toMinutes();
         long overtimeMinutes = Math.max(0, elapsedMinutes - maxDuration);
         BigDecimal overtime = overtimeRate
@@ -84,6 +80,31 @@ public class LedgerTestPaymentAdapter implements TripPaymentProcessor {
                     account, reservation.getUser(), reservation.getVehicle(), reservation, trip,
                     LedgerEntryType.OVERTIME_CHARGE, overtime, paymentSnapshot(reservation)));
         }
+    }
+
+    private void releaseHeldDeposit(Reservation reservation, Trip trip) {
+        var holds = ledgerRepository.findByReservation_IdAndTypeOrderByIdAsc(
+                reservation.getId(), LedgerEntryType.DEPOSIT_HOLD);
+        BigDecimal heldDeposit = holds.stream()
+                .map(LedgerEntry::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (heldDeposit.signum() <= 0
+                || !ledgerRepository.findByReservation_IdAndTypeOrderByIdAsc(
+                                reservation.getId(), LedgerEntryType.DEPOSIT_RELEASE)
+                        .isEmpty()) {
+            return;
+        }
+
+        TeamPaymentAccount account = accountFor(reservation.getTeam(), reservation.getMunicipality());
+        ledgerRepository.save(new LedgerEntry(
+                account,
+                reservation.getUser(),
+                reservation.getVehicle(),
+                reservation,
+                trip,
+                LedgerEntryType.DEPOSIT_RELEASE,
+                heldDeposit.negate(),
+                holds.getFirst().getRuleSnapshot()));
     }
 
     private TeamPaymentAccount accountFor(

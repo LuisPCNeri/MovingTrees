@@ -7,13 +7,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import java.util.Optional;
+import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -46,6 +50,7 @@ import pt.ua.MovingTree.exceptions.HubNotFoundException;
 import pt.ua.MovingTree.exceptions.SameHubTransferException;
 import pt.ua.MovingTree.exceptions.DuplicateVehicleSerialException;
 import pt.ua.MovingTree.repositories.HubRepository;
+import pt.ua.MovingTree.repositories.ReservationRepository;
 import pt.ua.MovingTree.repositories.VehicleRepository;
 import pt.ua.MovingTree.repositories.VehicleTypeRepository;
 import pt.ua.MovingTree.security.CallerGuard;
@@ -60,6 +65,8 @@ class VehicleServiceTest {
     @Mock
     private HubRepository hubRepository;
     @Mock
+    private ReservationRepository reservationRepository;
+    @Mock
     private CallerGuard callerGuard;
     @Mock
     private VehicleLifecycleService vehicleLifecycleService;
@@ -69,8 +76,15 @@ class VehicleServiceTest {
     private HubOccupancyMonitor hubOccupancyMonitor;
     @Mock
     private AvailabilityRecomputationService availabilityService;
+    @Mock
+    private Clock clock;
     @InjectMocks
     private VehicleService service;
+
+    @BeforeEach
+    void setUp() {
+        lenient().when(clock.instant()).thenReturn(Instant.parse("2030-01-01T10:00:00Z"));
+    }
 
     @Test
     @DisplayName("Registers a vehicle as available in the caller's municipality")
@@ -181,7 +195,7 @@ class VehicleServiceTest {
         ReflectionTestUtils.setField(targetHub, "id", 6L);
         Vehicle vehicle = vehicleForTransfer(municipality, currentHub, VehicleStatus.AVAILABLE);
         when(callerGuard.requireFleetOperator()).thenReturn(42L);
-        when(vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(10L, 42L))
+        when(vehicleRepository.findForFleetMutation(10L, 42L))
                 .thenReturn(Optional.of(vehicle));
         when(hubRepository.findByIdAndMunicipality_Id(6L, 42L)).thenReturn(Optional.of(targetHub));
         when(vehicleRepository.saveAndFlush(vehicle)).thenReturn(vehicle);
@@ -202,7 +216,7 @@ class VehicleServiceTest {
         Municipality municipality = municipality(42L, "Operator municipality");
         Vehicle vehicle = vehicleForTransfer(municipality, null, VehicleStatus.IN_USE);
         when(callerGuard.requireFleetOperator()).thenReturn(42L);
-        when(vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(10L, 42L))
+        when(vehicleRepository.findForFleetMutation(10L, 42L))
                 .thenReturn(Optional.of(vehicle));
 
         assertThrows(VehicleInUseException.class,
@@ -227,7 +241,7 @@ class VehicleServiceTest {
     @DisplayName("Rejects transfer when the vehicle belongs to another municipality")
     void rejectsTransferForForeignVehicle() {
         when(callerGuard.requireFleetOperator()).thenReturn(42L);
-        when(vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(10L, 42L))
+        when(vehicleRepository.findForFleetMutation(10L, 42L))
                 .thenReturn(Optional.empty());
 
         assertThrows(VehicleNotFoundException.class,
@@ -244,7 +258,7 @@ class VehicleServiceTest {
         ReflectionTestUtils.setField(currentHub, "id", 5L);
         Vehicle vehicle = vehicleForTransfer(municipality, currentHub, VehicleStatus.AVAILABLE);
         when(callerGuard.requireFleetOperator()).thenReturn(42L);
-        when(vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(10L, 42L))
+        when(vehicleRepository.findForFleetMutation(10L, 42L))
                 .thenReturn(Optional.of(vehicle));
         when(hubRepository.findByIdAndMunicipality_Id(5L, 42L)).thenReturn(Optional.of(currentHub));
 
@@ -277,7 +291,7 @@ class VehicleServiceTest {
         Vehicle vehicle = new Vehicle("VH-001", vehicleType, hub, VehicleStatus.AVAILABLE, municipality);
         ReflectionTestUtils.setField(vehicle, "id", 1L);
         when(callerGuard.requireFleetOperator()).thenReturn(42L);
-        when(vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(1L, 42L)).thenReturn(Optional.of(vehicle));
+        when(vehicleRepository.findForFleetMutation(1L, 42L)).thenReturn(Optional.of(vehicle));
         when(vehicleRepository.existsByUniqueSerialAndIdNot("VH-001", 1L)).thenReturn(false);
         when(vehicleTypeRepository.findByIdAndMunicipality_Id(1L, 42L)).thenReturn(Optional.of(vehicleType));
         when(hubRepository.findByIdAndMunicipality_Id(5L, 42L)).thenReturn(Optional.of(hub));
@@ -308,7 +322,7 @@ class VehicleServiceTest {
         Vehicle vehicle = new Vehicle("VH-001", vehicleType, sourceHub, VehicleStatus.AVAILABLE, municipality);
         ReflectionTestUtils.setField(vehicle, "id", 1L);
         when(callerGuard.requireFleetOperator()).thenReturn(42L);
-        when(vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(1L, 42L)).thenReturn(Optional.of(vehicle));
+        when(vehicleRepository.findForFleetMutation(1L, 42L)).thenReturn(Optional.of(vehicle));
         when(vehicleRepository.existsByUniqueSerialAndIdNot("VH-001", 1L)).thenReturn(false);
         when(vehicleTypeRepository.findByIdAndMunicipality_Id(1L, 42L)).thenReturn(Optional.of(vehicleType));
         when(hubRepository.findByIdAndMunicipality_Id(6L, 42L)).thenReturn(Optional.of(targetHub));
@@ -335,7 +349,7 @@ class VehicleServiceTest {
         Vehicle vehicle = new Vehicle("VH-001", vehicleType, hub, VehicleStatus.AVAILABLE, municipality);
         ReflectionTestUtils.setField(vehicle, "id", 1L);
         when(callerGuard.requireFleetOperator()).thenReturn(42L);
-        when(vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(1L, 42L)).thenReturn(Optional.of(vehicle));
+        when(vehicleRepository.findForFleetMutation(1L, 42L)).thenReturn(Optional.of(vehicle));
         when(vehicleRepository.existsByUniqueSerialAndIdNot("VH-001", 1L)).thenReturn(false);
         when(vehicleTypeRepository.findByIdAndMunicipality_Id(1L, 42L)).thenReturn(Optional.of(vehicleType));
         when(hubRepository.findByIdAndMunicipality_Id(5L, 42L)).thenReturn(Optional.of(hub));
@@ -357,7 +371,7 @@ class VehicleServiceTest {
         Vehicle vehicle = new Vehicle("VH-001", vehicleType, hub, VehicleStatus.AVAILABLE, municipality);
         ReflectionTestUtils.setField(vehicle, "id", 1L);
         when(callerGuard.requireFleetOperator()).thenReturn(42L);
-        when(vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(1L, 42L)).thenReturn(Optional.of(vehicle));
+        when(vehicleRepository.findForFleetMutation(1L, 42L)).thenReturn(Optional.of(vehicle));
         when(vehicleRepository.existsByUniqueSerialAndIdNot("VH-001", 1L)).thenReturn(false);
         when(vehicleTypeRepository.findByIdAndMunicipality_Id(1L, 42L)).thenReturn(Optional.of(vehicleType));
         when(hubRepository.findByIdAndMunicipality_Id(5L, 42L)).thenReturn(Optional.of(hub));
@@ -384,7 +398,7 @@ class VehicleServiceTest {
                 municipality);
         ReflectionTestUtils.setField(vehicle, "id", 1L);
         when(callerGuard.requireFleetOperator()).thenReturn(42L);
-        when(vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(1L, 42L)).thenReturn(Optional.of(vehicle));
+        when(vehicleRepository.findForFleetMutation(1L, 42L)).thenReturn(Optional.of(vehicle));
         when(vehicleRepository.existsByUniqueSerialAndIdNot("VH-002", 1L)).thenReturn(true);
 
         assertThrows(DuplicateVehicleSerialException.class,
@@ -421,7 +435,7 @@ class VehicleServiceTest {
                 municipality);
         ReflectionTestUtils.setField(vehicle, "id", 1L);
         when(callerGuard.requireFleetOperator()).thenReturn(42L);
-        when(vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(1L, 42L)).thenReturn(Optional.of(vehicle));
+        when(vehicleRepository.findForFleetMutation(1L, 42L)).thenReturn(Optional.of(vehicle));
         when(vehicleRepository.saveAndFlush(vehicle)).thenReturn(vehicle);
 
         service.delete(1L);
@@ -429,6 +443,25 @@ class VehicleServiceTest {
         assertEquals(true, vehicle.isDeleted());
         verify(vehicleRepository).saveAndFlush(vehicle);
         verify(hubOccupancyMonitor).recalculate(hub);
+    }
+
+    @Test
+    @DisplayName("Blocks transfer when a future reservation exists")
+    void blocksTransferWhenFutureReservationExists() {
+        Municipality municipality = municipality(42L, "Operator municipality");
+        Vehicle vehicle = vehicleForTransfer(municipality, null, VehicleStatus.AVAILABLE);
+        when(callerGuard.requireFleetOperator()).thenReturn(42L);
+        when(vehicleRepository.findForFleetMutation(10L, 42L))
+                .thenReturn(Optional.of(vehicle));
+        when(reservationRepository.existsCurrentOrFutureForVehicle(
+                eq(10L), any(), eq(Instant.parse("2030-01-01T10:00:00Z"))))
+                .thenReturn(true);
+
+        assertThrows(VehicleInUseException.class,
+                () -> service.transfer(10L, new TransferVehicleRequest(6L)));
+
+        verify(hubRepository, never()).findByIdAndMunicipality_Id(any(), any());
+        verify(vehicleRepository, never()).saveAndFlush(any(Vehicle.class));
     }
 
     @ParameterizedTest
@@ -545,7 +578,7 @@ class VehicleServiceTest {
                 municipality);
         ReflectionTestUtils.setField(vehicle, "id", 1L);
         when(callerGuard.requireFleetOperator()).thenReturn(42L);
-        when(vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(1L, 42L)).thenReturn(Optional.of(vehicle));
+        when(vehicleRepository.findForFleetMutation(1L, 42L)).thenReturn(Optional.of(vehicle));
 
         assertThrows(VehicleInUseException.class,
                 () -> service.update(1L, new UpdateVehicleRequest("VH-ACTIVE", 1L, 5L, VehicleStatus.AVAILABLE)));
@@ -563,7 +596,7 @@ class VehicleServiceTest {
                 municipality);
         ReflectionTestUtils.setField(vehicle, "id", 1L);
         when(callerGuard.requireFleetOperator()).thenReturn(42L);
-        when(vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(1L, 42L)).thenReturn(Optional.of(vehicle));
+        when(vehicleRepository.findForFleetMutation(1L, 42L)).thenReturn(Optional.of(vehicle));
 
         assertThrows(VehicleInUseException.class, () -> service.delete(1L));
         verify(vehicleRepository, never()).save(any(Vehicle.class));
@@ -576,7 +609,7 @@ class VehicleServiceTest {
         Municipality municipality = municipality(42L, "Operator municipality");
         Vehicle vehicle = vehicleForTransfer(municipality, null, VehicleStatus.AVAILABLE);
         when(callerGuard.requireFleetOperator()).thenReturn(42L);
-        when(vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(10L, 42L))
+        when(vehicleRepository.findForFleetMutation(10L, 42L))
                 .thenReturn(Optional.of(vehicle));
         when(hubRepository.findByIdAndMunicipality_Id(6L, 42L)).thenReturn(Optional.empty());
 

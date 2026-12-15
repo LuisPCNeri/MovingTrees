@@ -64,7 +64,7 @@ export function VehicleTelemetry({ vehicleId }: { vehicleId: number }) {
         row={(item) => {
           const when = new Date((item.eventTime ?? item.bucketStart)!)
           return (
-            <tr key={`${item.type}-${item.id ?? item.bucketStart}`}>
+            <tr key={`${item.type}-${item.id ?? item.bucketStart}`} className="border-b border-line/50 last:border-0 hover:bg-mint/15">
               <td className={`${CELL} tabular-nums`}>
                 {item.bucketStart && 'From '}
                 {date.format(when)} · {at.format(when)}

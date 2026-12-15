@@ -2,7 +2,7 @@ package pt.ua.MovingTree.services;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import pt.ua.MovingTree.dtos.PaymentConfigurationResponse;
+import pt.ua.MovingTree.dtos.PaymentConfiguration;
 import pt.ua.MovingTree.exceptions.MunicipalityNotFoundException;
 import pt.ua.MovingTree.repositories.MunicipalityRepository;
 import pt.ua.MovingTree.security.CallerGuard;
@@ -19,9 +19,9 @@ public class MunicipalPaymentConfigurationQueryService {
         this.callerGuard = callerGuard;
     }
 
-    public PaymentConfigurationResponse getMine() {
+    public PaymentConfiguration getMine() {
         var municipalityId = callerGuard.requireMunicipalAdministrator();
-        return PaymentConfigurationResponse.from(municipalityRepository.findById(municipalityId)
+        return PaymentConfiguration.from(municipalityRepository.findById(municipalityId)
                 .orElseThrow(() -> new MunicipalityNotFoundException(municipalityId)));
     }
 }

@@ -14,7 +14,6 @@ import pt.ua.MovingTree.entities.MaintenanceTicket;
 import pt.ua.MovingTree.exceptions.MaintenanceTicketNotFoundException;
 import pt.ua.MovingTree.enums.MaintenanceTicketSeverity;
 import pt.ua.MovingTree.enums.MaintenanceTicketStatus;
-import pt.ua.MovingTree.exceptions.InvalidPagingException;
 import pt.ua.MovingTree.repositories.MaintenanceTicketRepository;
 import pt.ua.MovingTree.repositories.MaintenanceTicketTelemetryEventRepository;
 import pt.ua.MovingTree.repositories.MaintenanceTicketEventRepository;
@@ -25,7 +24,7 @@ import pt.ua.MovingTree.security.CallerGuard;
 @Service
 @Transactional(readOnly = true)
 public class MaintenanceTicketQueryService {
-    public static final int MAX_PAGE_SIZE = 100;
+    public static final int MAX_PAGE_SIZE = Paging.MAX_PAGE_SIZE;
 
     private final MaintenanceTicketRepository ticketRepository;
     private final MaintenanceTicketEventRepository eventRepository;
@@ -57,12 +56,7 @@ public class MaintenanceTicketQueryService {
             Long vehicleId,
             Long assigneeId,
             Boolean overdue) {
-        if (page < 0) {
-            throw new InvalidPagingException("page must be greater than or equal to 0");
-        }
-        if (size < 1 || size > MAX_PAGE_SIZE) {
-            throw new InvalidPagingException("size must be between 1 and " + MAX_PAGE_SIZE);
-        }
+        Paging.validate(page, size);
         Long municipalityId = callerGuard.requireFleetOperator();
         Instant now = clock.instant();
         Page<pt.ua.MovingTree.entities.MaintenanceTicket> tickets = ticketRepository.findAll(

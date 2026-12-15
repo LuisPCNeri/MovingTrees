@@ -7,7 +7,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pt.ua.MovingTree.dtos.PagedResponse;
 import pt.ua.MovingTree.dtos.PaymentMovementResponse;
-import pt.ua.MovingTree.exceptions.InvalidPagingException;
 import pt.ua.MovingTree.exceptions.InvalidReservationPeriodException;
 import pt.ua.MovingTree.exceptions.InvalidTripFilterException;
 import pt.ua.MovingTree.exceptions.PaymentMovementNotFoundException;
@@ -17,7 +16,6 @@ import pt.ua.MovingTree.security.CallerGuard;
 @Service
 @Transactional(readOnly = true)
 public class PaymentQueryService {
-    private static final int MAX_PAGE_SIZE = 100;
     private static final Instant PERIOD_START = Instant.EPOCH;
     private static final Instant PERIOD_END = Instant.parse("9999-12-31T23:59:59Z");
 
@@ -31,12 +29,7 @@ public class PaymentQueryService {
 
     public PagedResponse<PaymentMovementResponse> list(
             Long teamId, Instant from, Instant to, int page, int size) {
-        if (page < 0) {
-            throw new InvalidPagingException("page must be greater than or equal to 0");
-        }
-        if (size < 1 || size > MAX_PAGE_SIZE) {
-            throw new InvalidPagingException("size must be between 1 and " + MAX_PAGE_SIZE);
-        }
+        Paging.validate(page, size);
         if (from != null && to != null && !from.isBefore(to)) {
             throw new InvalidReservationPeriodException("Payment period from must be before to");
         }

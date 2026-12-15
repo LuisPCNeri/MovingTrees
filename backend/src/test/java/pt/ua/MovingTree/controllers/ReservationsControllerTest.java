@@ -30,7 +30,9 @@ import pt.ua.MovingTree.exceptions.ReservationConflictException;
 import pt.ua.MovingTree.exceptions.ReservationNotFoundException;
 import pt.ua.MovingTree.exceptions.ReservationRuleViolationException;
 import pt.ua.MovingTree.exceptions.VehicleNotFoundException;
-import pt.ua.MovingTree.services.ReservationService;
+import pt.ua.MovingTree.services.ReservationCancellationService;
+import pt.ua.MovingTree.services.ReservationCreationService;
+import pt.ua.MovingTree.services.ReservationQueryService;
 import pt.ua.MovingTree.services.ReservationStatusHistoryService;
 
 @WebMvcTest(controllers = ReservationsController.class)
@@ -41,7 +43,11 @@ class ReservationsControllerTest {
     private MockMvc mockMvc;
 
     @MockitoBean
-    private ReservationService reservationService;
+    private ReservationCreationService creationService;
+    @MockitoBean
+    private ReservationCancellationService cancellationService;
+    @MockitoBean
+    private ReservationQueryService reservationQueryService;
     @MockitoBean
     private ReservationStatusHistoryService statusHistoryService;
 
@@ -66,7 +72,7 @@ class ReservationsControllerTest {
                 25,
                 15,
                 startAt);
-        when(reservationService.startImmediate(new StartImmediateReservationRequest(10L, 45)))
+        when(creationService.startImmediate(new StartImmediateReservationRequest(10L, 45)))
                 .thenReturn(response);
 
         mockMvc.perform(post("/reservations/immediate")
@@ -86,7 +92,7 @@ class ReservationsControllerTest {
     @Test
     @DisplayName("POST /reservations/immediate returns 409 Conflict when vehicle is already reserved")
     void immediateReturns409OnConflict() throws Exception {
-        when(reservationService.startImmediate(any(StartImmediateReservationRequest.class)))
+        when(creationService.startImmediate(any(StartImmediateReservationRequest.class)))
                 .thenThrow(new ReservationConflictException());
 
         mockMvc.perform(post("/reservations/immediate")
@@ -102,7 +108,7 @@ class ReservationsControllerTest {
     @Test
     @DisplayName("POST /reservations/immediate returns 422 Unprocessable Entity when a rule is violated")
     void immediateReturns422OnRuleViolation() throws Exception {
-        when(reservationService.startImmediate(any(StartImmediateReservationRequest.class)))
+        when(creationService.startImmediate(any(StartImmediateReservationRequest.class)))
                 .thenThrow(new ReservationRuleViolationException(
                         "Maximum duration", "period exceeds 120 minutes"));
 
@@ -127,13 +133,13 @@ class ReservationsControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fieldErrors.durationMinutes").exists());
 
-        verifyNoInteractions(reservationService);
+        verifyNoInteractions(creationService);
     }
 
     @Test
     @DisplayName("POST /reservations/immediate returns 403 Forbidden for unauthorized callers")
     void immediateReturns403ForForbiddenCaller() throws Exception {
-        when(reservationService.startImmediate(any(StartImmediateReservationRequest.class)))
+        when(creationService.startImmediate(any(StartImmediateReservationRequest.class)))
                 .thenThrow(new ForbiddenOperationException("Only field workers can reserve vehicles"));
 
         mockMvc.perform(post("/reservations/immediate")
@@ -147,7 +153,7 @@ class ReservationsControllerTest {
     @Test
     @DisplayName("POST /reservations/immediate returns 404 Not Found when vehicle does not exist")
     void immediateReturns404ForMissingVehicle() throws Exception {
-        when(reservationService.startImmediate(any(StartImmediateReservationRequest.class)))
+        when(creationService.startImmediate(any(StartImmediateReservationRequest.class)))
                 .thenThrow(new VehicleNotFoundException(10L));
 
         mockMvc.perform(post("/reservations/immediate")
@@ -179,7 +185,7 @@ class ReservationsControllerTest {
                 25,
                 15,
                 startAt);
-        when(reservationService.getById(42L)).thenReturn(response);
+        when(reservationQueryService.getById(42L)).thenReturn(response);
 
         mockMvc.perform(get("/reservations/{id}", 42L))
                 .andExpect(status().isOk())
@@ -200,7 +206,7 @@ class ReservationsControllerTest {
     @Test
     @DisplayName("GET /reservations/{id} returns 403 when caller is forbidden")
     void getByIdReturns403() throws Exception {
-        when(reservationService.getById(42L))
+        when(reservationQueryService.getById(42L))
                 .thenThrow(new ForbiddenOperationException("You do not have permission to view this reservation"));
 
         mockMvc.perform(get("/reservations/{id}", 42L))
@@ -210,7 +216,7 @@ class ReservationsControllerTest {
     @Test
     @DisplayName("GET /reservations/{id} returns 404 when reservation is not found")
     void getByIdReturns404() throws Exception {
-        when(reservationService.getById(42L)).thenThrow(new ReservationNotFoundException(42L));
+        when(reservationQueryService.getById(42L)).thenThrow(new ReservationNotFoundException(42L));
 
         mockMvc.perform(get("/reservations/{id}", 42L))
                 .andExpect(status().isNotFound())
@@ -224,7 +230,7 @@ class ReservationsControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Invalid request parameter"));
 
-        verifyNoInteractions(reservationService);
+        verifyNoInteractions(reservationQueryService);
     }
 
     @Test
@@ -250,7 +256,7 @@ class ReservationsControllerTest {
                 25,
                 15,
                 startAt);
-        when(reservationService.listMine(ReservationStatus.CONFIRMED, from, to, 0, 10))
+        when(reservationQueryService.listMine(ReservationStatus.CONFIRMED, from, to, 0, 10))
                 .thenReturn(new PagedResponse<>(List.of(item), 0, 10, 1, 1));
 
         mockMvc.perform(get("/reservations")
@@ -270,7 +276,7 @@ class ReservationsControllerTest {
     @Test
     @DisplayName("GET /reservations returns 400 on invalid paging")
     void listMineReturns400OnInvalidPaging() throws Exception {
-        when(reservationService.listMine(null, null, null, -1, 20))
+        when(reservationQueryService.listMine(null, null, null, -1, 20))
                 .thenThrow(new InvalidPagingException("page must be greater than or equal to 0"));
 
         mockMvc.perform(get("/reservations").param("page", "-1"))
@@ -283,7 +289,7 @@ class ReservationsControllerTest {
     void listMineReturns400OnInvalidPeriod() throws Exception {
         Instant from = Instant.parse("2030-01-01T12:00:00Z");
         Instant to = Instant.parse("2030-01-01T09:00:00Z");
-        when(reservationService.listMine(null, from, to, 0, 20))
+        when(reservationQueryService.listMine(null, from, to, 0, 20))
                 .thenThrow(new InvalidReservationPeriodException("Reservation period from must be before to"));
 
         mockMvc.perform(get("/reservations")
@@ -296,7 +302,7 @@ class ReservationsControllerTest {
     @Test
     @DisplayName("GET /reservations returns 403 for unauthorized caller")
     void listMineReturns403() throws Exception {
-        when(reservationService.listMine(null, null, null, 0, 20))
+        when(reservationQueryService.listMine(null, null, null, 0, 20))
                 .thenThrow(new ForbiddenOperationException(
                         "Only reservation owners or fleet operators can view reservations"));
 
@@ -307,7 +313,7 @@ class ReservationsControllerTest {
     @Test
     @DisplayName("POST /reservations returns 400 when startAt is in the past")
     void createReturns400WhenStartInPast() throws Exception {
-        when(reservationService.create(any()))
+        when(creationService.create(any()))
                 .thenThrow(new InvalidReservationPeriodException("Reservation startAt cannot be in the past"));
 
         mockMvc.perform(post("/reservations")

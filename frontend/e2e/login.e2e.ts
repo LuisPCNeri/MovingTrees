@@ -41,9 +41,15 @@ test('refuses wrong credentials and stays on the sign-in page', async ({ page },
   await expect(page).toHaveURL(/\/$/)
 })
 
-test('offers to sign in again from the restricted page', async ({ page }, testInfo) => {
+test('signs out from the restricted page to sign in with another account', async ({ page }, testInfo) => {
   cover(testInfo, 'MT-30')
+  let signedOut = false
+  await page.route('**/api/auth/logout', (route) => {
+    signedOut = true
+    return route.fulfill({ status: 204 })
+  })
   await page.goto('/forbidden')
-  await page.getByRole('link', { name: 'Sign in with another account' }).click()
+  await page.getByRole('button', { name: 'Sign in with another account' }).click()
+  await expect.poll(() => signedOut).toBe(true)
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
 })

@@ -8,7 +8,6 @@ import org.springframework.transaction.annotation.Transactional;
 import pt.ua.MovingTree.dtos.OccupancyAlertResponse;
 import pt.ua.MovingTree.dtos.PagedResponse;
 import pt.ua.MovingTree.enums.OccupancyLimitType;
-import pt.ua.MovingTree.exceptions.InvalidPagingException;
 import pt.ua.MovingTree.exceptions.InvalidVehicleAssignmentException;
 import pt.ua.MovingTree.repositories.HubRepository;
 import pt.ua.MovingTree.repositories.OccupancyAlertRepository;
@@ -18,7 +17,7 @@ import pt.ua.MovingTree.security.CallerGuard;
 @Service
 @Transactional(readOnly = true)
 public class OccupancyAlertQueryService {
-    public static final int MAX_PAGE_SIZE = 100;
+    public static final int MAX_PAGE_SIZE = Paging.MAX_PAGE_SIZE;
 
     private final OccupancyAlertRepository occupancyAlertRepository;
     private final HubRepository hubRepository;
@@ -35,12 +34,7 @@ public class OccupancyAlertQueryService {
 
     public PagedResponse<OccupancyAlertResponse> list(
             Long hubId, OccupancyLimitType limitType, Boolean active, int page, int size) {
-        if (page < 0) {
-            throw new InvalidPagingException("page must be greater than or equal to 0");
-        }
-        if (size < 1 || size > MAX_PAGE_SIZE) {
-            throw new InvalidPagingException("size must be between 1 and " + MAX_PAGE_SIZE);
-        }
+        Paging.validate(page, size);
         Long municipalityId = callerGuard.requireFleetOperator();
         if (hubId != null && !hubRepository.existsByIdAndMunicipality_Id(hubId, municipalityId)) {
             throw new InvalidVehicleAssignmentException(

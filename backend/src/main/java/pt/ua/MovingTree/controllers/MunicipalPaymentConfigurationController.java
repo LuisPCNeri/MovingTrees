@@ -3,7 +3,7 @@ package pt.ua.MovingTree.controllers;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import pt.ua.MovingTree.dtos.PaymentConfigurationResponse;
+import pt.ua.MovingTree.dtos.PaymentConfiguration;
 import pt.ua.MovingTree.security.Permission;
 import pt.ua.MovingTree.security.RequiresPermission;
 import pt.ua.MovingTree.services.MunicipalPaymentConfigurationQueryService;
@@ -19,7 +19,7 @@ public class MunicipalPaymentConfigurationController {
 
     @GetMapping
     @RequiresPermission(Permission.PAYMENT_CONFIG_VIEW)
-    public PaymentConfigurationResponse getMine() {
+    public PaymentConfiguration getMine() {
         return queryService.getMine();
     }
 

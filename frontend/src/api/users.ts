@@ -1,3 +1,4 @@
+import { navigate } from '../nav'
 // Mirrors backend DTOs in pt.ua.MovingTree.dtos / enums.
 const ROLES = [
   'MUNICIPAL_ADMINISTRATOR',
@@ -81,6 +82,8 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   })
   // the backend answers 403 when the caller's role can't use the endpoint
   if (res.status === 403) location.replace('/forbidden')
+  // a 401 outside sign-in means the session expired or was ended elsewhere, so the user signs in again
+  if (res.status === 401 && !path.startsWith('/auth/')) navigate('/?expired')
   if (!res.ok) {
     const body = await res.json().catch(() => null)
     throw new ApiError(body?.message ?? `Request failed (${res.status})`, body?.fieldErrors, res.status)

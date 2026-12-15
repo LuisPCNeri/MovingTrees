@@ -801,9 +801,10 @@ vehicles in `GET /hubs/{id}` include it.
 ```
 
 The duplicate-serial check excludes the vehicle being updated. A vehicle with
-status `RESERVED` or `IN_USE` cannot be updated. If the update changes the
-vehicle's hub, occupancy and occupancy alerts are recalculated for both the
-source and destination hubs.
+status `RESERVED` or `IN_USE`, or with a confirmed reservation whose end is still
+in the future, cannot be updated. If the update changes the vehicle's hub,
+occupancy and occupancy alerts are recalculated for both the source and
+destination hubs.
 
 ### Activate or deactivate a vehicle
 
@@ -936,8 +937,9 @@ Success (`200 OK`) returns the vehicle response with the new hub:
 
 Responses: `200` success; `400` missing or invalid `targetHubId`; `403` caller
 is not a fleet operator or has no municipality; `404` vehicle or target hub is
-not found in the caller's municipality; `409` vehicle is reserved/in use,
-already assigned to the target hub, or the transfer cannot be persisted.
+not found in the caller's municipality; `409` vehicle is reserved/in use, has a
+confirmed reservation that has not ended, is already assigned to the target
+hub, or the transfer cannot be persisted.
 
 ### Check a vehicle's availability
 
@@ -1021,8 +1023,8 @@ remains available for soft-deleted vehicles.
 foreign keys. Soft-deleted vehicles are excluded from vehicle inventory,
 hub occupancy, and detail lookups, but remain available through
 `GET /vehicles/{id}/status-history`. Deleting a vehicle recalculates occupancy
-and occupancy alerts for its hub. A vehicle with status `RESERVED` or `IN_USE`
-cannot be deleted.
+and occupancy alerts for its hub. A vehicle with status `RESERVED` or `IN_USE`,
+or a confirmed reservation that has not ended, cannot be deleted.
 
 ## Reservations
 
@@ -1153,7 +1155,7 @@ Supported query parameters:
 | `status` | Optional trip status: `ACTIVE` or `PAST`; omitted returns both |
 | `from` | Optional start of the period filter (`[from, to)`, UTC ISO-8601); matches trips whose `endAt` is after it |
 | `to` | Optional end of the period filter (`[from, to)`, UTC ISO-8601); matches trips whose `startAt` is before it |
-| `hubId` | Optional positive hub identifier; matches the vehicle's current hub |
+| `hubId` | Optional positive hub identifier; matches the trip's displayed hub (origin while active, destination after completion) |
 | `page` | Page number, default `0` |
 | `size` | Page size, default `20`, max `100` |
 
@@ -1681,7 +1683,8 @@ the deposit setting in the current rules version in the same transaction. If the
 fails, the reservation creation rolls back. Closing a trip releases the held
 deposit and charges overtime per whole minute beyond the maximum duration
 captured when the reservation was created. No overtime entry is created when
-there is no overtime.
+there is no overtime. Cancelling a confirmed reservation or expiring an
+uncollected reservation also releases its held deposit.
 
 ## Maintenance tickets
 

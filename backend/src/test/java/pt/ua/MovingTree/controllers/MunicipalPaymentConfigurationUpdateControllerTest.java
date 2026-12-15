@@ -15,7 +15,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import pt.ua.MovingTree.dtos.PaymentConfigurationResponse;
+import pt.ua.MovingTree.dtos.PaymentConfiguration;
 import pt.ua.MovingTree.exceptions.ForbiddenOperationException;
 import pt.ua.MovingTree.services.MunicipalPaymentConfigurationUpdateService;
 
@@ -32,7 +32,7 @@ class MunicipalPaymentConfigurationUpdateControllerTest {
     @DisplayName("PUT payment configuration returns the updated values")
     void updatesPaymentConfiguration() throws Exception {
         when(updateService.updateMine(org.mockito.ArgumentMatchers.any()))
-                .thenReturn(new PaymentConfigurationResponse(new BigDecimal("15.00"), new BigDecimal("0.25")));
+                .thenReturn(new PaymentConfiguration(new BigDecimal("15.00"), new BigDecimal("0.25")));
 
         mockMvc.perform(put("/municipalities/me/payment-config")
                         .contentType(MediaType.APPLICATION_JSON)

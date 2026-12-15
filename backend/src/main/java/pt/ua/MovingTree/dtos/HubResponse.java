@@ -20,15 +20,4 @@ public record HubResponse(
                 hub.getMunicipality().getName(),
                 occupancy);
     }
-
-    public static HubResponse from(HubOccupancyRow row) {
-        return new HubResponse(
-                row.id(),
-                row.name(),
-                row.latitude(),
-                row.longitude(),
-                row.greenSpace(),
-                row.municipality(),
-                row.occupancy());
-    }
 }
