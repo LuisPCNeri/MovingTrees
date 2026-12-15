@@ -43,6 +43,7 @@ coverage/
 .pytest_cache/
 /reports/
 /frontend/reports/
+/performance/results/*.json
 
 # Python
 .agent_tools/

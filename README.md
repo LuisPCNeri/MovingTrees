@@ -36,6 +36,19 @@ default; override them with `POSTGRES_DB`, `POSTGRES_USER`, and
 `POSTGRES_PORT`, and `MQTT_PORT` if the defaults are occupied. Never commit
 `.env`.
 
+## Performance SLOs
+
+The k6 critical-flow load test and its SLO table are documented in
+[docs/slo.md](docs/slo.md). Run it through the NGINX proxy with:
+
+```sh
+PERF_PROFILE=preview bash scripts/run-performance.sh
+bash scripts/run-performance.sh   # real profile (default)
+```
+
+The full run is also available manually from the Performance GitHub Actions
+workflow.
+
 ## Frontend proxy and security headers
 
 The production frontend's NGINX serves the SPA and proxies `/api/` requests to

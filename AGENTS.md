@@ -17,7 +17,9 @@ the commands and conventions documented here as the default workflow.
   shared by the simulator and backend.
 - `mosquitto/` contains the MQTT broker configuration, startup script, and ACL.
 - `compose.yaml` starts the local application stack.
-- `docs/` contains API, AI-use, and project documentation.
+- `performance/` contains the k6 critical-flow load tests, performance fixture,
+  and isolated Compose services.
+- `docs/` contains API, AI-use, SLO, and project documentation.
 - `.github/workflows/` contains CI and Xray reporting workflows.
 
 ## Operational rules
@@ -104,6 +106,19 @@ bash scripts/test-nginx-config.sh
 
 It uses Docker Compose to check API rewriting, headers, unauthenticated API
 behavior, and SSE proxying.
+
+### Performance load test
+
+From the repository root (Docker is required):
+
+```sh
+PERF_PROFILE=preview bash scripts/run-performance.sh
+bash scripts/run-performance.sh   # real SLO profile (default)
+```
+
+The SLO values and flow are documented in docs/slo.md. The tests run through
+the NGINX proxy in an isolated Compose project and write summaries under
+performance/results/.
 
 ### Whole local stack
 
