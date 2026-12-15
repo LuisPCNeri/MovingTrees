@@ -76,7 +76,7 @@ jobs:
       - run: npm run build
       - name: Upload test reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: frontend-test-reports
           path: frontend/reports/
@@ -132,7 +132,7 @@ jobs:
       - run: ./mvnw --batch-mode --no-transfer-progress verify
       - name: Upload test reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: backend-test-reports
           path: |
@@ -156,7 +156,7 @@ jobs:
       - run: pytest --junitxml=reports/pytest.xml
       - name: Upload test reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: simulator-test-reports
           path: reports/
