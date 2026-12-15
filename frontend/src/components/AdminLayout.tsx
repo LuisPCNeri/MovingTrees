@@ -7,6 +7,7 @@ import {
   Command,
   LayoutGrid,
   Leaf,
+  LogOut,
   HeartPulse,
   MapPin,
   Menu,
@@ -24,8 +25,8 @@ import {
 import { NotificationBell } from './NotificationBell'
 import { SessionContext } from './session'
 import { navigate } from '../nav'
-import { rolesFor } from '../api/auth'
-import { ROLE_LABELS, type Role } from '../api/users'
+import { logOut, rolesFor } from '../api/auth'
+import { ROLE_LABELS, type ApiError, type Role } from '../api/users'
 
 type Nav = [label: string, icon: LucideIcon, href: string][]
 
@@ -171,7 +172,12 @@ function Shell({ role: layoutRole, active, breadcrumb, children }: Props & { rol
             <span className="size-1.5 rounded-full bg-leaf shadow-[0_0_10px_var(--color-leaf)]" aria-hidden />
             {role ? ROLE_LABELS[role] : 'MovingTrees'}
           </p>
-          {session && <p className="mt-1.5 truncate text-sm font-semibold text-white/90">{session.name}</p>}
+          {session && (
+            <>
+              <p className="mt-1.5 truncate text-sm font-semibold text-white/90">{session.name}</p>
+              <SignOut />
+            </>
+          )}
         </div>
 
         <nav aria-label="Sections" className="relative mt-6 flex flex-1 flex-col gap-1 overflow-y-auto px-4 pb-6">
@@ -248,6 +254,46 @@ function Shell({ role: layoutRole, active, breadcrumb, children }: Props & { rol
         />
       )}
     </div>
+  )
+}
+
+/** Ends the session and returns to sign in; if the backend can't be reached the session may still be open, so it stays. */
+function SignOut() {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function signOut() {
+    setBusy(true)
+    setError(null)
+    try {
+      await logOut()
+      navigate('/')
+    } catch (err) {
+      // 401: the session had already ended, which is what signing out wants anyway
+      if ((err as ApiError).status === 401) navigate('/')
+      else setError(`Could not sign out: ${(err as ApiError).message}`)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => void signOut()}
+        className="mt-3 flex items-center gap-2 rounded-lg text-xs font-semibold text-white/80 transition-colors hover:text-white disabled:opacity-60"
+      >
+        <LogOut className="size-3.5" aria-hidden />
+        {busy ? 'Signing out…' : 'Sign out'}
+      </button>
+      {error && (
+        <p role="alert" className="mt-2 text-xs text-red-200">
+          {error}
+        </p>
+      )}
+    </>
   )
 }
 

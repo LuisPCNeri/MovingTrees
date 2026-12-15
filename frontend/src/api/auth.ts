@@ -20,6 +20,11 @@ export function currentSession(signal?: AbortSignal): Promise<Profile> {
   return request('/auth/me', { signal })
 }
 
+/** Ends the session on the backend; a 401 means it had already ended. */
+export function logOut(): Promise<void> {
+  return request('/auth/logout', { method: 'POST' })
+}
+
 export function logIn(username: string, password: string): Promise<Session> {
   return request('/auth/login', json('POST', { username, password }))
 }
