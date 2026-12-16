@@ -22,5 +22,13 @@ jobs:
           MQTT_SIMULATOR_PASSWORD: ${{ secrets.MQTT_SIMULATOR_PASSWORD }}
           MQTT_VIEWER_PASSWORD: ${{ secrets.MQTT_VIEWER_PASSWORD }}
           SIMULATOR_API_KEY: ${{ secrets.SIMULATOR_API_KEY }}
-        run: docker compose up -d --build
+        run: |
+          umask 077
+          {
+            echo "POSTGRES_PASSWORD=$POSTGRES_PASSWORD"
+            echo "MQTT_SIMULATOR_PASSWORD=$MQTT_SIMULATOR_PASSWORD"
+            echo "MQTT_VIEWER_PASSWORD=$MQTT_VIEWER_PASSWORD"
+            echo "SIMULATOR_API_KEY=$SIMULATOR_API_KEY"
+          } > .env
+          docker compose up -d --build
       - run: docker image prune -f
