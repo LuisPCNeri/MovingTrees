@@ -10,6 +10,7 @@ class SimulatorConfig:
     fault_probability: float = 0.01
     registry_url: str = "http://localhost:8080/internal/simulator/fleet"
     registry_api_key: str = "local-simulator-api-key"
+    metrics_port: int = 0
 
     @classmethod
     def from_env(cls):
@@ -53,10 +54,19 @@ class SimulatorConfig:
         if not registry_api_key.strip():
             raise ValueError("SIMULATOR_API_KEY must not be empty")
 
+        metrics_value = os.getenv("METRICS_PORT", "0")
+        try:
+            metrics_port = int(metrics_value)
+        except ValueError as error:
+            raise ValueError("METRICS_PORT must be between 0 and 65535") from error
+        if not 0 <= metrics_port <= 65535:
+            raise ValueError("METRICS_PORT must be between 0 and 65535")
+
         return cls(
             publish_rate=publish_rate,
             vehicle_count=vehicle_count,
             fault_probability=fault_probability,
             registry_url=registry_url,
             registry_api_key=registry_api_key,
+            metrics_port=metrics_port,
         )

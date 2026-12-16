@@ -1,0 +1,45 @@
+groups:
+  - name: movingtrees-slo-recording
+    interval: 15s
+    rules:
+      - record: slo:api_throughput:5m
+        expr: sum(rate(movingtrees_api_slo_duration_seconds_count[5m]))
+
+      - record: slo:api_error_ratio:5m
+        expr: |
+          sum(rate(movingtrees_api_slo_duration_seconds_count{status=~"5.."}[5m]))
+          /
+          clamp_min(sum(rate(movingtrees_api_slo_duration_seconds_count[5m])), 1e-9)
+
+      - record: slo:api_error_ratio:1h
+        expr: |
+          sum(rate(movingtrees_api_slo_duration_seconds_count{status=~"5.."}[1h]))
+          /
+          clamp_min(sum(rate(movingtrees_api_slo_duration_seconds_count[1h])), 1e-9)
+
+      - record: slo:api_latency_p95_seconds:5m
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le, endpoint_class) (rate(movingtrees_api_slo_duration_seconds_bucket[5m]))
+          )
+
+      - record: slo:api_latency_p99_seconds:5m
+        expr: |
+          histogram_quantile(
+            0.99,
+            sum by (le, endpoint_class) (rate(movingtrees_api_slo_duration_seconds_bucket[5m]))
+          )
+
+      - record: slo:telemetry_reception_delay_seconds:5m
+        expr: |
+          sum(rate(movingtrees_telemetry_reception_delay_seconds_sum[5m]))
+          /
+          clamp_min(sum(rate(movingtrees_telemetry_reception_delay_seconds_count[5m])), 1e-9)
+
+      - record: slo:telemetry_reception_delay_p95_seconds:5m
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le) (rate(movingtrees_telemetry_reception_delay_seconds_bucket[5m]))
+          )

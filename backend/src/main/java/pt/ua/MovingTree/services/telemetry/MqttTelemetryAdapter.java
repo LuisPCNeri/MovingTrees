@@ -1,5 +1,8 @@
 package pt.ua.MovingTree.services.telemetry;
 
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.annotation.PreDestroy;
 import java.time.Instant;
 import org.eclipse.paho.client.mqttv3.IMqttDeliveryToken;
@@ -24,19 +27,34 @@ public class MqttTelemetryAdapter implements TelemetrySource {
     private final String brokerUrl;
     private final String username;
     private final String password;
+    private final MeterRegistry meterRegistry;
     private TelemetryEventSink sink;
-    private MqttClient client;
+    private volatile MqttClient client;
 
     public MqttTelemetryAdapter(
             TelemetryMessageParser parser,
             @Value("${telemetry.mqtt.host}") String host,
             @Value("${telemetry.mqtt.port}") int port,
             @Value("${telemetry.mqtt.username:}") String username,
-            @Value("${telemetry.mqtt.password:}") String password) {
+            @Value("${telemetry.mqtt.password:}") String password,
+            MeterRegistry meterRegistry) {
         this.parser = parser;
         this.brokerUrl = "tcp://" + host + ":" + port;
         this.username = username;
         this.password = password;
+        this.meterRegistry = meterRegistry;
+        Gauge.builder("movingtrees.mqtt.connected", this, adapter -> adapter.isConnected() ? 1 : 0)
+                .description("Whether the backend is connected to the MQTT telemetry broker")
+                .register(meterRegistry);
+    }
+
+    public String brokerUrl() {
+        return brokerUrl;
+    }
+
+    public boolean isConnected() {
+        MqttClient current = client;
+        return current != null && current.isConnected();
     }
 
     @Override
@@ -67,6 +85,7 @@ public class MqttTelemetryAdapter implements TelemetrySource {
                 client.subscribe("telemetry/+/+", 1);
             }
         } catch (MqttException exception) {
+            recordMessage("connect_failure");
             LOGGER.warn("Unable to connect to telemetry broker at {}", brokerUrl, exception);
         }
     }
@@ -99,11 +118,24 @@ public class MqttTelemetryAdapter implements TelemetrySource {
                 event -> {
                     try {
                         currentSink.onEvent(event);
+                        recordMessage("processed");
                     } catch (RuntimeException exception) {
+                        recordMessage("processing_error");
                         LOGGER.warn("Unable to process telemetry message on {}", topic, exception);
                     }
                 },
-                () -> LOGGER.debug("Discarding malformed or future-dated telemetry message on {}", topic));
+                () -> {
+                    recordMessage("parse_failed");
+                    LOGGER.debug("Discarding malformed or future-dated telemetry message on {}", topic);
+                });
+    }
+
+    private void recordMessage(String result) {
+        Counter.builder("movingtrees.mqtt.messages")
+                .description("MQTT telemetry messages handled by the backend adapter")
+                .tag("result", result)
+                .register(meterRegistry)
+                .increment();
     }
 
     private final class TelemetryCallback implements MqttCallbackExtended {

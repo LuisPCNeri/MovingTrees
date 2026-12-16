@@ -3,3 +3,4 @@ topic write telemetry/#
 
 user viewer
 topic read telemetry/#
+topic read $SYS/#

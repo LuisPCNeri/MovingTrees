@@ -2,7 +2,7 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
-from jsonschema import Draft202012Validator, FormatChecker
+from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 
 
 SCHEMA_PATH = (
@@ -21,12 +21,14 @@ class TelemetryPublisher:
         username=None,
         password=None,
         schema_path=SCHEMA_PATH,
+        metrics=None,
     ):
         self.client = client
         self.broker_host = broker_host
         self.broker_port = broker_port
         self.username = username
         self.password = password
+        self.metrics = metrics
         self.validator = Draft202012Validator(
             json.loads(Path(schema_path).read_text(encoding="utf-8")),
             format_checker=FormatChecker(),
@@ -51,12 +53,26 @@ class TelemetryPublisher:
             "municipality": vehicle.municipality,
             "data": data,
         }
-        self.validator.validate(payload)
+        try:
+            self.validator.validate(payload)
+        except ValidationError:
+            if self.metrics is not None:
+                self.metrics.inc(
+                    "simulator_event_validation_failures_total",
+                    event_type=event_type,
+                )
+            raise
         result = self.client.publish(
             topic,
             json.dumps(payload, separators=(",", ":")),
             qos=1,
         )
+        if self.metrics is not None:
+            self.metrics.inc(
+                "simulator_events_published_total",
+                event_type=event_type,
+                municipality=vehicle.municipality,
+            )
         return result
 
     def close(self):

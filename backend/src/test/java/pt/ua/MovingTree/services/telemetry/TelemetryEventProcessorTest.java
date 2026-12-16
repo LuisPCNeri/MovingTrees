@@ -11,6 +11,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+
 import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
@@ -18,7 +20,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
@@ -57,13 +58,21 @@ class TelemetryEventProcessorTest {
     @Mock
     private AvailabilityRecomputationService availabilityRecomputationService;
 
-    @InjectMocks
     private TelemetryEventProcessor processor;
 
     private Vehicle vehicle;
 
     @BeforeEach
     void setUp() {
+        processor = new TelemetryEventProcessor(
+                vehicleRepository,
+                telemetryEventRepository,
+                batteryTelemetryStore,
+                eventPublisher,
+                automaticMaintenanceTicketService,
+                faultHandler,
+                availabilityRecomputationService,
+                new SimpleMeterRegistry());
         Municipality municipality = new Municipality("Lisbon");
         VehicleType type = new VehicleType("E-Scooter", 500, 100, 60, municipality);
         Hub hub = new Hub(municipality, "Central Hub", 38.7, -9.1);
