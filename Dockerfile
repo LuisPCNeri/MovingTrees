@@ -7,6 +7,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir --only-binary=:all: --require-hashes -r requirements.txt
 COPY simulator ./simulator
 COPY schemas ./schemas
+COPY observability/mosquitto-exporter ./observability/mosquitto-exporter
 
 USER simulator
 CMD ["python", "-m", "simulator"]
