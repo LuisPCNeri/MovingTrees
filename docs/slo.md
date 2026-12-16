@@ -32,9 +32,10 @@ transactions under concurrency. A flow only counts as successful when every
 step returns its expected status and the final state (CANCELLED, or PAST
 with an endedAt) is correct.
 
-Telemetry reception delay is monitored by the application dashboard and its
-configured alert threshold (60 seconds by default); it is not an HTTP k6
-threshold in this flow because the simulator is stopped before the load phase.
+Telemetry reception delay is monitored by the application dashboard, its
+configured alert threshold (60 seconds by default), and the Prometheus/
+Grafana alert TelemetryReceptionDelayHigh; it is not an HTTP k6 threshold in
+this flow because the simulator is stopped before the load phase.
 
 ## SLO values
 
@@ -62,6 +63,110 @@ The **Real** column is the current SLO baseline for this repository. Any change
 to those values must update both this table and performance/k6/config.js.
 Thresholds are hard gates: a failed threshold makes k6 exit non-zero and the
 wrapper propagate that failure.
+
+## Operational observability
+
+The committed SLO values and the same critical-flow endpoint classes are
+instrumented for runtime monitoring through Spring Boot Actuator, Prometheus,
+Alertmanager and Grafana. The local monitoring stack lives in observability/
+and is an optional Compose overlay, so the normal application stack is
+unchanged.
+
+### Actuator and application metrics
+
+The backend includes spring-boot-starter-actuator and the Micrometer
+Prometheus registry. The exposed endpoints are:
+
+- GET /actuator/health (liveness/readiness probes and the MQTT connection health indicator)
+- GET /actuator/info (configured SLO thresholds under the slo detail)
+- GET /actuator/prometheus (Prometheus exposition format)
+
+/actuator/prometheus is scraped from inside the Compose network only. The
+backend port is still published for local development; do not expose actuator
+endpoints publicly in a deployment.
+
+Custom application metrics complement the default Spring Boot metrics (JVM,
+HTTP server, HikariCP, Logback, process):
+
+| Metric | Labels | Purpose |
+| --- | --- | --- |
+| movingtrees_api_slo_duration_seconds (timer histogram) | endpoint_class, method, route, status, outcome | Server-side latency and request/error SLIs for the critical-flow endpoint classes |
+| movingtrees_telemetry_events_total | event_type, result (accepted, duplicate, unknown_vehicle, municipality_mismatch) | Telemetry ingestion volume and rejection reasons |
+| movingtrees_telemetry_reception_delay_seconds (timer histogram) | event_type, municipality | Delay between the event timestamp and backend reception |
+| movingtrees_mqtt_messages_total | result (processed, parse_failed, processing_error, connect_failure) | MQTT adapter activity and failures |
+| movingtrees_mqtt_connected | — | Whether the backend adapter is connected to Mosquitto |
+| movingtrees_domain_events_total | domain, action, plus operation-specific labels | Reservations, trips, maintenance tickets, payments, occupancy checks and faults |
+
+The endpoint_class label follows the k6 critical-flow selectors:
+
+- auth: POST /auth/login
+- read: GET /hubs, GET /hubs/{hubId}/vehicles, POST /recommendations
+- write: POST /reservations/immediate, POST /reservations/{id}/cancel,
+  POST /trips, POST /trips/{id}/end
+- other: every other API route (still included in the global error rate)
+
+Flow-level k6 metrics (flow_success, flow_duration{flow:reservation_cancel},
+flow_duration{flow:trip_lifecycle} and iterations) are measured client-side
+across several requests and remain enforced by the k6 load test. Prometheus
+monitors the corresponding request-level latency/error SLIs, throughput and
+telemetry delay in production-like runs.
+
+### Prometheus, Alertmanager and Grafana
+
+The overlay in observability/compose.observability.yaml adds:
+
+- Prometheus (http://localhost:9090) scraping Prometheus itself, the backend
+  actuator endpoint, PostgreSQL/TimescaleDB (postgres-exporter), NGINX
+  (nginx-prometheus-exporter), Mosquitto ($SYS metrics exported by
+  observability/mosquitto-exporter) and the simulator metrics endpoint.
+- Alertmanager (http://localhost:9093) with a local webhook receiver
+  (http://localhost:5001/alerts). Replace that receiver in
+  observability/alertmanager/alertmanager.yml to send alerts to a real
+  notification channel.
+- Grafana (http://localhost:3001, default local login admin /
+  movingtrees) with provisioned datasource and dashboards:
+- movingtrees-slo — SLO overview, latency/error ratios, telemetry delay and active alerts;
+- movingtrees-backend — Actuator, JVM, HTTP, HikariCP and domain events;
+- movingtrees-telemetry — telemetry ingestion, MQTT broker and simulator;
+- movingtrees-infrastructure — availability, PostgreSQL/TimescaleDB and NGINX.
+
+Prometheus recording rules live in
+observability/prometheus/rules/slo-recording.yml; alert rules live in
+observability/prometheus/rules/alerts.yml. The alert thresholds mirror the
+**Real** SLO column:
+
+| Alert | Condition | Window | Severity |
+| --- | --- | --- | --- |
+| ApiErrorRateHigh | 5xx ratio > 1% with traffic | 5m | critical |
+| ApiErrorBudgetBurnSlow | 5xx ratio > 1% with traffic | 1h, for 10m | warning |
+| AuthLatencyP95High | auth p95 > 1.5s | 5m | warning |
+| ReadLatencyP95High / ReadLatencyP99High | read p95 > 300ms / p99 > 800ms | 5m | warning |
+| WriteLatencyP95High / WriteLatencyP99High | write p95 > 600ms / p99 > 1.5s | 5m | warning |
+| TelemetryReceptionDelayHigh | average delay > 60s | 5m | warning |
+| TelemetryIngestionStopped | zero accepted events while backend is up | 5m, for 10m | warning |
+| TelemetryRejectedRateHigh | rejected/duplicate events > 5% | 5m, for 10m | warning |
+| MqttMessageProcessingErrors | malformed/failed messages > 0.1/s | 5m, for 10m | warning |
+| MqttConnectionDown | backend disconnected from broker | 2m | critical |
+| BackendDown, PostgresDown, NginxDown, MosquittoDown | scrape target or broker down | 1–2m | critical |
+| SimulatorDown | simulator metrics unavailable | 5m | warning |
+| HikariConnectionPoolPending / HikariConnectionPoolSaturated | pending connections > 0 or pool > 90% | 5m | warning |
+| JvmHeapUsageHigh | heap usage > 90% | 10m | warning |
+
+### Running observability locally
+
+From the repository root, after creating .env from .env.example:
+
+bash scripts/run-observability.sh
+
+The script starts the normal Compose stack plus Prometheus, Alertmanager,
+Grafana, the alert sink and the exporters. Host ports can be overridden with
+PROMETHEUS_PORT, ALERTMANAGER_PORT, GRAFANA_PORT and
+ALERT_RECEIVER_PORT; Grafana credentials use GRAFANA_ADMIN_USER and
+GRAFANA_ADMIN_PASSWORD (local development defaults only). The simulator
+exposes its Prometheus endpoint on internal port 9102 when METRICS_PORT=9102
+is set by the overlay. The NGINX exporter reads the internal nginx_status
+endpoint on port 8081; the viewer MQTT account can read $SYS/# in addition
+to telemetry/# so the Mosquitto exporter can publish broker metrics.
 
 ## Load profile
 

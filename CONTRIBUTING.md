@@ -50,6 +50,7 @@ those events to update its live view of vehicles.
 ├── schemas/
 │   └── telemetry-event.schema.json      # telemetry message contract
 ├── mosquitto/                           # broker configuration and ACL
+├── observability/                       # Prometheus, Alertmanager and Grafana assets
 ├── scripts/                             # repository-level helper checks
 ├── docs/                                # API and project documentation
 ├── compose.yaml                         # local multi-service environment

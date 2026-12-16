@@ -1,6 +1,11 @@
 package pt.ua.MovingTree.services.telemetry;
 
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
+import java.time.Duration;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
@@ -29,6 +34,7 @@ public class TelemetryEventProcessor {
     private final AutomaticMaintenanceTicketService automaticMaintenanceTicketService;
     private final FaultHandler faultHandler;
     private final AvailabilityRecomputationService availabilityRecomputationService;
+    private final MeterRegistry meterRegistry;
 
     public TelemetryEventProcessor(
             VehicleRepository vehicleRepository,
@@ -37,7 +43,8 @@ public class TelemetryEventProcessor {
             ApplicationEventPublisher eventPublisher,
             AutomaticMaintenanceTicketService automaticMaintenanceTicketService,
             FaultHandler faultHandler,
-            AvailabilityRecomputationService availabilityRecomputationService) {
+            AvailabilityRecomputationService availabilityRecomputationService,
+            MeterRegistry meterRegistry) {
         this.vehicleRepository = vehicleRepository;
         this.telemetryEventRepository = telemetryEventRepository;
         this.batteryTelemetryStore = batteryTelemetryStore;
@@ -45,6 +52,7 @@ public class TelemetryEventProcessor {
         this.automaticMaintenanceTicketService = automaticMaintenanceTicketService;
         this.faultHandler = faultHandler;
         this.availabilityRecomputationService = availabilityRecomputationService;
+        this.meterRegistry = meterRegistry;
     }
 
     @Transactional
@@ -53,6 +61,7 @@ public class TelemetryEventProcessor {
                 vehicleRepository.findForTelemetryProcessingByUniqueSerial(event.vehicleSerial());
         if (maybeVehicle.isEmpty()) {
             LOGGER.debug("Discarding telemetry for unknown vehicle {}", event.vehicleSerial());
+            recordEvent(event, "unknown_vehicle");
             return false;
         }
         Vehicle vehicle = maybeVehicle.get();
@@ -60,13 +69,18 @@ public class TelemetryEventProcessor {
             LOGGER.debug(
                     "Discarding telemetry for vehicle {} from another municipality",
                     event.vehicleSerial());
+            recordEvent(event, "municipality_mismatch");
             return false;
         }
         if (telemetryEventRepository.existsByVehicle_IdAndTypeAndEventTime(
                 vehicle.getId(), event.type(), event.eventTime())) {
             LOGGER.debug("Ignoring duplicate telemetry event for vehicle {}", event.vehicleSerial());
+            recordEvent(event, "duplicate");
             return false;
         }
+
+        recordEvent(event, "accepted");
+        recordDelay(event);
 
         TelemetryEventEntity persistedEvent = telemetryEventRepository.saveAndFlush(new TelemetryEventEntity(
                 vehicle,
@@ -87,6 +101,27 @@ public class TelemetryEventProcessor {
         }
         availabilityRecomputationService.recompute(vehicle, "Telemetry " + event.type());
         return true;
+    }
+
+    private void recordEvent(TelemetryEvent event, String result) {
+        Counter.builder("movingtrees.telemetry.events")
+                .description("Telemetry events processed by the ingestion pipeline")
+                .tags("event_type", event.type().name(), "result", result)
+                .register(meterRegistry)
+                .increment();
+    }
+
+    private void recordDelay(TelemetryEvent event) {
+        Duration delay = Duration.between(event.eventTime(), event.receivedTime());
+        if (delay.isNegative()) {
+            delay = Duration.ZERO;
+        }
+        Timer.builder("movingtrees.telemetry.reception.delay")
+                .description("Delay between telemetry event timestamp and backend reception")
+                .tags("event_type", event.type().name(), "municipality", event.municipality())
+                .publishPercentileHistogram()
+                .register(meterRegistry)
+                .record(delay.toNanos(), TimeUnit.NANOSECONDS);
     }
 
     private boolean isLatest(Vehicle vehicle, TelemetryEvent event) {

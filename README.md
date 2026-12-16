@@ -65,6 +65,30 @@ example bash scripts/run-e2e-fullstack.sh tests/telemetry.e2e.ts. Reports are
 written under e2e/reports/. The frontend/e2e/ suite remains the faster
 browser suite with mocked API responses.
 
+## Observability
+
+The optional observability overlay adds Prometheus, Alertmanager and Grafana
+with dashboards and alerts for the SLOs in [docs/slo.md](docs/slo.md). It
+scrapes the backend Actuator endpoint, PostgreSQL/TimescaleDB, NGINX,
+Mosquitto and the simulator. See
+[docs/observability.md](docs/observability.md) for the
+detailed guide covering why the stack exists, its components, metrics, alert
+rules, dashboards, usage, limitations and maintenance workflow. After creating
+`.env`, start the application and monitoring stack with:
+
+```sh
+bash scripts/run-observability.sh
+```
+
+Grafana is available at <http://localhost:3001>, Prometheus at
+<http://localhost:9090>, and Alertmanager at <http://localhost:9093>. Use
+`PROMETHEUS_PORT`, `ALERTMANAGER_PORT`, `GRAFANA_PORT` and
+`ALERT_RECEIVER_PORT` to override the local ports. See
+[docs/observability.md](docs/observability.md) for the full
+operating and validation reference, and
+[docs/slo.md](docs/slo.md#operational-observability) for the SLO metric names,
+alert thresholds and dashboard summary.
+
 ## Performance SLOs
 
 The k6 critical-flow load test and its SLO table are documented in

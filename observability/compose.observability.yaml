@@ -1,0 +1,111 @@
+services:
+  backend:
+    environment:
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info,prometheus
+      MANAGEMENT_ENDPOINT_HEALTH_SHOW_DETAILS: never
+
+  simulator:
+    environment:
+      METRICS_PORT: "9102"
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-lifecycle
+    volumes:
+      - ./observability/prometheus:/etc/prometheus:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "${PROMETHEUS_PORT:-9090}:9090"
+    depends_on:
+      backend:
+        condition: service_started
+      simulator:
+        condition: service_started
+    restart: unless-stopped
+
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+    volumes:
+      - ./observability/alertmanager:/etc/alertmanager:ro
+      - alertmanager_data:/alertmanager
+    ports:
+      - "${ALERTMANAGER_PORT:-9093}:9093"
+    depends_on:
+      alert-receiver:
+        condition: service_started
+    restart: unless-stopped
+
+  alert-receiver:
+    image: python:3.12-alpine
+    command: ["python", "/app/alert_receiver.py"]
+    volumes:
+      - ./observability/alert-receiver:/app:ro
+    environment:
+      ALERT_RECEIVER_PORT: "5001"
+    ports:
+      - "${ALERT_RECEIVER_PORT:-5001}:5001"
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:12.1.0
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-movingtrees}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/movingtrees-slo.json
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    ports:
+      - "${GRAFANA_PORT:-3001}:3000"
+    depends_on:
+      prometheus:
+        condition: service_started
+    restart: unless-stopped
+
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.17.1
+    environment:
+      DATA_SOURCE_NAME: "postgresql://${POSTGRES_USER:-movingtrees}:${POSTGRES_PASSWORD:-movingtrees}@database:5432/${POSTGRES_DB:-movingtrees}?sslmode=disable"
+    depends_on:
+      database:
+        condition: service_healthy
+    restart: unless-stopped
+
+  nginx-exporter:
+    image: nginx/nginx-prometheus-exporter:1.3.0
+    command: ["-nginx.scrape-uri=http://frontend:8081/nginx_status"]
+    depends_on:
+      frontend:
+        condition: service_started
+    restart: unless-stopped
+
+  mosquitto-exporter:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["python", "/observability/mosquitto-exporter/mosquitto_exporter.py"]
+    environment:
+      PYTHONPATH: /app
+      MQTT_HOST: broker
+      MQTT_PORT: 1883
+      MQTT_USERNAME: viewer
+      MQTT_PASSWORD: ${MQTT_VIEWER_PASSWORD:?Set MQTT_VIEWER_PASSWORD in .env}
+      METRICS_PORT: 9101
+    depends_on:
+      broker:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  prometheus_data:
+  alertmanager_data:
+  grafana_data:
