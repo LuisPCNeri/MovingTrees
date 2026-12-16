@@ -1,0 +1,26 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy with Docker Compose
+        env:
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          MQTT_SIMULATOR_PASSWORD: ${{ secrets.MQTT_SIMULATOR_PASSWORD }}
+          MQTT_VIEWER_PASSWORD: ${{ secrets.MQTT_VIEWER_PASSWORD }}
+          SIMULATOR_API_KEY: ${{ secrets.SIMULATOR_API_KEY }}
+        run: docker compose up -d --build
+      - run: docker image prune -f

@@ -1,0 +1,39 @@
+name: Performance
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: SLO profile to run
+        required: true
+        default: real
+        type: choice
+        options:
+          - real
+          - preview
+
+permissions:
+  contents: read
+
+concurrency:
+  group: performance-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  load:
+    name: k6 critical flow
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run performance test through NGINX
+        env:
+          PERF_PROFILE: ${{ inputs.profile }}
+        run: bash scripts/run-performance.sh
+      - name: Upload k6 summary
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: performance-results
+          path: performance/results/
+          if-no-files-found: ignore

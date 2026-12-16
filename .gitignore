@@ -22,6 +22,8 @@ build/
 node_modules/
 dist/
 dist-ssr/
+test-results/
+playwright-report/
 
 # Node logs
 npm-debug.log*
@@ -38,6 +40,16 @@ pnpm-debug.log*
 
 # Testing
 coverage/
+.pytest_cache/
+/reports/
+/frontend/reports/
+/e2e/reports/
+/performance/results/*.json
+
+# Python
+.agent_tools/
+__pycache__/
+*.py[cod]
 
 # =========================
 # OS & Editors
@@ -61,3 +73,4 @@ Session.vim
 .DS_Store
 .directory
 Thumbs.db
+__pycache__

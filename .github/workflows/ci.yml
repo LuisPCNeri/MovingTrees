@@ -1,0 +1,314 @@
+name: CI
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+    branches: [dev, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      frontend: ${{ steps.filter.outputs.frontend }}
+      backend: ${{ steps.filter.outputs.backend }}
+      simulator: ${{ steps.filter.outputs.simulator }}
+      nginx: ${{ steps.filter.outputs.nginx }}
+      fullstack: ${{ steps.filter.outputs.fullstack }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: filter
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          frontend=false
+          backend=false
+          simulator=false
+          nginx=false
+          fullstack=false
+          if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BASE_SHA" 2>/dev/null; then
+            frontend=true
+            backend=true
+            simulator=true
+            nginx=true
+            fullstack=true
+          else
+            files=$(git diff --name-only "$BASE_SHA" HEAD)
+            echo "$files" | grep -qE '^(frontend/|\.github/workflows/ci\.yml$)' && frontend=true
+            echo "$files" | grep -qE '^(backend/|\.github/workflows/ci\.yml$)' && backend=true
+            echo "$files" | grep -qE '^(simulator/|schemas/|requirements|pytest\.ini|\.github/workflows/ci\.yml$)' && simulator=true
+            echo "$files" | grep -qE '^(frontend/nginx\.conf|scripts/(test-nginx-config\.sh|nginx-test-upstream\.py|nginx-compose-test\.yaml|nginx-test-ui\.html)|\.github/workflows/ci\.yml$)' && nginx=true
+            echo "$files" | grep -qE '^(e2e/|scripts/run-e2e-fullstack\.sh$|compose\.yaml$|mosquitto/|simulator/|backend/|frontend/|schemas/|Dockerfile$|requirements.*\.txt$|\.github/workflows/ci\.yml$)' && fullstack=true
+          fi
+          echo "frontend=$frontend" >> "$GITHUB_OUTPUT"
+          echo "backend=$backend" >> "$GITHUB_OUTPUT"
+          echo "simulator=$simulator" >> "$GITHUB_OUTPUT"
+          echo "nginx=$nginx" >> "$GITHUB_OUTPUT"
+          echo "fullstack=$fullstack" >> "$GITHUB_OUTPUT"
+  frontend:
+    name: Frontend
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: npm run lint
+      - run: npm test -- --reporter=default --reporter=./src/test/xray-reporter.ts
+      - run: npm run test:e2e:install -- --with-deps
+      - run: npm run test:e2e
+      - run: npm run build
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: frontend-test-reports
+          path: frontend/reports/
+          if-no-files-found: ignore
+  backend:
+    name: Backend
+    needs: changes
+    if: needs.changes.outputs.backend == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: movingtrees
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d movingtrees"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/movingtrees
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+      - name: Download Maven wrapper distribution
+        run: |
+          for attempt in 1 2 3; do
+            if ./mvnw --version; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "::warning::Maven download attempt $attempt failed; retrying."
+              sleep "$((attempt * 5))"
+            fi
+          done
+          echo "::error::Could not download the Maven distribution after 3 attempts."
+          exit 1
+      - run: ./mvnw --batch-mode --no-transfer-progress verify
+      - name: Upload JaCoCo coverage CSV
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-jacoco-coverage
+          path: backend/target/site/jacoco/jacoco.csv
+          if-no-files-found: error
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-test-reports
+          path: |
+            backend/target/surefire-reports
+            backend/target/failsafe-reports
+            backend/target/xray-reports
+          if-no-files-found: ignore
+  jacoco-badge:
+    name: JaCoCo badge
+    needs: backend
+    if: success() && github.event_name == 'push' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: backend-jacoco-coverage
+          path: coverage
+      - name: Generate JaCoCo badge
+        run: python3 scripts/jacoco-badge.py coverage/jacoco.csv jacoco.svg
+      - name: Publish JaCoCo badge branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir badge-repo
+          cp jacoco.svg badge-repo/
+          cd badge-repo
+          git init -q
+          git checkout -q -b badges
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add jacoco.svg
+          git commit -q -m "chore: update JaCoCo coverage badge"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" badges
+  simulator:
+    name: Simulator
+    needs: changes
+    if: needs.changes.outputs.simulator == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pip install --only-binary ":all:" -r requirements.txt -r requirements-dev.txt
+      - run: mkdir -p reports
+      - run: pytest --junitxml=reports/pytest.xml
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: simulator-test-reports
+          path: reports/
+          if-no-files-found: ignore
+  nginx:
+    name: NGINX proxy
+    needs: changes
+    if: needs.changes.outputs.nginx == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test NGINX Compose proxy
+        run: bash scripts/test-nginx-config.sh
+  fullstack:
+    name: Full-stack E2E
+    needs: changes
+    if: needs.changes.outputs.fullstack == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - name: Install Playwright browser
+        working-directory: e2e
+        run: |
+          npm ci --ignore-scripts
+          npx playwright install --with-deps chromium
+      - name: Run full-stack E2E suite
+        run: bash scripts/run-e2e-fullstack.sh
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: fullstack-e2e-reports
+          path: |
+            e2e/reports/
+            e2e/test-results/
+          if-no-files-found: ignore
+  sonar:
+    name: SonarCloud
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.full_name == github.repository
+      && github.actor != 'dependabot[bot]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: movingtrees
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d movingtrees"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/movingtrees
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify backend with coverage
+        working-directory: backend
+        run: ./mvnw --batch-mode verify
+      - name: Test frontend with coverage
+        working-directory: frontend
+        run: |
+          npm ci --ignore-scripts
+          npm test -- --coverage.enabled
+      - name: Test simulator with coverage
+        run: |
+          pip install --only-binary ":all:" -r requirements.txt -r requirements-dev.txt
+          pytest --cov=simulator --cov-report=xml
+      - name: SonarCloud analysis
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+  # TODO: Uncomment when dockerfiles are added and repoint them to their actual location
+  # docker:
+  #   name: Docker build
+  #   needs: changes
+  #   runs-on: ubuntu-latest
+  #   timeout-minutes: 15
+  #   steps:
+  #     - uses: actions/checkout@v7
+  #     - run: docker build -t movingtrees-frontend ./frontend
+  #     - run: docker build -t movingtrees-backend ./backend

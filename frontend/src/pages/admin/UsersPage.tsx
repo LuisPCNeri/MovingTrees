@@ -1,0 +1,177 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import { CalendarClock, Plus, UserRoundCheck, type LucideIcon } from 'lucide-react'
+import { AdminLayout } from '../../components/AdminLayout'
+import { Field, Select } from '../../components/form'
+import { Pager } from '../../components/Pager'
+import { StatButton } from '../../components/StatButton'
+import { BUTTON_PRIMARY, FIELD } from '../../components/styles'
+import { StatusBadge } from '../../components/StatusBadge'
+import { useTeams } from '../../api/useTeams'
+import { listUsers, ROLE_LABELS, ROLE_OPTIONS, type Page, type Role, type Status, type User } from '../../api/users'
+
+const PAGE_SIZE = 20
+const STATS: { status: Status; label: string; icon: LucideIcon }[] = [
+  { status: 'ACTIVE', label: 'Active users', icon: UserRoundCheck },
+  { status: 'INACTIVE', label: 'Awaiting activation', icon: CalendarClock },
+]
+const COLUMNS = ['Name', 'Username', 'Role', 'Team', 'Access', 'Action']
+const CELL = 'px-5 py-3.5'
+
+interface Filters {
+  name: string
+  role: Role | ''
+  status: Status | ''
+  teamId: string
+}
+
+export function UsersPage() {
+  const [filters, setFilters] = useState<Filters>({ name: '', role: '', status: '', teamId: '' })
+  const [page, setPage] = useState(0)
+  const [data, setData] = useState<Page<User> | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [counts, setCounts] = useState<Record<Status, number> | null>(null)
+  const teams = useTeams()
+
+  // any filter change goes back to the first page
+  const updateFilters = (change: Partial<Filters>) => {
+    setFilters({ ...filters, ...change })
+    setPage(0)
+  }
+
+  useEffect(() => {
+    const ctrl = new AbortController()
+    Promise.all(STATS.map((s) => listUsers({ status: s.status, size: 1 }, ctrl.signal)))
+      .then(([active, inactive]) => setCounts({ ACTIVE: active.totalElements, INACTIVE: inactive.totalElements }))
+      .catch(() => {}) // the table below already surfaces the error
+    return () => ctrl.abort()
+  }, [])
+
+  useEffect(() => {
+    const ctrl = new AbortController()
+    // debounce so typing in the search box doesn't fire one request per key
+    const t = setTimeout(() => {
+      listUsers({ ...filters, name: filters.name.trim(), page, size: PAGE_SIZE }, ctrl.signal)
+        .then((res) => {
+          setData(res)
+          setError(null)
+        })
+        .catch((e: Error) => e.name !== 'AbortError' && setError(e.message))
+    }, 300)
+    return () => {
+      clearTimeout(t)
+      ctrl.abort()
+    }
+  }, [page, filters])
+
+  return (
+    <AdminLayout active="Users" breadcrumb="Municipality / Users">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">People who move the city</h1>
+          <p className="mt-3 text-sm text-slate-600">Manage access, roles and teams for municipal operations.</p>
+        </div>
+        <a href="/admin/users/new" className={BUTTON_PRIMARY}>
+          <Plus className="size-4" aria-hidden />
+          Create user
+        </a>
+      </div>
+
+      <div className="mt-6 grid gap-4 sm:grid-cols-2">
+        {STATS.map(({ status, label, icon }) => {
+          const pressed = filters.status === status
+          return (
+            <StatButton
+              key={status}
+              label={label}
+              value={counts?.[status]}
+              icon={icon}
+              pressed={pressed}
+              onClick={() => updateFilters({ status: pressed ? '' : status })}
+            />
+          )
+        })}
+      </div>
+
+      <div className="mt-5 grid gap-4 sm:grid-cols-[2fr_1fr_1fr]">
+        <Field label="Search people">
+          <input
+            type="search"
+            value={filters.name}
+            onChange={(e) => updateFilters({ name: e.target.value })}
+            placeholder="Name…"
+            className={`px-3 ${FIELD}`}
+          />
+        </Field>
+        <Field label="Role">
+          <Select options={ROLE_OPTIONS} value={filters.role} onChange={(e) => updateFilters({ role: e.target.value as Role | '' })}>
+            <option value="">All roles</option>
+          </Select>
+        </Field>
+        <Field label="Team" error={teams.error}>
+          <Select options={teams.options} value={filters.teamId} onChange={(e) => updateFilters({ teamId: e.target.value })}>
+            <option value="">All teams</option>
+          </Select>
+        </Field>
+      </div>
+
+      <section className="mt-7 rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div className="flex items-center justify-between px-5 py-5">
+          <h2 className="text-lg font-semibold">Municipal users</h2>
+          {data && <span className="text-xs text-slate-500">{data.totalElements} records</span>}
+        </div>
+
+        {error ? (
+          <Message alert>{error}</Message>
+        ) : !data ? (
+          <Message>Loading…</Message>
+        ) : data.content.length === 0 ? (
+          <Message>No users found.</Message>
+        ) : (
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 text-slate-600">
+                  <tr>
+                    {COLUMNS.map((c) => (
+                      <th key={c} className={`${CELL} font-medium`}>
+                        {c}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="text-slate-700">
+                  {data.content.map((u) => (
+                    <tr key={u.id} className="even:bg-[#f7f9f6]">
+                      <td className={CELL}>{u.name}</td>
+                      <td className={`${CELL} break-all`}>{u.username}</td>
+                      <td className={CELL}>{ROLE_LABELS[u.role] ?? u.role}</td>
+                      <td className={CELL}>{teams.nameOf(u.teamId)}</td>
+                      <td className={CELL}>
+                        <StatusBadge status={u.status} />
+                      </td>
+                      <td className={CELL}>
+                        <a href={`/admin/users/${u.id}`} aria-label={`Edit ${u.name}`} className="font-semibold text-blue-700 hover:underline">
+                          Edit
+                        </a>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <Pager data={data} onPage={setPage} />
+          </>
+        )}
+      </section>
+    </AdminLayout>
+  )
+}
+
+function Message({ alert, children }: { alert?: boolean; children: ReactNode }) {
+  return (
+    <p role={alert ? 'alert' : undefined} className={`px-5 pb-6 text-sm ${alert ? 'text-red-700' : 'text-slate-500'}`}>
+      {children}
+    </p>
+  )
+}

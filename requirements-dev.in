@@ -1,0 +1,4 @@
+-c requirements.txt
+-r requirements.in
+pytest>=9.0.3
+pytest-cov==7.0.0
