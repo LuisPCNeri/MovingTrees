@@ -83,6 +83,8 @@ describe('ReservationPage', () => {
     mockReservation()
     render(<ReservationPage id="42" />)
     expect(await screen.findByText('Collect by 10:00 to keep this reservation.')).toBeTruthy()
+    //let the countdown's interval effect register before advancing the fake timers
+    await act(async () => {})
     expect(screen.getByRole('timer').textContent).toBe('11:30 left')
 
     act(() => vi.advanceTimersByTime(5000))
