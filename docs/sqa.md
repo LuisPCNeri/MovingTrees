@@ -183,7 +183,7 @@ XRAY_CLIENT_SECRET secrets; those are not needed for local test runs.
   manual dispatch. It scans the repository recursively and fails on
   vulnerabilities (fail-on-vuln: true).
 - **Dependabot** checks GitHub Actions, Maven (/backend), npm (/frontend),
-  and pip (/) weekly on Mondays.
+  and pip (/simulator) weekly on Mondays.
 - **NGINX proxy check** (scripts/test-nginx-config.sh) starts an isolated
   Docker Compose fixture and asserts API path rewriting, Authorization
   forwarding, security headers (HSTS, X-Content-Type-Options,

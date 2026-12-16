@@ -25,7 +25,7 @@ updates:
       timezone: Europe/Lisbon
 
   - package-ecosystem: pip
-    directory: /
+    directory: /simulator
     schedule:
       interval: weekly
       day: monday
