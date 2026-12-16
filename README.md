@@ -1,5 +1,8 @@
 # MovingTrees - TQS Group Assignment
 
+[![CI](https://github.com/LuisPCNeri/MovingTrees/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/LuisPCNeri/MovingTrees/actions/workflows/ci.yml?query=branch%3Adev)
+[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=LuisPCNeri_MovingTrees&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=LuisPCNeri_MovingTrees)
+[![JaCoCo Coverage](https://raw.githubusercontent.com/LuisPCNeri/MovingTrees/refs/heads/badges/jacoco.svg)](https://github.com/LuisPCNeri/MovingTrees/actions/workflows/ci.yml)
 
 ## Project's abstract
 
