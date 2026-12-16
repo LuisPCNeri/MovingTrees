@@ -10,7 +10,9 @@ the commands and conventions documented here as the default workflow.
 - `backend/` contains the Java 21 / Spring Boot REST API, Flyway migrations,
   and Java unit and integration tests.
 - `frontend/` contains the React, TypeScript, and Vite application, API client
-  modules, component tests, and Playwright browser tests.
+  modules, component tests, and mocked Playwright browser tests.
+- `e2e/` contains the full-stack Playwright suite that runs against the real
+  Compose stack, plus its isolated seed and configuration.
 - `simulator/` contains the Python telemetry simulator, fleet registry client,
   MQTT publisher, and telemetry generators.
 - `schemas/telemetry-event.schema.json` defines the telemetry event contract
@@ -80,6 +82,22 @@ default. Set `API_URL` when the backend listens elsewhere, for example:
 ```sh
 API_URL=http://localhost:8081 npm run dev
 ```
+
+### Full-stack E2E
+
+```sh
+cd e2e
+npm ci --ignore-scripts
+npm run test:e2e:install   # first run only
+cd ..
+bash scripts/run-e2e-fullstack.sh
+```
+
+The root `e2e/` suite runs the real NGINX frontend, backend, PostgreSQL,
+Mosquitto, and simulator through the isolated `movingtrees-e2e` Compose project.
+It uses test-only credentials and ports, seeds `e2e/seed.sql`, and removes its
+volumes when finished. Set `E2E_KEEP=1` to keep the stack for debugging and
+pass a spec path to run a subset. Reports go to `e2e/reports/`.
 
 ### Simulator
 
