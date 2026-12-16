@@ -3,7 +3,7 @@ FROM python:3.12-slim
 RUN groupadd --system simulator && useradd --system --gid simulator --home-dir /app --create-home simulator
 
 WORKDIR /app
-COPY requirements.txt .
+COPY simulator/requirements.txt .
 RUN pip install --no-cache-dir --only-binary=:all: --require-hashes -r requirements.txt
 COPY simulator ./simulator
 COPY schemas ./schemas

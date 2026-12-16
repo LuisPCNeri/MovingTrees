@@ -46,7 +46,9 @@ those events to update its live view of vehicles.
 │   ├── tests/                           # Python unit and integration tests
 │   ├── config.py                        # environment configuration
 │   ├── registry.py                      # backend fleet registry client
-│   └── publisher.py                     # MQTT publisher
+│   ├── publisher.py                     # MQTT publisher
+│   ├── pytest.ini                       # pytest configuration
+│   └── requirements*.txt                # pinned Python dependencies
 ├── schemas/
 │   └── telemetry-event.schema.json      # telemetry message contract
 ├── mosquitto/                           # broker configuration and ACL
@@ -54,7 +56,6 @@ those events to update its live view of vehicles.
 ├── scripts/                             # repository-level helper checks
 ├── docs/                                # API and project documentation
 ├── compose.yaml                         # local multi-service environment
-├── requirements*.txt                   # pinned Python dependencies
 └── .github/workflows/                   # GitHub Actions workflows
 ```
 
@@ -304,11 +305,11 @@ backend, `generators/` contains the separate telemetry models, and
 shared JSON schema at `schemas/telemetry-event.schema.json` and with the
 backend's parser before publishing it.
 
-Python dependency inputs are maintained in `requirements.in` and
-`requirements-dev.in`; the corresponding `requirements.txt` and
-`requirements-dev.txt` files are pinned, hash-checked outputs. If you change a
-dependency, update the input file and regenerate the compiled requirements
-files rather than editing only one generated pin list.
+Python dependency inputs are maintained in `simulator/requirements.in` and
+`simulator/requirements-dev.in`; the corresponding `simulator/requirements.txt`
+and `simulator/requirements-dev.txt` files are pinned, hash-checked outputs. If
+you change a dependency, update the input file and regenerate the compiled
+requirements files rather than editing only one generated pin list.
 
 Set up the simulator development dependencies and run its tests from the
 repository root:
@@ -316,8 +317,8 @@ repository root:
 ```sh
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
-python -m pip install -r requirements.txt -r requirements-dev.txt
-python -m pytest
+python -m pip install -r simulator/requirements.txt -r simulator/requirements-dev.txt
+python -m pytest simulator
 ```
 
 The tests are under `simulator/tests/`. The MQTT integration test needs a

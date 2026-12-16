@@ -42,7 +42,7 @@ MovingTrees uses a layered, automation-first quality approach:
 | Vitest + Testing Library + jsdom | Frontend | Component and page tests with API mocking | frontend/vite.config.ts, src/**/*.test.tsx |
 | @vitest/coverage-v8 | Frontend | V8 coverage with LCOV output for SonarCloud | frontend/vite.config.ts |
 | Playwright | Frontend | Browser end-to-end tests in Chromium | frontend/playwright.config.ts, frontend/e2e/*.e2e.ts |
-| pytest + pytest-cov | Simulator | Python unit and integration tests plus coverage | pytest.ini, simulator/tests/, requirements-dev.txt |
+| pytest + pytest-cov | Simulator | Python unit and integration tests plus coverage | simulator/pytest.ini, simulator/tests/, simulator/requirements-dev.txt |
 | jsonschema | Simulator | Validate telemetry payloads against the shared schema | schemas/telemetry-event.schema.json, simulator/tests/ |
 | SonarCloud | Cross-cutting | Static analysis, coverage aggregation, and quality gate | sonar-project.properties, ci.yml sonar job |
 | Xray for Jira | Cross-cutting | Requirements traceability and test execution reporting | @Requirement, pytest.mark.requirements, Vitest metadata, Playwright annotations, xray-import.yml |
@@ -126,20 +126,19 @@ npm run build
 
 - **pytest** runs unit tests for generators, configuration, registry, and
   publisher, plus an MQTT integration test that uses a temporary Mosquitto
-  Compose service. pytest.ini sets pythonpath = .,
-  testpaths = simulator/tests, and registers the custom requirements
-  marker.
+  Compose service. simulator/pytest.ini sets pythonpath = ..,
+  testpaths = tests, and registers the custom requirements marker.
 - **jsonschema** (Draft202012Validator) validates telemetry payloads against
   schemas/telemetry-event.schema.json, keeping the simulator output aligned
   with the shared telemetry contract.
 - **pytest-cov** is used in CI and SonarCloud runs to generate
-  coverage.xml. Dependencies are hash-pinned in requirements-dev.txt and
-  requirements.txt and regenerated from requirements*.in.
+  coverage.xml. Dependencies are hash-pinned in simulator/requirements-dev.txt
+  and simulator/requirements.txt and regenerated from simulator/requirements*.in.
 
 Commands:
 
-python -m pytest
-pytest --cov=simulator --cov-report=xml
+cd simulator && python -m pytest
+pytest -c simulator/pytest.ini --cov=simulator --cov-report=xml
 
 ### Static analysis, coverage, and quality gate
 
