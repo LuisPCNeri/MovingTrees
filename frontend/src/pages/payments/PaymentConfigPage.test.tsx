@@ -14,7 +14,7 @@ function open(save: [number, unknown] = [200, { depositAmount: 12.5, overtimeRat
   render(<PaymentConfigPage />)
   return fetch
 }
-const deposit = () => screen.findByLabelText(/^Deposit/) as Promise<HTMLInputElement>
+const deposit = async () => (await screen.findByLabelText(/^Deposit/)) as HTMLInputElement
 const rate = () => screen.getByLabelText(/^Overtime rate/) as HTMLInputElement
 async function enter(depositValue: string, rateValue: string) {
   await userEvent.clear(await deposit())
