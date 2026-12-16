@@ -1,11 +1,11 @@
 # MovingTrees observability
 
 This document explains the optional monitoring stack committed under
-observability/. It covers why the stack exists, where each asset lives, what
-it measures, how the data flows from the application to the dashboards and
-alerts, when to use it, and how to run and maintain it. The SLO definitions and
-the enforced k6 thresholds remain documented in
-[docs/slo.md](../docs/slo.md).
+observability/ and is stored here as the project-wide guide. It covers why
+the stack exists, where each asset lives, what it measures, how the data flows
+from the application to the dashboards and alerts, when to use it, and how to
+run and maintain it. The SLO definitions and the enforced k6 thresholds remain
+documented in [docs/slo.md](slo.md).
 
 ## Why
 
@@ -35,7 +35,6 @@ the simulator metrics server disabled (METRICS_PORT=0).
 
 ```text
 observability/
-├── observability.md                  # This guide
 ├── compose.observability.yaml        # Compose overlay and monitoring services
 ├── alertmanager/
 │   └── alertmanager.yml              # Alert routing to the local webhook

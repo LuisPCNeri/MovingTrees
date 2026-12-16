@@ -71,7 +71,7 @@ The optional observability overlay adds Prometheus, Alertmanager and Grafana
 with dashboards and alerts for the SLOs in [docs/slo.md](docs/slo.md). It
 scrapes the backend Actuator endpoint, PostgreSQL/TimescaleDB, NGINX,
 Mosquitto and the simulator. See
-[observability/observability.md](observability/observability.md) for the
+[docs/observability.md](docs/observability.md) for the
 detailed guide covering why the stack exists, its components, metrics, alert
 rules, dashboards, usage, limitations and maintenance workflow. After creating
 `.env`, start the application and monitoring stack with:
@@ -84,7 +84,7 @@ Grafana is available at <http://localhost:3001>, Prometheus at
 <http://localhost:9090>, and Alertmanager at <http://localhost:9093>. Use
 `PROMETHEUS_PORT`, `ALERTMANAGER_PORT`, `GRAFANA_PORT` and
 `ALERT_RECEIVER_PORT` to override the local ports. See
-[observability/observability.md](observability/observability.md) for the full
+[docs/observability.md](docs/observability.md) for the full
 operating and validation reference, and
 [docs/slo.md](docs/slo.md#operational-observability) for the SLO metric names,
 alert thresholds and dashboard summary.
