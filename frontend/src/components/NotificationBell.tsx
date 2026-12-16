@@ -13,7 +13,7 @@ export function NotificationBell() {
       countUnread(ctrl.signal)
         .then((page) => setUnread(page.totalElements))
         .catch(() => {})
-    refresh()
+    void refresh()
     addEventListener(NOTIFICATIONS_READ, refresh)
     return () => {
       ctrl.abort()
