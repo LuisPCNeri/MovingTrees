@@ -1,12 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
 import { mockFleetApi } from './fleet'
-import { cover } from './xray'
 
 const rows = (page: Page) => page.getByRole('table').locator('tbody tr')
 const counter = (page: Page, label: string) => page.getByRole('button', { name: new RegExp(`^${label}`) })
 
-test('counts the fleet and lists the vehicles of a counter', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-32')
+test('counts the fleet and lists the vehicles of a counter', async ({ page }) => {
+
   await mockFleetApi(page)
   await page.goto('/fleet/dashboard')
 
@@ -23,8 +22,8 @@ test('counts the fleet and lists the vehicles of a counter', async ({ page }, te
   await expect(page.getByText('25 records')).toBeVisible()
 })
 
-test('counts and lists only the chosen hub', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-32')
+test('counts and lists only the chosen hub', async ({ page }) => {
+
   await mockFleetApi(page)
   await page.goto('/fleet/dashboard')
   await expect(counter(page, 'Total fleet')).toHaveText('Total fleet25')

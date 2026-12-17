@@ -6,7 +6,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -40,7 +39,6 @@ class MaintenanceInterventionIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Records an intervention in the ticket and vehicle maintenance history")
-    @Requirement("MT-48")
     void recordsInterventionInTicketAndVehicleHistory() throws Exception {
         Fixture fixture = fixture("intervention");
         long ticketId = insertTicket(

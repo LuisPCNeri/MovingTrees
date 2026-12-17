@@ -16,7 +16,6 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.enums.AppUserRole;
 import pt.ua.MovingTree.security.HttpSessionCallerContext;
 import pt.ua.MovingTree.support.PostgresIntegrationTest;
@@ -37,7 +36,6 @@ class AuthorizationMatrixIT extends PostgresIntegrationTest {
 
     @ParameterizedTest(name = "{0} is denied at {1}")
     @MethodSource("endpoints")
-    @Requirement("MT-30")
     void deniedRoleReceivesEmptyForbiddenResponse(
             String path, AppUserRole deniedRole, AppUserRole allowedRole) throws Exception {
         long municipalityId = jdbc.queryForObject(
@@ -54,7 +52,6 @@ class AuthorizationMatrixIT extends PostgresIntegrationTest {
 
     @ParameterizedTest(name = "{0} is allowed for {2}")
     @MethodSource("endpoints")
-    @Requirement("MT-30")
     void allowedRoleIsNotRejectedByAuthorization(
             String path, AppUserRole deniedRole, AppUserRole allowedRole) throws Exception {
         long municipalityId = jdbc.queryForObject(

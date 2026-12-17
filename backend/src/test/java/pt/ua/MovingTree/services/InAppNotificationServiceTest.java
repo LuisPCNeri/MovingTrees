@@ -9,7 +9,6 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -51,7 +50,6 @@ class InAppNotificationServiceTest {
 
     @Test
     @DisplayName("Creates one unread notification for every active fleet operator in the municipality")
-    @Requirement("MT-45")
     void createsUnreadNotificationForEveryActiveOperator() {
         AppUser first = mock(AppUser.class);
         AppUser second = mock(AppUser.class);
@@ -74,7 +72,6 @@ class InAppNotificationServiceTest {
 
     @Test
     @DisplayName("Does not create a notification when the municipality has no active fleet operator")
-    @Requirement("MT-45")
     void doesNotCreateNotificationWithoutOperators() {
         when(userRepository.findAllByMunicipality_IdAndRoleAndStatusOrderByNameAscIdAsc(
                 MUNICIPALITY_ID, AppUserRole.FLEET_OPERATOR, AppUserStatus.ACTIVE))

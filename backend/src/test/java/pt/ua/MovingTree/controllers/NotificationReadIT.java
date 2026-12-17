@@ -16,7 +16,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.enums.AppUserRole;
 import pt.ua.MovingTree.security.HttpSessionCallerContext;
 import pt.ua.MovingTree.support.PostgresIntegrationTest;
@@ -89,7 +88,6 @@ class NotificationReadIT extends PostgresIntegrationTest {
     }
 
     @Test
-    @Requirement("MT-30")
     @DisplayName("Hides a notification that belongs to another municipality")
     void hidesNotificationFromAnotherMunicipality() throws Exception {
         Fixture caller = fixture("notification-read-caller");

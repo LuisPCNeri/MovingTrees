@@ -1,12 +1,11 @@
 import { expect, test } from '@playwright/test'
 import { vehicle } from './hubsApi'
 import { card, mockReservationsApi, reservation } from './reservationsApi'
-import { cover } from './xray'
 
 // SC-10 with the API mocked in memory (see reservationsApi.ts).
 
-test('cancelling a reservation frees the vehicle', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-38')
+test('cancelling a reservation frees the vehicle', async ({ page }) => {
+
   const bike = vehicle(7, 'MT-CB-01', 'RESERVED')
   await mockReservationsApi(page, [bike], [reservation(42, bike, 'CONFIRMED')])
   await page.goto('/reservations')
@@ -21,8 +20,8 @@ test('cancelling a reservation frees the vehicle', async ({ page }, testInfo) =>
   await expect(page.getByRole('table').getByRole('row', { name: /MT-CB-01/ })).toContainText('Available')
 })
 
-test('an expired reservation shows as expired and cannot be cancelled', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-38')
+test('an expired reservation shows as expired and cannot be cancelled', async ({ page }) => {
+
   const bike = vehicle(7, 'MT-CB-01', 'AVAILABLE')
   const scooter = vehicle(8, 'MT-CB-02', 'RESERVED')
   await mockReservationsApi(page, [bike, scooter], [reservation(42, bike, 'EXPIRED'), reservation(43, scooter, 'CONFIRMED')])
@@ -36,8 +35,8 @@ test('an expired reservation shows as expired and cannot be cancelled', async ({
   await expect(expired.getByRole('button', { name: 'Cancel reservation' })).toBeHidden()
 })
 
-test('a started trip cannot be cancelled', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-38')
+test('a started trip cannot be cancelled', async ({ page }) => {
+
   const bike = vehicle(7, 'MT-CB-01', 'IN_USE')
   const scooter = vehicle(8, 'MT-CB-02', 'RESERVED')
   const reservations = [reservation(42, bike, 'IN_PROGRESS'), reservation(43, scooter, 'CONFIRMED')]

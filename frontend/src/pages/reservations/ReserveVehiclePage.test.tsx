@@ -124,7 +124,7 @@ describe('ReserveVehiclePage', () => {
     expect(submit().textContent).toBe('Confirm reservation')
   })
 
-  it('blocks a period over the maximum duration before it is submitted', { meta: { requirements: ['MT-37', 'MT-50'] } }, () => {
+  it('blocks a period over the maximum duration before it is submitted', () => {
     render(<ReserveVehiclePage id="7" vehicle={vehicle} rules={rules} />)
     schedule('09:45', '14:15')
 
@@ -146,7 +146,7 @@ describe('ReserveVehiclePage', () => {
     expect(submit().disabled).toBe(false)
   })
 
-  it('blocks an immediate return over the maximum duration', { meta: { requirements: ['MT-37', 'MT-50'] } }, () => {
+  it('blocks an immediate return over the maximum duration', () => {
     render(<ReserveVehiclePage id="7" vehicle={vehicle} rules={rules} />)
     returnAfter(180)
 
@@ -154,7 +154,7 @@ describe('ReserveVehiclePage', () => {
     expect(submit().disabled).toBe(true)
   })
 
-  it('disables the booked slots and lists the booked periods of the day', { meta: { requirements: ['MT-37'] } }, async () => {
+  it('disables the booked slots and lists the booked periods of the day', async () => {
     await open({}, booked)
     fireEvent.click(modeButton('Scheduled'))
     change('Collection date', '2030-11-23')
@@ -180,7 +180,7 @@ describe('ReserveVehiclePage', () => {
     expect(option('Start time', '10:00').disabled).toBe(false)
   })
 
-  it('explains why an immediate return that runs into a booking is unavailable', { meta: { requirements: ['MT-37'] } }, async () => {
+  it('explains why an immediate return that runs into a booking is unavailable', async () => {
     await open({}, [bookedSoon()])
     returnAfter(90)
 
@@ -190,7 +190,7 @@ describe('ReserveVehiclePage', () => {
     expect(submit().disabled).toBe(true)
   })
 
-  it('sends the scheduled period and opens the new reservation', { meta: { requirements: ['MT-37'] } }, async () => {
+  it('sends the scheduled period and opens the new reservation', async () => {
     const assign = vi.fn()
     vi.stubGlobal('location', { assign })
     const fetch = await open({})
@@ -201,7 +201,7 @@ describe('ReserveVehiclePage', () => {
     expect(posted(fetch)).toEqual([['/api/reservations', { vehicleId: 7, ...booking('09:45', '11:00') }]])
   })
 
-  it('starts an immediate reservation for the chosen duration', { meta: { requirements: ['MT-37'] } }, async () => {
+  it('starts an immediate reservation for the chosen duration', async () => {
     const assign = vi.fn()
     vi.stubGlobal('location', { assign })
     const fetch = await open({})
@@ -222,7 +222,7 @@ describe('ReserveVehiclePage', () => {
     )
   })
 
-  it('shows the rule the server says was broken and offers an alternative', { meta: { requirements: ['MT-37'] } }, async () => {
+  it('shows the rule the server says was broken and offers an alternative', async () => {
     await open(
       { alternative: tricycle },
       [],

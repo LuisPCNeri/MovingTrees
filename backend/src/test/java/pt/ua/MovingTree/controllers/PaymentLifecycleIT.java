@@ -6,7 +6,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
@@ -42,7 +41,6 @@ class PaymentLifecycleIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Reservation, trip close, and payment ledger record hold, release, and overtime")
-    @Requirement("MT-41")
     void completesReservationTripAndPaymentLedgerFlow() throws Exception {
         Fixture fixture = fixture();
         batteryTelemetryStore.update(fixture.municipalityName(), fixture.serial(), 80.0, Instant.now());

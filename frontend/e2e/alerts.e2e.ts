@@ -1,6 +1,5 @@
 import { expect, test } from '@playwright/test'
 import { CENTRAL, JARDIM, mockHubsApi, transfer, vehicle } from './hubsApi'
-import { cover } from './xray'
 
 // SC-06 with the API mocked in memory: Jardim Botânico holds one vehicle more than its maximum,
 // so it starts with an active alert that a transfer clears.
@@ -12,8 +11,8 @@ async function overfullJardim(page: Parameters<typeof mockHubsApi>[0]) {
   )
 }
 
-test('an alert disappears after the transfer and shows in the resolved history', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-34')
+test('an alert disappears after the transfer and shows in the resolved history', async ({ page }) => {
+
   await overfullJardim(page)
   await page.goto('/alerts')
 
@@ -33,8 +32,8 @@ test('an alert disappears after the transfer and shows in the resolved history',
   await expect(page.getByRole('tabpanel').getByRole('columnheader', { name: 'Resolved' })).toBeVisible()
 })
 
-test('a refused transfer leaves the alert active', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-34')
+test('a refused transfer leaves the alert active', async ({ page }) => {
+
   await mockHubsApi(page, [CENTRAL, { ...JARDIM, maxOccupancy: 0 }], [vehicle(8, 'MT-CB-02', 'IN_USE', JARDIM)])
   await page.goto('/hubs/2')
   const dialog = await transfer(page, 'MT-CB-02', 'Parque Central')
@@ -44,8 +43,8 @@ test('a refused transfer leaves the alert active', async ({ page }, testInfo) =>
   await expect(page.getByRole('tabpanel').getByRole('row', { name: /Jardim Botânico/ })).toContainText('Too many vehicles')
 })
 
-test('filters the alerts by hub', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-34')
+test('filters the alerts by hub', async ({ page }) => {
+
   await overfullJardim(page)
   await page.goto('/alerts')
   await expect(page.getByRole('link', { name: 'Jardim Botânico' })).toBeVisible()

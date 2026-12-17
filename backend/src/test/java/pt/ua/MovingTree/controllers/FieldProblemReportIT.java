@@ -7,7 +7,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -48,7 +47,6 @@ class FieldProblemReportIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Creates a field report ticket linked to the reporting worker")
-    @Requirement("MT-47")
     void createsFieldReportLinkedToReporter() throws Exception {
         Fixture fixture = fixture("report-ticket");
 
@@ -72,7 +70,6 @@ class FieldProblemReportIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Shows the field report and reporting worker in the operator ticket queue")
-    @Requirement("MT-47")
     void operatorQueueShowsReportAndReporter() throws Exception {
         Fixture fixture = fixture("report-queue");
         MvcResult report = submitReport(fixture, "The front light is broken")

@@ -6,7 +6,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.time.Duration;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
@@ -30,7 +29,6 @@ class InAppMaintenanceDeadlineNotifierTest {
     @ParameterizedTest(name = "{0} notification identifies the ticket and remaining time")
     @MethodSource("notificationCases")
     @DisplayName("Notification identifies the ticket and time remaining")
-    @Requirement("MT-46")
     void includesTicketReferenceAndRemainingTime(
             MaintenanceDeadlineNotificationType type, Duration remaining, String expectedTimeText) {
         MaintenanceTicket ticket = mock(MaintenanceTicket.class);

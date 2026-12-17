@@ -1,7 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { routeHubs } from './fleet'
 import { routePaged } from './paged'
-import { cover } from './xray'
 
 const TYPES = [{ id: 3, name: 'Cargo Bike', batteryCapacity: 500, maxLoad: 80, autonomy: 50, municipalityId: 1 }]
 const BIKE = {
@@ -65,8 +64,8 @@ async function mockVehicleApi(page: Page, vehicle = BIKE, blocker?: string) {
   )
 }
 
-test('opens a vehicle from the list, edits it and removes it', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-31')
+test('opens a vehicle from the list, edits it and removes it', async ({ page }) => {
+
   await mockVehicleApi(page)
   await page.goto('/fleet/vehicles')
   await page.getByRole('link', { name: 'MT-CB-01' }).click()
@@ -104,8 +103,8 @@ test('says when the vehicle does not exist', async ({ page }) => {
   await expect(page.getByRole('alert')).toHaveText('This vehicle does not exist or was removed.')
 })
 
-test('deactivates a vehicle and activates it again', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-32')
+test('deactivates a vehicle and activates it again', async ({ page }) => {
+
   await mockVehicleApi(page)
   await page.goto('/fleet/vehicles/7')
 
@@ -118,8 +117,8 @@ test('deactivates a vehicle and activates it again', async ({ page }, testInfo) 
   await expect(page.getByRole('heading', { level: 1 }).locator('..').getByText('Deactivated')).toBeHidden()
 })
 
-test('explains why a deactivated vehicle cannot be activated', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-32')
+test('explains why a deactivated vehicle cannot be activated', async ({ page }) => {
+
   await mockVehicleApi(page, { ...BIKE, active: false }, 'Vehicle has an open maintenance ticket')
   await page.goto('/fleet/vehicles/7')
 
@@ -129,8 +128,8 @@ test('explains why a deactivated vehicle cannot be activated', async ({ page }, 
   await expect(page.getByRole('button', { name: 'Activate vehicle' })).toBeEnabled()
 })
 
-test('shows a status change in the history', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-32')
+test('shows a status change in the history', async ({ page }) => {
+
   await mockVehicleApi(page)
   await page.goto('/fleet/vehicles/7')
   await page.getByLabel(/^Status/).selectOption({ label: 'Maintenance' })
@@ -163,8 +162,8 @@ test.describe('maintenance tab', () => {
   const routeTickets = (page: Page, tickets: ReturnType<typeof ticket>[]) =>
     routePaged(page, '**/api/tickets?*', tickets, (t, q) => !q.get('vehicleId') || t.vehicleId === Number(q.get('vehicleId')))
 
-  test("lists the vehicle's tickets and opens one", async ({ page }, testInfo) => {
-    cover(testInfo, 'MT-46')
+  test("lists the vehicle's tickets and opens one", async ({ page }) => {
+
     await mockVehicleApi(page)
     await routeTickets(page, [
       ticket(12, 7, 'brake_failure', 'CLOSED'),
@@ -183,8 +182,8 @@ test.describe('maintenance tab', () => {
     await expect(page).toHaveURL(/\/maintenance\/12$/)
   })
 
-  test('says when the vehicle has no tickets', async ({ page }, testInfo) => {
-    cover(testInfo, 'MT-46')
+  test('says when the vehicle has no tickets', async ({ page }) => {
+
     await mockVehicleApi(page)
     await routeTickets(page, [ticket(13, 8, 'gps_failure', 'OPEN')])
     await page.goto('/fleet/vehicles/7')

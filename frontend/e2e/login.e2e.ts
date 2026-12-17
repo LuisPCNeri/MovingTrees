@@ -1,5 +1,4 @@
 import { expect, test, type Page } from '@playwright/test'
-import { cover } from './xray'
 
 const FLEET_OPERATOR = { id: 5, name: 'Paulo Silva', username: 'paulo@cm-aveiro.pt', role: 'FLEET_OPERATOR', status: 'ACTIVE' }
 
@@ -19,8 +18,8 @@ async function signIn(page: Page, password: string) {
   await page.getByRole('button', { name: 'Sign in' }).click()
 }
 
-test('signs in and opens the start page of the role', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-30')
+test('signs in and opens the start page of the role', async ({ page }) => {
+
   await mockLogin(page)
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
@@ -30,8 +29,8 @@ test('signs in and opens the start page of the role', async ({ page }, testInfo)
   await expect(page).toHaveURL(/\/fleet\/dashboard$/)
 })
 
-test('refuses wrong credentials and stays on the sign-in page', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-30')
+test('refuses wrong credentials and stays on the sign-in page', async ({ page }) => {
+
   await mockLogin(page)
   await page.goto('/')
 
@@ -41,8 +40,8 @@ test('refuses wrong credentials and stays on the sign-in page', async ({ page },
   await expect(page).toHaveURL(/\/$/)
 })
 
-test('signs out from the restricted page to sign in with another account', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-30')
+test('signs out from the restricted page to sign in with another account', async ({ page }) => {
+
   let signedOut = false
   await page.route('**/api/auth/logout', (route) => {
     signedOut = true

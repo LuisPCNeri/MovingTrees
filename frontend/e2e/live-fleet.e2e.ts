@@ -1,7 +1,6 @@
 import { createServer, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { expect, test, type Page } from '@playwright/test'
-import { cover } from './xray'
 
 const EBIKE = {
   id: 12,
@@ -57,8 +56,8 @@ const battery = (page: Page, serial: string) =>
     .getByRole('cell')
     .nth(3)
 
-test('a battery event published during the test changes the displayed value without a reload', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-44')
+test('a battery event published during the test changes the displayed value without a reload', async ({ page }) => {
+
   api = await mockLiveFleetApi(page, [EBIKE])
   let loads = 0
   page.on('load', () => loads++)
@@ -73,8 +72,8 @@ test('a battery event published during the test changes the displayed value with
   expect(loads).toBe(1)
 })
 
-test('reconnects after the stream drops and keeps receiving updates', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-44')
+test('reconnects after the stream drops and keeps receiving updates', async ({ page }) => {
+
   api = await mockLiveFleetApi(page, [EBIKE])
   await page.goto('/fleet/live')
   await expect(page.getByRole('status')).toHaveText('Live')

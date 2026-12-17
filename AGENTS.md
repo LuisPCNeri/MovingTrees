@@ -22,7 +22,8 @@ the commands and conventions documented here as the default workflow.
 - `performance/` contains the k6 critical-flow load tests, performance fixture,
   and isolated Compose services.
 - `docs/` contains API, AI-use, SLO, and project documentation.
-- `.github/workflows/` contains CI and Xray reporting workflows.
+- `.github/workflows/` contains CI, quality, performance, Xray reporting, and
+  deployment workflows.
 
 ## Operational rules
 

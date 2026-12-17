@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import pt.ua.MovingTree.domain.BatteryRuleEvaluator.BatteryRuleEvaluation;
@@ -21,7 +20,6 @@ class BatteryRuleEvaluatorTest {
 
     @Test
     @DisplayName("Blocks a vehicle when a reading falls from 40% to 18% with a 25% minimum")
-    @Requirement("MT-45")
     void blocksWhenReadingFallsBelowMinimum() {
         BatteryRuleEvaluation evaluation = evaluator.evaluate(40.0, 18.0, MINIMUM);
 
@@ -32,7 +30,6 @@ class BatteryRuleEvaluatorTest {
 
     @Test
     @DisplayName("Compares readings of 24%, 25% and 26% against the 25% minimum")
-    @Requirement("MT-45")
     void comparesReadingsAroundTheMinimum() {
         BatteryRuleEvaluation below = evaluator.evaluate(40.0, 24.0, MINIMUM);
         BatteryRuleEvaluation atMinimum = evaluator.evaluate(40.0, 25.0, MINIMUM);
@@ -52,7 +49,6 @@ class BatteryRuleEvaluatorTest {
 
     @Test
     @DisplayName("Restores availability when a blocked vehicle recovers to 60%")
-    @Requirement("MT-45")
     void restoresAvailabilityWhenReadingRecovers() {
         BatteryRuleEvaluation evaluation = evaluator.evaluate(18.0, 60.0, MINIMUM);
 
@@ -63,7 +59,6 @@ class BatteryRuleEvaluatorTest {
 
     @Test
     @DisplayName("Uses the minimum configured for each municipality")
-    @Requirement("MT-45")
     void usesEachMunicipalityMinimum() {
         Municipality lisbon = new Municipality("Lisbon");
         Municipality porto = new Municipality("Porto");
@@ -83,7 +78,6 @@ class BatteryRuleEvaluatorTest {
 
     @Test
     @DisplayName("Blocks on the first reading when it is below the minimum")
-    @Requirement("MT-45")
     void blocksFirstReadingBelowMinimum() {
         BatteryRuleEvaluation evaluation = evaluator.evaluate(18.0, MINIMUM);
 
@@ -93,7 +87,6 @@ class BatteryRuleEvaluatorTest {
 
     @Test
     @DisplayName("Does not change availability on a first reading above the minimum")
-    @Requirement("MT-45")
     void ignoresFirstReadingAboveMinimum() {
         BatteryRuleEvaluation evaluation = evaluator.evaluate(60.0, MINIMUM);
 
@@ -103,7 +96,6 @@ class BatteryRuleEvaluatorTest {
 
     @Test
     @DisplayName("Keeps availability unchanged while consecutive readings stay above the minimum")
-    @Requirement("MT-45")
     void keepsAvailabilityWhenReadingsStayAboveMinimum() {
         BatteryRuleEvaluation evaluation = evaluator.evaluate(40.0, 30.0, MINIMUM);
 
@@ -113,7 +105,6 @@ class BatteryRuleEvaluatorTest {
 
     @Test
     @DisplayName("Keeps the blocked state while consecutive readings stay below the minimum")
-    @Requirement("MT-45")
     void keepsBlockedWhenReadingsStayBelowMinimum() {
         BatteryRuleEvaluation evaluation = evaluator.evaluate(18.0, 20.0, MINIMUM);
 
@@ -123,7 +114,6 @@ class BatteryRuleEvaluatorTest {
 
     @Test
     @DisplayName("Restores exactly at the minimum and blocks just below it")
-    @Requirement("MT-45")
     void treatsTheMinimumAsInclusive() {
         assertEquals(
                 AvailabilityStatus.AVAILABLE,

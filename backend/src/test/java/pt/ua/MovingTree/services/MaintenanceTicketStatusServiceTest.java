@@ -9,7 +9,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -104,7 +103,6 @@ class MaintenanceTicketStatusServiceTest {
 
     @Test
     @DisplayName("Closing the sole blocker restores vehicle availability")
-    @Requirement("MT-48")
     void closingSoleBlockerRestoresAvailability() {
         resolveTicket();
         when(ticketRepository.existsByVehicle_IdAndStatusNot(10L, MaintenanceTicketStatus.CLOSED))
@@ -120,7 +118,6 @@ class MaintenanceTicketStatusServiceTest {
 
     @Test
     @DisplayName("Closing a ticket keeps the vehicle blocked by another open ticket")
-    @Requirement("MT-48")
     void otherOpenTicketKeepsVehicleBlocked() {
         resolveTicket();
         when(ticketRepository.existsByVehicle_IdAndStatusNot(10L, MaintenanceTicketStatus.CLOSED))
@@ -136,7 +133,6 @@ class MaintenanceTicketStatusServiceTest {
 
     @Test
     @DisplayName("Closing a ticket keeps a low-battery vehicle blocked")
-    @Requirement("MT-48")
     void lowBatteryKeepsVehicleBlocked() {
         resolveTicket();
         when(ticketRepository.existsByVehicle_IdAndStatusNot(10L, MaintenanceTicketStatus.CLOSED))
@@ -151,7 +147,6 @@ class MaintenanceTicketStatusServiceTest {
 
     @Test
     @DisplayName("Closing a ticket keeps a deactivated vehicle blocked")
-    @Requirement("MT-48")
     void deactivatedVehicleKeepsVehicleBlocked() {
         resolveTicket();
         when(vehicle.isActive()).thenReturn(false);

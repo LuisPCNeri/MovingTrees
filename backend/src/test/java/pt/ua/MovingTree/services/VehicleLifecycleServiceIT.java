@@ -13,7 +13,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.entities.Vehicle;
 import pt.ua.MovingTree.entities.VehicleStatusEvent;
 import pt.ua.MovingTree.enums.VehicleStatus;
@@ -36,7 +35,6 @@ class VehicleLifecycleServiceIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Stores one status event for every accepted lifecycle change")
-    @Requirement("MT-32")
     void storesOneStatusEventForEveryAcceptedLifecycleChange() {
         long vehicleId = createVehicle("vehicle-lifecycle-accepted");
         Vehicle vehicle = vehicleRepository.findById(vehicleId).orElseThrow();
@@ -82,7 +80,6 @@ class VehicleLifecycleServiceIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Rejects a direct return from maintenance to available without storing an event")
-    @Requirement("MT-32")
     void rejectsMaintenanceToAvailableWithoutStoringAnEvent() {
         long vehicleId = createVehicle("vehicle-lifecycle-rejected");
         Vehicle vehicle = vehicleRepository.findById(vehicleId).orElseThrow();

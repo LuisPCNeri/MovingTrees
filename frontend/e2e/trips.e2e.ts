@@ -1,7 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { HUBS } from './fleet'
 import { routePaged } from './paged'
-import { cover } from './xray'
 
 const [CENTRAL, JARDIM] = HUBS
 const trip = (id: number, status: string, hub: (typeof HUBS)[number], startAt: string, endAt: string | null, overtime = 0) => ({
@@ -66,8 +65,8 @@ async function mockTripsApi(page: Page, trips = TRIPS) {
 const past = (page: Page) => page.getByRole('region', { name: 'Past trips' }).getByRole('table').getByRole('row')
 
 // SC-12: Paulo reviews his trips, narrows them to last week at Parque Central and opens the one with overtime
-test('filters last week at Parque Central and opens the overtime trip', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-40')
+test('filters last week at Parque Central and opens the overtime trip', async ({ page }) => {
+
   await mockTripsApi(page)
   await page.goto('/trips')
 
@@ -88,8 +87,8 @@ test('filters last week at Parque Central and opens the overtime trip', async ({
   await expect(page.getByRole('article')).toContainText('Parque Central')
 })
 
-test('says so when there are no trips yet', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-40')
+test('says so when there are no trips yet', async ({ page }) => {
+
   await mockTripsApi(page, [])
   await page.goto('/trips')
 

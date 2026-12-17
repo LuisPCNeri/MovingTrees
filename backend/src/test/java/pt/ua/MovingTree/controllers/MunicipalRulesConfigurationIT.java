@@ -6,7 +6,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.math.BigDecimal;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
@@ -35,7 +34,6 @@ class MunicipalRulesConfigurationIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Reads the current rules for the authenticated municipality only")
-    @Requirement("MT-50")
     void readsOnlyCallersMunicipalRules() throws Exception {
         Fixture caller = fixture("rules-read-caller");
         Fixture other = fixture("rules-read-other");
@@ -51,7 +49,6 @@ class MunicipalRulesConfigurationIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Rejects zero trip duration and negative payment values")
-    @Requirement("MT-50")
     void rejectsZeroDurationAndNegativePaymentValues() throws Exception {
         Fixture fixture = fixture("rules-invalid-values");
 
@@ -65,7 +62,6 @@ class MunicipalRulesConfigurationIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Saves a new rules version without changing another municipality")
-    @Requirement("MT-50")
     void savesOnlyCallerMunicipalRules() throws Exception {
         Fixture caller = fixture("rules-write-caller");
         Fixture other = fixture("rules-write-other");
@@ -84,7 +80,6 @@ class MunicipalRulesConfigurationIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Keeps previous municipal rules visible in version history")
-    @Requirement("MT-50")
     void retainsPreviousRulesInHistory() throws Exception {
         Fixture fixture = fixture("rules-history");
         putRules(fixture, 120, 25, "10.00");
@@ -119,7 +114,6 @@ class MunicipalRulesConfigurationIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Rejects an attempt to write municipal rules through another municipality's route")
-    @Requirement("MT-50")
     void rejectsNonMeMunicipalityRoute() throws Exception {
         Fixture caller = fixture("rules-route-caller");
         Fixture other = fixture("rules-route-other");

@@ -5,7 +5,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -44,7 +43,6 @@ class MaintenanceDeadlineMonitorTest {
 
     @Test
     @DisplayName("Sends approaching or overdue notice according to remaining time")
-    @Requirement("MT-46")
     void notifiesAccordingToDeadlineWindow() {
         MaintenanceTicket approaching = ticket(MaintenanceTicketStatus.OPEN, NOW.plus(Duration.ofHours(12)));
         MaintenanceTicket overdue = ticket(MaintenanceTicketStatus.IN_PROGRESS, NOW.minus(Duration.ofHours(3)));
@@ -67,7 +65,6 @@ class MaintenanceDeadlineMonitorTest {
 
     @Test
     @DisplayName("Does not repeat a deadline notification on later scheduler runs")
-    @Requirement("MT-46")
     void doesNotRepeatExistingNotification() {
         MaintenanceTicket ticket = ticket(MaintenanceTicketStatus.OPEN, NOW.plus(Duration.ofHours(1)));
         AppUser operator = mock(AppUser.class);
@@ -93,7 +90,6 @@ class MaintenanceDeadlineMonitorTest {
 
     @Test
     @DisplayName("Ignores closed tickets during deadline checks")
-    @Requirement("MT-46")
     void ignoresClosedTickets() {
         MaintenanceTicket closed = ticket(MaintenanceTicketStatus.CLOSED, NOW.minus(Duration.ofHours(1)));
         when(ticketRepository.findByStatusNotAndDeadlineLessThanEqualOrderByDeadlineAscIdAsc(

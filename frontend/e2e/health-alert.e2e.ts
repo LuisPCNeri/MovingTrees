@@ -3,7 +3,6 @@ import type { HealthAlertDetails, RecentApiError, TechnicalMetrics } from '../sr
 import type { Notification } from '../src/api/notifications'
 import { HEALTHY } from '../src/test/health'
 import { routePaged } from './paged'
-import { cover } from './xray'
 
 const ERROR_RATE_THRESHOLD = 5
 const CHECKED_AT = '2026-12-13T10:05:00Z'
@@ -79,8 +78,8 @@ async function mockHealthBackend(page: Page) {
 
 const bell = (page: Page) => page.getByRole('banner').getByRole('link', { name: /^Notifications/ })
 
-test('a threshold crossing marks the service degraded, notifies the administrator and details the errors', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-51')
+test('a threshold crossing marks the service degraded, notifies the administrator and details the errors', async ({ page }) => {
+
   const backend = await mockHealthBackend(page)
   await page.goto('/admin/system-health')
   await expect(page.getByText('All services are healthy.')).toBeVisible()
@@ -111,8 +110,8 @@ test('a threshold crossing marks the service degraded, notifies the administrato
   await expect(errors.nth(1)).toContainText('POST /reservations')
 })
 
-test('opens an active alert from the system health page', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-51')
+test('opens an active alert from the system health page', async ({ page }) => {
+
   const backend = await mockHealthBackend(page)
   backend.serverErrors(
     { httpMethod: 'GET', requestPath: '/alerts', statusCode: 500 },

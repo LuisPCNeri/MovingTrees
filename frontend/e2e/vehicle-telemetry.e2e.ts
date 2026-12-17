@@ -1,7 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { routeHubs, TYPES } from './fleet'
 import { vehicle } from './hubsApi'
-import { cover } from './xray'
 
 const NOW = new Date('2026-12-09T12:00:00Z')
 const at = (iso: string) => new Date(iso).getTime()
@@ -64,8 +63,8 @@ const rows = (page: Page) => page.getByRole('tabpanel').getByRole('row')
 
 test.use({ timezoneId: 'UTC' })
 
-test('shows the battery history grouped over the last 24 hours', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-44')
+test('shows the battery history grouped over the last 24 hours', async ({ page }) => {
+
   await openTelemetry(page, EVENTS)
 
   await expect(page.getByLabel('Time range')).toHaveValue('24')
@@ -76,8 +75,8 @@ test('shows the battery history grouped over the last 24 hours', async ({ page }
   ])
 })
 
-test('switches to each event of the last hour and to the last 7 days', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-44')
+test('switches to each event of the last hour and to the last 7 days', async ({ page }) => {
+
   await openTelemetry(page, EVENTS)
   await expect(rows(page)).toHaveCount(3)
 
@@ -94,8 +93,8 @@ test('switches to each event of the last hour and to the last 7 days', async ({ 
   await expect(rows(page).last()).toHaveText('From 7 Dec 2026 · 09:00:00Battery1 event · average 90% (90%–90%)')
 })
 
-test('says when the vehicle sent no telemetry in the period', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-44')
+test('says when the vehicle sent no telemetry in the period', async ({ page }) => {
+
   await openTelemetry(page, EVENTS.slice(0, 1))
 
   await expect(page.getByText('No telemetry in this period.')).toBeVisible()

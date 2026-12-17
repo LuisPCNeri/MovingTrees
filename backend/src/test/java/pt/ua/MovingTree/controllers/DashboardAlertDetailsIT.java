@@ -4,7 +4,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
@@ -31,7 +30,6 @@ class DashboardAlertDetailsIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Returns not found when a municipality requests another municipality's alert")
-    @Requirement("MT-51")
     void hidesForeignMunicipalAlert() throws Exception {
         var caller = DashboardTestFixtures.municipality(jdbc, "dashboard-alert-caller");
         var other = DashboardTestFixtures.municipality(jdbc, "dashboard-alert-other");

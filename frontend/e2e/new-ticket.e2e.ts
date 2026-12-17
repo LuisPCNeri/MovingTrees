@@ -1,9 +1,8 @@
 import { expect, test } from '@playwright/test'
 import { mockTicketsApi } from './ticketsApi'
-import { cover } from './xray'
 
-test('opens a ticket from the queue and finds it there with its deadline', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-46')
+test('opens a ticket from the queue and finds it there with its deadline', async ({ page }) => {
+
   await mockTicketsApi(page)
   await page.goto('/maintenance')
   await page.getByRole('link', { name: 'New ticket' }).click()
@@ -19,8 +18,8 @@ test('opens a ticket from the queue and finds it there with its deadline', async
   await expect(page.getByRole('row', { name: /^#1 / })).toContainText('MT-001Brake failureHighOpen13 Dec 2026 · 20:00Due soon')
 })
 
-test('does not send a ticket with missing fields', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-46')
+test('does not send a ticket with missing fields', async ({ page }) => {
+
   let sent = false
   await mockTicketsApi(page)
   page.on('request', (r) => (sent ||= r.method() === 'POST'))

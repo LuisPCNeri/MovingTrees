@@ -1,5 +1,4 @@
 import { devices, expect, test } from '@playwright/test'
-import { cover } from './xray'
 
 // a phone screen on the project's Chromium (defaultBrowserType cannot change inside a file)
 const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } = devices['Pixel 7']
@@ -8,8 +7,8 @@ test.use({ viewport, userAgent, deviceScaleFactor, isMobile, hasTouch })
 // 1×1 PNG standing in for the reported photo
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
 
-test('opens an assigned ticket from the list and shows fault, vehicle, hub, photo and work done', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-48')
+test('opens an assigned ticket from the list and shows fault, vehicle, hub, photo and work done', async ({ page }) => {
+
   await page.clock.setFixedTime(new Date('2026-12-13T12:00:00Z'))
   await page.route('**/api/technician/tickets', (route) =>
     route.fulfill({

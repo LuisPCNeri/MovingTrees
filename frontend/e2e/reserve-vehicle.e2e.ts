@@ -1,5 +1,4 @@
 import { expect, test, type Page } from '@playwright/test'
-import { cover } from './xray'
 
 // tomorrow, in the local time zone the page's date and time pickers use
 const TOMORROW = new Date(Date.now() + 86_400_000).toLocaleDateString('sv')
@@ -23,8 +22,8 @@ async function schedule(page: Page, start: string, end: string) {
   await page.getByLabel(/^End time/).selectOption(end)
 }
 
-test('reserves a free period and opens the new reservation', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-37')
+test('reserves a free period and opens the new reservation', async ({ page }) => {
+
   const sent = await mockReserveApi(page, [], { status: 201, json: { id: 42 } })
   await page.route('**/api/reservations/42', (route) => route.fulfill({ status: 404, json: { message: 'Reservation not found' } }))
   await page.goto('/vehicles/7/reserve')
@@ -36,8 +35,8 @@ test('reserves a free period and opens the new reservation', async ({ page }, te
   expect(sent).toEqual([{ vehicleId: 7, startAt: at('10:00'), endAt: at('11:00') }])
 })
 
-test('marks the times already booked that day', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-37')
+test('marks the times already booked that day', async ({ page }) => {
+
   await mockReserveApi(page, [{ startAt: at('10:30'), endAt: at('11:30') }], { status: 201, json: { id: 42 } })
   await page.goto('/vehicles/7/reserve')
 
@@ -48,8 +47,8 @@ test('marks the times already booked that day', async ({ page }, testInfo) => {
   await expect(page.getByLabel('Start time').getByRole('option', { name: '10:30 (booked)' })).toBeDisabled()
 })
 
-test('shows the low battery rule the server says the reservation breaks', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-37', 'MT-45')
+test('shows the low battery rule the server says the reservation breaks', async ({ page }) => {
+
   await mockReserveApi(page, [], {
     status: 422,
     json: { message: 'Reservation violates a municipal rule', fieldErrors: { reason: 'Vehicle battery is below the minimum.' } },

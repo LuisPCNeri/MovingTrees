@@ -5,7 +5,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.time.Instant;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -35,7 +34,6 @@ class DashboardTechnicalIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Shows only this municipality's technical metrics and no global infrastructure metrics")
-    @Requirement("MT-51")
     void showsOnlyMunicipalityTechnicalMetrics() throws Exception {
         var caller = DashboardTestFixtures.municipality(jdbc, "dashboard-tech-caller");
         var other = DashboardTestFixtures.municipality(jdbc, "dashboard-tech-other");

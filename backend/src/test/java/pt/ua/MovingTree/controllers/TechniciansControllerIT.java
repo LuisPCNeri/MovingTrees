@@ -4,7 +4,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -34,7 +33,6 @@ class TechniciansControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Lists only active technicians from the operator's municipality")
-    @Requirement("MT-46")
     void isolatesTechniciansByMunicipality() throws Exception {
         Fixture caller = fixture("technician-caller");
         Fixture other = fixture("technician-other");

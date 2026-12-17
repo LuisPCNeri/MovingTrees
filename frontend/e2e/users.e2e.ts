@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
 import { routePaged } from './paged'
-import { cover } from './xray'
 
 const ROLES = ['FIELD_WORKER', 'FLEET_OPERATOR', 'FIELD_TECHNICIAN']
 // 25 users so the table (20 per page) has a second page
@@ -32,8 +31,8 @@ async function mockUsersApi(page: Page) {
 
 const rows = (page: Page) => page.getByRole('table').locator('tbody tr')
 
-test('filters the table by role and team', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-29')
+test('filters the table by role and team', async ({ page }) => {
+
   await mockUsersApi(page)
   await page.goto('/admin/users')
   await expect(rows(page)).toHaveCount(20)
@@ -67,8 +66,8 @@ test('pages through the users', async ({ page }) => {
   await expect(rows(page).first()).toContainText('Person 1')
 })
 
-test('sends a non-administrator away from the users page', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-30')
+test('sends a non-administrator away from the users page', async ({ page }) => {
+
   await page.route('**/api/users?*', (route) =>
     route.fulfill({ status: 403, json: { message: 'Only municipal administrators can access this operation', fieldErrors: {} } }),
   )

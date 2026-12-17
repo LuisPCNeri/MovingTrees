@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
 import { routePaged } from './paged'
-import { cover } from './xray'
 
 const ticket = (id: number, serial: string, type: string, severity: string, status: string, deadline: string) => ({
   id,
@@ -37,8 +36,8 @@ async function mockTicketsApi(page: Page) {
 }
 const row = (page: Page, id: number) => page.getByRole('row', { name: new RegExp(`^#${id} `) })
 
-test('shows the ticket queue with deadline indicators and narrows it with the filters', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-46')
+test('shows the ticket queue with deadline indicators and narrows it with the filters', async ({ page }) => {
+
   await mockTicketsApi(page)
   await page.goto('/maintenance')
 
@@ -59,8 +58,8 @@ test('shows the ticket queue with deadline indicators and narrows it with the fi
   await expect(row(page, 3)).toBeVisible()
 })
 
-test('says so when no ticket matches', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-46')
+test('says so when no ticket matches', async ({ page }) => {
+
   await mockTicketsApi(page)
   await page.goto('/maintenance')
 

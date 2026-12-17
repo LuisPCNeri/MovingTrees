@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -32,7 +31,6 @@ class MaintenanceDeadlineServiceTest {
     @ParameterizedTest(name = "{0} severity uses its default repair deadline")
     @MethodSource("defaultDeadlines")
     @DisplayName("Severity determines the default repair deadline")
-    @Requirement("MT-46")
     void severityDeterminesDefaultDeadline(MaintenanceTicketSeverity severity, long expectedHours) {
         when(ruleRepository.findByMunicipality_IdAndSeverity(MUNICIPALITY_ID, severity))
                 .thenReturn(Optional.empty());
@@ -42,7 +40,6 @@ class MaintenanceDeadlineServiceTest {
 
     @Test
     @DisplayName("Municipal service rule overrides the default repair deadline")
-    @Requirement("MT-46")
     void municipalityOverrideTakesPrecedence() {
         MaintenanceSlaRule override =
                 new MaintenanceSlaRule(new Municipality("Deadline Municipality"), MaintenanceTicketSeverity.HIGH, 3);

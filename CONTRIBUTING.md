@@ -168,8 +168,9 @@ When adding or changing backend behavior, aim to cover the right level:
   an integration test ending in `IT`.
 - Endpoint behavior, authorization, validation, and response JSON are good fits
   for controller integration tests.
-- Add `@Requirement("MT-…")` to acceptance tests that should be linked to a
-  Jira requirement in Xray. Not every technical test needs this annotation.
+- Cucumber scenarios tagged with `@US_xx` map to the matching `MT-xx` Jira
+  story and are imported into Xray. Only story-level acceptance scenarios are
+  reported; add the tag when a scenario belongs to a user story.
 
 Use the injected `Clock` in time-sensitive code and tests where the existing
 service pattern supports it. Avoid relying on wall-clock timing for business
@@ -351,7 +352,7 @@ when needed so the relevant checks do not get skipped. You can manually run
 the workflow with `workflow_dispatch` when you need all applicable jobs.
 
 There is a separate `xray-import.yml` workflow that reacts to completed CI runs
-and imports only test cases annotated with Jira requirements. It needs the
+and imports the Cucumber scenarios tagged with Jira stories. It needs the
 repository's Xray secrets; contributors do not need those secrets to run the
 tests locally.
 

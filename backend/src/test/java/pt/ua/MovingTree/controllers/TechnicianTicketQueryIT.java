@@ -4,7 +4,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -38,7 +37,6 @@ class TechnicianTicketQueryIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Lists only open tickets assigned to the technician in his municipality")
-    @Requirement("MT-48")
     void isolatesAssignedOpenTickets() throws Exception {
         Fixture caller = fixture("technician-queue");
         Fixture otherMunicipality = fixture("technician-queue-other");

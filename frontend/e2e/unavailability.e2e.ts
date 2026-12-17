@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
 import { routePaged } from './paged'
-import { cover } from './xray'
 
 const MINIMUM_BATTERY = 25
 const HUB = { id: 1, name: 'Parque Central' }
@@ -57,8 +56,8 @@ const status = (page: Page, serial: string) =>
 const bell = (page: Page) => page.getByRole('banner').getByRole('link', { name: /^Notifications/ })
 
 // SC-17: low battery and a fault make vehicles unavailable for André, and recovery clears it
-test('flags low battery and fault vehicles, notifies André, and clears the flag on recovery', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-45')
+test('flags low battery and fault vehicles, notifies André, and clears the flag on recovery', async ({ page }) => {
+
   const backend = fleetBackend()
   await backend.attach(page)
   await page.goto('/fleet/dashboard')
