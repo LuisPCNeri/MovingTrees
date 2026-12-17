@@ -39,13 +39,16 @@ this flow because the simulator is stopped before the load phase.
 
 ## SLO values
 
-Two profiles exist:
+Four profiles are available:
 
 - **Preview**: shorter calibration/smoke profile used while validating the
   harness or a local environment. It is selected with PERF_PROFILE=preview.
 - **Real**: the enforced SLO profile and the default for the manual full run.
   It is selected automatically by scripts/run-performance.sh (or explicitly
   with PERF_PROFILE=real).
+- **Stress**: ramps the arrival rate from 10 to 40 iterations/s over four
+  2-minute stages to exercise the service above the real baseline.
+- **Soak**: sustains the real baseline of 10 iterations/s for 30 minutes.
 
 | SLO | Metric / k6 selector | Preview | Real |
 | --- | --- | --- | --- |
@@ -174,6 +177,14 @@ to telemetry/# so the Mosquitto exporter can publish broker metrics.
 | --- | --- | --- | --- | --- | --- |
 | Preview | constant-arrival-rate | 5 iter/s | 20 s | 10 | 20 |
 | Real | constant-arrival-rate | 10 iter/s | 2 min | 20 | 40 |
+| Stress | ramping-arrival-rate | 10 → 10 → 20 → 30 → 40 iter/s targets | 8 min (four 2-minute stages) | 20 | 50 |
+| Soak | constant-arrival-rate | 10 iter/s | 30 min | 20 | 40 |
+
+The stress profile applies the real-profile error, check, flow-success, and
+latency thresholds, and requires zero dropped iterations. It intentionally
+does not enforce a fixed iteration-rate threshold because its target rate
+changes by stage. The soak profile enforces the real-profile thresholds,
+including sustained throughput.
 
 The fixture seeds 50 active field workers and 100 available vehicles, so both
 profiles fit the exclusive-vehicle partitioning. Setup fails fast if the hub,
@@ -201,10 +212,14 @@ From the repository root:
 
 PERF_PROFILE=preview bash scripts/run-performance.sh
 bash scripts/run-performance.sh   # real profile (default)
+PERF_PROFILE=stress bash scripts/run-performance.sh
+PERF_PROFILE=soak bash scripts/run-performance.sh
 
 Useful overrides: PERF_KEEP=1 keeps the stack running for inspection and
 PERF_COMPOSE_PROJECT changes the isolated Compose project name. The wrapper
-always resets its own volume before a run.
+always resets its own volume before a run. Run profiles sequentially; each
+invocation rebuilds the isolated fixture and writes a timestamped k6 summary
+under performance/results/.
 
 The complete load test is manual in GitHub Actions via
 .github/workflows/performance.yml (workflow_dispatch), with a profile
@@ -214,10 +229,11 @@ triggered on pull requests.
 ## Calibration record
 
 The preview thresholds are the initial calibration values for developing and
-debugging the harness. The real thresholds above are the enforced baseline;
-after running the real profile, compare the k6 summary with the table and
-investigate regressions in the backend, database, or fixture before changing
-any threshold.
+debugging the harness. The real thresholds above are the enforced baseline and
+are also applied to stress and soak runs (with the stress-specific dropped
+iteration gate described above). Compare each k6 summary with the thresholds
+and investigate regressions in the backend, database, or fixture before
+changing any threshold.
 
 Measured locally on 2026-12-15 with the isolated Compose project, both flows
 alternating across the seeded fleet, and the simulator stopped during load:
