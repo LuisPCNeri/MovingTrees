@@ -89,6 +89,14 @@ MovingTrees uses a layered, automation-first quality approach:
 - **JaCoCo** prepares the agent during test execution, generates a report in
   the verify phase, and fails the build if bundle line coverage falls below
   70%. The XML report is consumed by SonarCloud.
+- **Pairwise reservation validation** is covered by a 23-row matrix in
+  `backend/src/test/java/pt/ua/MovingTree/domain/ReservationValidatorTest.java`.
+  Its factors are vehicle activation (active/inactive), all five vehicle
+  statuses, battery reading (missing/below/at/above minimum), team-type
+  restriction (allowed/restricted), and reservation duration (within/over
+  limit). A runtime completeness assertion verifies that every pair of factor
+  values appears in the matrix, and each row checks the validator outcome and
+  applicable rule.
 
 Commands:
 ```sh
