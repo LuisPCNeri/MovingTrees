@@ -41,6 +41,7 @@ for the full planned and current architecture.
 - [CI workflow runs](https://github.com/LuisPCNeri/MovingTrees/actions/workflows/ci.yml)
 - [Performance workflow runs](https://github.com/LuisPCNeri/MovingTrees/actions/workflows/performance.yml)
 - [Dependency vulnerability scan workflow runs](https://github.com/LuisPCNeri/MovingTrees/actions/workflows/dependency-vulnerability-scan.yml)
+- [Container image scan workflow runs](https://github.com/LuisPCNeri/MovingTrees/actions/workflows/container-image-scan.yml)
 - [Xray import workflow runs](https://github.com/LuisPCNeri/MovingTrees/actions/workflows/xray-import.yml)
 - [Deploy workflow runs](https://github.com/LuisPCNeri/MovingTrees/actions/workflows/deploy.yml)
 - [SonarCloud project dashboard](https://sonarcloud.io/summary/new_code?id=LuisPCNeri_MovingTrees)
@@ -265,6 +266,7 @@ inventory and rationale are in [docs/sqa.md](docs/sqa.md).
 | Observability | Runtime monitoring and alerts | Prometheus, Alertmanager, Grafana and exporters via optional overlay | Yes |
 | Cross-cutting | Static analysis and quality gate | SonarCloud via sonar-project.properties and CI sonar job | No local Docker; requires SONAR_TOKEN in CI |
 | Cross-cutting | Dependency vulnerability scan | OSV-Scanner workflow and weekly Dependabot updates | No |
+| Cross-cutting | Container image scan | Trivy scans the built backend, frontend and simulator images in CI | Yes |
 | Cross-cutting | Requirements traceability | Xray annotations/markers and xray-import.yml | No |
 
 ### Run backend tests
@@ -501,6 +503,13 @@ XRAY_CLIENT_SECRET secrets; local runs do not need them. See
 - **OSV-Scanner** runs on pushes, pull requests, weekly schedules and manual
   dispatch through the pinned google/osv-scanner-action reusable workflow,
   scans the repository recursively and fails on vulnerabilities.
+- **Trivy container image scanning** builds the backend, frontend and simulator
+  images and scans their OS packages and application libraries for HIGH and
+  CRITICAL vulnerabilities with fixes, failing the workflow on findings. It
+  runs on relevant pushes and pull requests, a weekly schedule and manual
+  dispatch through .github/workflows/container-image-scan.yml, and can be run
+  locally with bash scripts/scan-container-images.sh. Reports are written to
+  reports/trivy/.
 - **Dependabot** checks GitHub Actions, Maven (/backend), npm (/frontend)
   and pip (/simulator) weekly on Mondays.
 - **Frontend checks** combine ESLint, TypeScript validation and Vitest coverage.
@@ -524,6 +533,7 @@ XRAY_CLIENT_SECRET secrets; local runs do not need them. See
 | .github/workflows/performance.yml | Manual workflow_dispatch with profile choice (real/preview) | Runs k6 through NGINX and uploads performance/results/ artifact |
 | .github/workflows/xray-import.yml | Completed CI runs matching branch/event rules | Merges story-linked JUnit reports and imports them into Xray |
 | .github/workflows/dependency-vulnerability-scan.yml | Push, PR, weekly schedule, manual dispatch | Runs OSV-Scanner and fails on vulnerabilities |
+| .github/workflows/container-image-scan.yml | Relevant push/PR paths, weekly schedule, manual dispatch | Builds and scans the backend, frontend and simulator images with Trivy and fails on HIGH/CRITICAL fixable vulnerabilities; uploads reports/trivy/ |
 | .github/workflows/deploy.yml | Push to main | Deploys with Docker Compose on a self-hosted runner using repository secrets |
 
 The CI path filter avoids running unrelated jobs when only one area changes,

@@ -22,7 +22,8 @@ MovingTrees uses a layered, automation-first quality approach:
   schema.
 - **Static analysis and coverage gates** run through ESLint, TypeScript,
   JaCoCo, and SonarCloud.
-- **Dependency and security checks** run with OSV-Scanner and Dependabot.
+- **Dependency and security checks** run with OSV-Scanner, Trivy container
+  image scanning, and Dependabot.
 - **Performance checks** enforce SLO thresholds with k6 through the NGINX proxy.
 - **Traceability** links tests to Jira stories through Xray annotations,
   markers, metadata, and JUnit XML import.
@@ -51,10 +52,11 @@ MovingTrees uses a layered, automation-first quality approach:
 | SonarCloud | Cross-cutting | Static analysis, coverage aggregation, and quality gate | sonar-project.properties, ci.yml sonar job |
 | Xray for Jira | Cross-cutting | Requirements traceability and test execution reporting | @Requirement, pytest.mark.requirements, Vitest metadata, Playwright annotations, xray-import.yml |
 | OSV-Scanner | Cross-cutting | Dependency vulnerability scanning | .github/workflows/dependency-vulnerability-scan.yml |
+| Trivy | Cross-cutting | Container image vulnerability scanning for the backend, frontend and simulator images | scripts/scan-container-images.sh, .github/workflows/container-image-scan.yml |
 | Dependabot | Cross-cutting | Weekly dependency update PRs | .github/dependabot.yml |
 | k6 | Performance | Critical-flow load test with hard SLO thresholds | performance/k6/, scripts/run-performance.sh, docs/slo.md |
 | NGINX proxy check | Infrastructure | Compose-based assertions for proxying, headers, uploads, and SSE | scripts/test-nginx-config.sh |
-| GitHub Actions | Cross-cutting | CI, performance, vulnerability scan, Xray import, deployment | .github/workflows/ |
+| GitHub Actions | Cross-cutting | CI, performance, vulnerability and container image scans, Xray import, deployment | .github/workflows/ |
 
 ## How the tools are used
 
@@ -237,6 +239,18 @@ XRAY_CLIENT_SECRET secrets; those are not needed for local test runs.
   google/osv-scanner-action on pushes, pull requests, weekly schedule, and
   manual dispatch. It scans the repository recursively and fails on
   vulnerabilities (fail-on-vuln: true).
+- **Trivy** scans container images for OS package and application library
+  vulnerabilities. scripts/scan-container-images.sh builds the backend,
+  frontend and simulator images from their Dockerfiles and runs the pinned
+  Trivy image against them, using vuln scanning only, HIGH and CRITICAL
+  severities, --ignore-unfixed and --exit-code 1. Findings fail the scan,
+  reports are written to reports/trivy/, and the reusable cache is stored in
+  the movingtrees-trivy-cache Docker volume. The script accepts optional image
+  names (backend, frontend, simulator) and TRIVY_SEVERITY, TRIVY_REPORT_DIR,
+  TRIVY_IMAGE and TRIVY_CACHE_VOLUME overrides. The workflow
+  .github/workflows/container-image-scan.yml runs it on relevant pushes and
+  pull requests to dev/main, weekly on Mondays, and manual dispatch, then
+  uploads reports/trivy/ as an artifact.
 - **Dependabot** checks GitHub Actions, Maven (/backend), npm (/frontend),
   and pip (/simulator) weekly on Mondays.
 - **NGINX proxy check** (scripts/test-nginx-config.sh) starts an isolated
