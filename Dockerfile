@@ -1,6 +1,10 @@
 FROM python:3.12-slim
 
-RUN groupadd --system simulator && useradd --system --gid simulator --home-dir /app --create-home simulator
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system simulator \
+    && useradd --system --gid simulator --home-dir /app --create-home simulator
 
 WORKDIR /app
 COPY simulator/requirements.txt .

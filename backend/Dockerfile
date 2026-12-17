@@ -5,9 +5,12 @@ COPY pom.xml .
 COPY src ./src
 RUN mvn -B -DskipTests package
 
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:21-jre-noble
 
-RUN groupadd --system app \
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system app \
     && useradd --system --gid app --home-dir /app --create-home app \
     && mkdir -p /var/lib/movingtrees/ticket-photos \
     && chown -R app:app /var/lib/movingtrees

@@ -505,10 +505,13 @@ XRAY_CLIENT_SECRET secrets; local runs do not need them. See
   scans the repository recursively and fails on vulnerabilities.
 - **Trivy container image scanning** builds the backend, frontend and simulator
   images and scans their OS packages and application libraries for HIGH and
-  CRITICAL vulnerabilities with fixes, failing the workflow on findings. It
-  runs on relevant pushes and pull requests, a weekly schedule and manual
-  dispatch through .github/workflows/container-image-scan.yml, and can be run
-  locally with bash scripts/scan-container-images.sh. Reports are written to
+  CRITICAL vulnerabilities with fixes, failing the workflow on findings. The
+  runtime Dockerfile stages apply the available OS security updates at build
+  time (apt in the backend and simulator images, apk in the frontend image),
+  and the backend JRE uses the eclipse-temurin:21-jre-noble base. The scan runs
+  on relevant pushes and pull requests, a weekly schedule and manual dispatch
+  through .github/workflows/container-image-scan.yml, and can be run locally
+  with bash scripts/scan-container-images.sh. Reports are written to
   reports/trivy/.
 - **Dependabot** checks GitHub Actions, Maven (/backend), npm (/frontend)
   and pip (/simulator) weekly on Mondays.

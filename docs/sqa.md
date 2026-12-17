@@ -250,7 +250,11 @@ XRAY_CLIENT_SECRET secrets; those are not needed for local test runs.
   TRIVY_IMAGE and TRIVY_CACHE_VOLUME overrides. The workflow
   .github/workflows/container-image-scan.yml runs it on relevant pushes and
   pull requests to dev/main, weekly on Mondays, and manual dispatch, then
-  uploads reports/trivy/ as an artifact.
+  uploads reports/trivy/ as an artifact. The runtime stages of the backend,
+  frontend and simulator Dockerfiles apply available OS security updates
+  during the image build (apt in backend and simulator, apk in frontend), and
+  the backend runtime uses eclipse-temurin:21-jre-noble so its base packages
+  can be patched and do not include unmanaged Ubuntu 26.04 binaries.
 - **Dependabot** checks GitHub Actions, Maven (/backend), npm (/frontend),
   and pip (/simulator) weekly on Mondays.
 - **NGINX proxy check** (scripts/test-nginx-config.sh) starts an isolated
