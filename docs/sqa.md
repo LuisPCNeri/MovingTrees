@@ -256,17 +256,19 @@ are missing. Local runs do not need them.
 ### Performance testing
 
 - **k6** (grafana/k6:2.0.0) drives a critical field-worker flow through the
-  NGINX proxy using two profiles (preview and real) defined in
+  NGINX proxy using preview, real, stress, and soak profiles defined in
   performance/k6/config.js. Thresholds cover throughput, flow success, HTTP
   failures, checks, authentication/read/write latency, and end-to-end flow
-  durations. Threshold failures make k6 exit non-zero.
+  durations. Stress ramps from 10 to 40 iterations/s over eight minutes;
+  soak sustains 10 iterations/s for 30 minutes. Threshold failures make k6
+  exit non-zero.
 - scripts/run-performance.sh starts the isolated movingtrees-perf Compose
   stack, seeds the performance fleet, publishes initial battery telemetry,
   waits for readiness, runs k6, and stores a JSON summary under
   performance/results/.
 - .github/workflows/performance.yml exposes this manually through
-  workflow_dispatch with a profile choice and uploads results. The SLO table
-  and calibration record are in docs/slo.md.
+  workflow_dispatch with a profile choice and uploads results. The SLO table,
+  run instructions, and calibration record are in docs/slo.md.
 
 ### CI orchestration and path filtering
 

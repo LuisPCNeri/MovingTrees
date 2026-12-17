@@ -41,6 +41,53 @@ export const PROFILES = {
       'iterations': ['rate>=9.5'],
     },
   },
+  stress: {
+    scenario: {
+      executor: 'ramping-arrival-rate',
+      startRate: 10,
+      timeUnit: '1s',
+      stages: [
+        { target: 10, duration: '2m' },
+        { target: 20, duration: '2m' },
+        { target: 30, duration: '2m' },
+        { target: 40, duration: '2m' },
+      ],
+      preAllocatedVUs: 20,
+      maxVUs: 50,
+    },
+    thresholds: {
+      'http_req_failed': ['rate<0.01'],
+      'checks': ['rate>0.99'],
+      'http_req_duration{endpoint:auth}': ['p(95)<1500'],
+      'http_req_duration{endpoint:read}': ['p(95)<300', 'p(99)<800'],
+      'http_req_duration{endpoint:write}': ['p(95)<600', 'p(99)<1500'],
+      'flow_duration{flow:reservation_cancel}': ['p(95)<1200', 'p(99)<2500'],
+      'flow_duration{flow:trip_lifecycle}': ['p(95)<1600', 'p(99)<3000'],
+      'flow_success': ['rate>0.99'],
+      'dropped_iterations': ['count<1'],
+    },
+  },
+  soak: {
+    scenario: {
+      executor: 'constant-arrival-rate',
+      rate: 10,
+      timeUnit: '1s',
+      duration: '30m',
+      preAllocatedVUs: 20,
+      maxVUs: 40,
+    },
+    thresholds: {
+      'http_req_failed': ['rate<0.01'],
+      'checks': ['rate>0.99'],
+      'http_req_duration{endpoint:auth}': ['p(95)<1500'],
+      'http_req_duration{endpoint:read}': ['p(95)<300', 'p(99)<800'],
+      'http_req_duration{endpoint:write}': ['p(95)<600', 'p(99)<1500'],
+      'flow_duration{flow:reservation_cancel}': ['p(95)<1200', 'p(99)<2500'],
+      'flow_duration{flow:trip_lifecycle}': ['p(95)<1600', 'p(99)<3000'],
+      'flow_success': ['rate>0.99'],
+      'iterations': ['rate>=9.5'],
+    },
+  },
 };
 
 export function selectedProfile(env = __ENV) {

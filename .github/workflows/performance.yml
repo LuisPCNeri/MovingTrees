@@ -11,6 +11,8 @@ on:
         options:
           - real
           - preview
+          - stress
+          - soak
 
 permissions:
   contents: read
@@ -23,7 +25,7 @@ jobs:
   load:
     name: k6 critical flow
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - name: Run performance test through NGINX
