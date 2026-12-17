@@ -25,6 +25,8 @@ MovingTrees uses a layered, automation-first quality approach:
 - **Dependency and security checks** run with OSV-Scanner, Trivy container
   image scanning, and Dependabot.
 - **Performance checks** enforce SLO thresholds with k6 through the NGINX proxy.
+- **Traceability** links Cucumber acceptance scenarios to Jira stories through
+  `@US_xx` tags and JUnit XML import into Xray.
 - **CI orchestration** runs all applicable checks in GitHub Actions, with a
   path filter that selects only affected areas.
 
@@ -48,12 +50,13 @@ MovingTrees uses a layered, automation-first quality approach:
 | pytest + pytest-cov | Simulator | Python unit and integration tests plus coverage | simulator/pytest.ini, simulator/tests/, simulator/requirements-dev.txt |
 | jsonschema | Simulator | Validate telemetry payloads against the shared schema | schemas/telemetry-event.schema.json, simulator/tests/ |
 | SonarCloud | Cross-cutting | Static analysis, coverage aggregation, and quality gate | sonar-project.properties, ci.yml sonar job |
+| Xray for Jira | Cross-cutting | Requirements traceability and test execution reporting for Cucumber scenarios | Cucumber `@US_xx` tags, XrayCucumberReportListener, xray-import.yml |
 | OSV-Scanner | Cross-cutting | Dependency vulnerability scanning | .github/workflows/dependency-vulnerability-scan.yml |
 | Trivy | Cross-cutting | Container image vulnerability scanning for the backend, frontend and simulator images | scripts/scan-container-images.sh, .github/workflows/container-image-scan.yml |
 | Dependabot | Cross-cutting | Weekly dependency update PRs | .github/dependabot.yml |
 | k6 | Performance | Critical-flow load test with hard SLO thresholds | performance/k6/, scripts/run-performance.sh, docs/slo.md |
 | NGINX proxy check | Infrastructure | Compose-based assertions for proxying, headers, uploads, and SSE | scripts/test-nginx-config.sh |
-| GitHub Actions | Cross-cutting | CI, performance, vulnerability and container image scans, deployment | .github/workflows/ |
+| GitHub Actions | Cross-cutting | CI, performance, vulnerability and container image scans, Xray import, deployment | .github/workflows/ |
 
 ## How the tools are used
 
@@ -202,6 +205,21 @@ pytest -c simulator/pytest.ini --cov=simulator --cov-report=xml
   The job requires the SONAR_TOKEN secret and is skipped for Dependabot or
   fork pull requests.
 
+### Requirements traceability and test reporting (Xray)
+
+Only Cucumber acceptance scenarios are reported to Xray. Each scenario tagged
+with `@US_xx` is mapped to the matching `MT-xx` user story (US-01 to US-23 map
+to MT-29 to MT-51; the service monitoring scenario `@SC_24` maps to MT-51).
+`XrayCucumberReportListener`, registered as a JUnit Platform listener, writes
+these scenarios to `backend/target/xray-reports/TEST-cucumber.xml` with a
+`requirements` property per test case. Scenarios without a story tag are
+omitted, so technical and unmapped tests do not create Xray tests.
+
+After CI completes, `.github/workflows/xray-import.yml` downloads the backend
+test reports and imports the Cucumber XML into the Xray MT project. It requires
+the `XRAY_CLIENT_ID` and `XRAY_CLIENT_SECRET` secrets and logs a warning and
+skips the import when they are missing. Local runs do not need them.
+
 ### Security and dependency quality
 
 - **OSV-Scanner** runs via the pinned reusable workflow
@@ -256,4 +274,5 @@ enables only the affected jobs (frontend, backend, simulator, nginx,
 fullstack), while the sonar job runs the cross-cutting analysis. The fullstack
 job installs Chromium, runs scripts/run-e2e-fullstack.sh, and uploads
 e2e/reports/ and e2e/test-results/; the other project jobs upload their
-test reports as artifacts.
+test reports as artifacts, and the backend report includes the Cucumber Xray
+output consumed by the Xray import workflow.

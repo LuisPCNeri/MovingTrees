@@ -1,0 +1,59 @@
+name: Xray import
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  import:
+    name: Import Cucumber results into Xray
+    if: >-
+      contains(fromJSON('["success", "failure"]'), github.event.workflow_run.conclusion) &&
+      (
+        (github.event.workflow_run.event == 'push' &&
+         contains(fromJSON('["dev", "main"]'), github.event.workflow_run.head_branch)) ||
+        github.event.workflow_run.event == 'workflow_dispatch' ||
+        (github.event.workflow_run.event == 'pull_request' &&
+         contains(fromJSON('["dev", "main"]'), github.event.workflow_run.pull_requests[0].base.ref) &&
+         github.event.workflow_run.pull_requests[0].head.repo.full_name == github.repository)
+      )
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Xray configuration
+        id: xray-config
+        env:
+          XRAY_CLIENT_ID: ${{ secrets.XRAY_CLIENT_ID }}
+          XRAY_CLIENT_SECRET: ${{ secrets.XRAY_CLIENT_SECRET }}
+        run: |
+          if [ -z "$XRAY_CLIENT_ID" ] || [ -z "$XRAY_CLIENT_SECRET" ]; then
+            echo "::warning::Missing XRAY_CLIENT_ID or XRAY_CLIENT_SECRET secret; skipping Xray import."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Download backend test reports
+        if: ${{ steps.xray-config.outputs.configured == 'true' }}
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: backend-test-reports
+          path: backend-test-reports
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Import Cucumber results into Xray
+        if: >-
+          ${{ steps.xray-config.outputs.configured == 'true' &&
+          hashFiles('backend-test-reports/xray-reports/TEST-cucumber.xml') != '' }}
+        env:
+          XRAY_CLIENT_ID: ${{ secrets.XRAY_CLIENT_ID }}
+          XRAY_CLIENT_SECRET: ${{ secrets.XRAY_CLIENT_SECRET }}
+        run: |
+          token=$(jq -n '{client_id: env.XRAY_CLIENT_ID, client_secret: env.XRAY_CLIENT_SECRET}' | curl --retry 3 --retry-all-errors --retry-delay 5 -sSf -H "Content-Type: application/json" -d @- https://xray.cloud.getxray.app/api/v2/authenticate | jq -r .)
+          curl --retry 3 --retry-all-errors --retry-delay 5 -sSf -H "Content-Type: text/xml" -H "Authorization: Bearer $token" --data-binary @backend-test-reports/xray-reports/TEST-cucumber.xml "https://xray.cloud.getxray.app/api/v2/import/execution/junit?projectKey=MT"

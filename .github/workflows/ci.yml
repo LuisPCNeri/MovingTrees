@@ -150,6 +150,7 @@ jobs:
           path: |
             backend/target/surefire-reports
             backend/target/failsafe-reports
+            backend/target/xray-reports
           if-no-files-found: ignore
   jacoco-badge:
     name: JaCoCo badge
