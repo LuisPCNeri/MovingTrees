@@ -482,10 +482,12 @@ scenario `@SC_24` maps to MT-51). Scenarios without a story tag are not
 reported.
 
 After CI completes, `.github/workflows/xray-import.yml` downloads the backend
-reports and imports the Cucumber file into the Xray MT project. It requires
-`XRAY_CLIENT_ID` and `XRAY_CLIENT_SECRET` secrets and skips the import when they
-are absent; local runs do not need them. See [docs/sqa.md](docs/sqa.md) for the
-complete reporting description.
+reports, imports the Cucumber file into the Xray MT project, and organizes
+story-linked tests into `/{MT-xx} - <story title>` folders with
+`.github/scripts/xray_story_folders.py`. It requires `XRAY_CLIENT_ID` and
+`XRAY_CLIENT_SECRET` secrets and skips the import when they are absent; local
+runs do not need them. See [docs/sqa.md](docs/sqa.md) for the complete
+reporting description.
 
 ### Security, dependency and quality checks
 

@@ -216,9 +216,11 @@ these scenarios to `backend/target/xray-reports/TEST-cucumber.xml` with a
 omitted, so technical and unmapped tests do not create Xray tests.
 
 After CI completes, `.github/workflows/xray-import.yml` downloads the backend
-test reports and imports the Cucumber XML into the Xray MT project. It requires
-the `XRAY_CLIENT_ID` and `XRAY_CLIENT_SECRET` secrets and logs a warning and
-skips the import when they are missing. Local runs do not need them.
+test reports, imports the Cucumber XML into the Xray MT project, and runs
+`.github/scripts/xray_story_folders.py` to place story-linked tests into
+`/{MT-xx} - <story title>` folders. It requires the `XRAY_CLIENT_ID` and
+`XRAY_CLIENT_SECRET` secrets and logs a warning and skips the import when they
+are missing. Local runs do not need them.
 
 ### Security and dependency quality
 
