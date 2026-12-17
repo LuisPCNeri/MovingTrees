@@ -35,6 +35,7 @@ for the full planned and current architecture.
 
 ## Hot Links
 ### Project management, design and external tools
+- [Application](http://192.168.160.37:3000/) (only works within the UA network)
 - [Jira project board](https://treelens-pei.atlassian.net/jira/software/projects/MT/boards/35/backlog)
 - [Figma design/prototype](https://www.figma.com/design/gyrUJyVzN1sllOrNRCTQBR/Sem-t%C3%ADtulo?node-id=0-1&p=f&t=7QF2LMSXCVzl2o97-0)
 - [CI workflow runs](https://github.com/LuisPCNeri/MovingTrees/actions/workflows/ci.yml)
