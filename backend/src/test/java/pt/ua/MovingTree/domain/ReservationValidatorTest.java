@@ -165,7 +165,6 @@ class ReservationValidatorTest {
 
     @Test
     @DisplayName("Covers every pair of reservation validation factor levels")
-    @Requirement({"MT-37", "MT-45"})
     void coversReservationValidationFactorsPairwise() {
         assertPairwiseCoverage();
 
