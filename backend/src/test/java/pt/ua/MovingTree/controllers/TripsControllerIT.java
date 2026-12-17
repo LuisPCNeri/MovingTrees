@@ -10,7 +10,6 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.UUID;
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,7 +38,6 @@ class TripsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Starting a valid reservation creates a trip and puts its vehicle in use")
-    @Requirement("MT-39")
     void startsReservationAsTripAndMarksVehicleInUse() throws Exception {
         Fixture fixture = fixture();
         long vehicleId = fixture.firstVehicleId();
@@ -68,7 +66,6 @@ class TripsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Rejects viewing another worker's trip")
-    @Requirement("MT-39")
     void deniesTripDetailsToAnotherWorker() throws Exception {
         Fixture fixture = fixture();
         long tripId = trip(fixture, fixture.otherUserId(), fixture.secondVehicleId(),
@@ -80,7 +77,6 @@ class TripsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Ending a trip moves the vehicle to its destination and recalculates hub alerts")
-    @Requirement("MT-39")
     void endingTripMovesVehicleAndRecalculatesOccupancy() throws Exception {
         Fixture fixture = fixture();
         long vehicleId = fixture.firstVehicleId();

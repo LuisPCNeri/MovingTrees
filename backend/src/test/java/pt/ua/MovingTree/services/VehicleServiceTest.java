@@ -30,7 +30,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.test.util.ReflectionTestUtils;
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.dtos.CreateVehicleRequest;
 import pt.ua.MovingTree.dtos.VehicleResponse;
 import pt.ua.MovingTree.dtos.UpdateVehicleRequest;
@@ -88,7 +87,6 @@ class VehicleServiceTest {
 
     @Test
     @DisplayName("Registers a vehicle as available in the caller's municipality")
-    @Requirement("MT-31")
     void registersVehicleAsAvailableInCallersMunicipality() {
         Municipality municipality = municipality(42L, "Operator municipality");
         VehicleType vehicleType = new VehicleType("Scooter", 500, 120, 80, municipality);
@@ -186,7 +184,6 @@ class VehicleServiceTest {
 
     @Test
     @DisplayName("Transfers an idle vehicle and returns its updated hub assignment")
-    @Requirement("MT-33")
     void transfersIdleVehicleToTargetHub() {
         Municipality municipality = municipality(42L, "Operator municipality");
         Hub currentHub = new Hub(municipality, "Current", 0, 0);
@@ -211,7 +208,6 @@ class VehicleServiceTest {
 
     @Test
     @DisplayName("Rejects transfer while the vehicle is in use")
-    @Requirement("MT-33")
     void rejectsTransferForVehicleInUse() {
         Municipality municipality = municipality(42L, "Operator municipality");
         Vehicle vehicle = vehicleForTransfer(municipality, null, VehicleStatus.IN_USE);
@@ -251,7 +247,6 @@ class VehicleServiceTest {
 
     @Test
     @DisplayName("Rejects transfer to the vehicle's current hub")
-    @Requirement("MT-33")
     void rejectsTransferToCurrentHub() {
         Municipality municipality = municipality(42L, "Operator municipality");
         Hub currentHub = new Hub(municipality, "Current", 0, 0);
@@ -269,21 +264,18 @@ class VehicleServiceTest {
 
     @Test
     @DisplayName("Blocks updates for a reserved vehicle")
-    @Requirement("MT-32")
     void blocksUpdateForReservedVehicle() {
         assertUpdateBlockedForStatus(VehicleStatus.RESERVED);
     }
 
     @Test
     @DisplayName("Blocks updates for a vehicle on an active trip")
-    @Requirement("MT-32")
     void blocksUpdateForVehicleOnActiveTrip() {
         assertUpdateBlockedForStatus(VehicleStatus.IN_USE);
     }
 
     @Test
     @DisplayName("Allows a vehicle to keep its own serial")
-    @Requirement("MT-31")
     void sameSerialDoesNotConflictWithVehicleItself() {
         Municipality municipality = municipality(42L, "Operator municipality");
         VehicleType vehicleType = new VehicleType("Scooter", 500, 120, 80, municipality);
@@ -311,7 +303,6 @@ class VehicleServiceTest {
 
     @Test
     @DisplayName("Recalculates both hubs when an update moves the vehicle")
-    @Requirement("MT-34")
     void recalculatesBothHubsWhenUpdateMovesVehicle() {
         Municipality municipality = municipality(42L, "Operator municipality");
         VehicleType vehicleType = new VehicleType("Scooter", 500, 120, 80, municipality);
@@ -363,7 +354,6 @@ class VehicleServiceTest {
 
     @Test
     @DisplayName("Does not record a transition when the status is unchanged")
-    @Requirement("MT-32")
     void doesNotRecordTransitionWhenStatusIsUnchanged() {
         Municipality municipality = municipality(42L, "Operator municipality");
         VehicleType vehicleType = new VehicleType("Scooter", 500, 120, 80, municipality);
@@ -387,7 +377,6 @@ class VehicleServiceTest {
 
     @Test
     @DisplayName("Rejects a serial used by another vehicle")
-    @Requirement("MT-31")
     void rejectsSerialUsedByAnotherVehicle() {
         Municipality municipality = municipality(42L, "Operator municipality");
         Vehicle vehicle = new Vehicle(
@@ -409,21 +398,18 @@ class VehicleServiceTest {
 
     @Test
     @DisplayName("Blocks deletion for a reserved vehicle")
-    @Requirement("MT-31")
     void blocksDeleteForReservedVehicle() {
         assertDeleteBlockedForStatus(VehicleStatus.RESERVED);
     }
 
     @Test
     @DisplayName("Blocks deletion for a vehicle on an active trip")
-    @Requirement("MT-31")
     void blocksDeleteForVehicleOnActiveTrip() {
         assertDeleteBlockedForStatus(VehicleStatus.IN_USE);
     }
 
     @Test
     @DisplayName("Soft-deletes an idle vehicle and recalculates its hub occupancy")
-    @Requirement("MT-31")
     void softDeletesIdleVehicleWithoutRemovingIt() {
         Municipality municipality = municipality(42L, "Operator municipality");
         Hub hub = new Hub(municipality, "Central", 0, 0);
@@ -467,7 +453,6 @@ class VehicleServiceTest {
     @ParameterizedTest
     @EnumSource(value = VehicleStatus.class, names = {"AVAILABLE", "RESERVED", "MAINTENANCE", "OUT_OF_SERVICE"})
     @DisplayName("Deactivates a vehicle unless it is in use")
-    @Requirement("MT-32")
     void deactivatesVehicleUnlessItIsInUse(VehicleStatus status) {
         Vehicle vehicle = vehicle(status);
         when(callerGuard.requireFleetOperator()).thenReturn(42L);
@@ -484,7 +469,6 @@ class VehicleServiceTest {
 
     @Test
     @DisplayName("Blocks deactivation while the vehicle is in use")
-    @Requirement("MT-32")
     void blocksDeactivationWhileVehicleIsInUse() {
         Vehicle vehicle = vehicle(VehicleStatus.IN_USE);
         when(callerGuard.requireFleetOperator()).thenReturn(42L);
@@ -498,7 +482,6 @@ class VehicleServiceTest {
 
     @Test
     @DisplayName("Reactivates a vehicle when no blocker exists")
-    @Requirement("MT-32")
     void reactivatesVehicleWhenNoBlockerExists() {
         Vehicle vehicle = vehicle(VehicleStatus.AVAILABLE);
         vehicle.deactivate();
@@ -516,7 +499,6 @@ class VehicleServiceTest {
 
     @Test
     @DisplayName("Shows why a vehicle is unavailable")
-    @Requirement("MT-45")
     void showsWhyAVehicleIsUnavailable() {
         Vehicle vehicle = vehicle(VehicleStatus.AVAILABLE);
         when(callerGuard.requireFleetOperator()).thenReturn(42L);
@@ -534,7 +516,6 @@ class VehicleServiceTest {
     @ParameterizedTest
     @EnumSource(VehicleActivationBlocker.class)
     @DisplayName("Blocks reactivation for each outstanding vehicle blocker")
-    @Requirement("MT-32")
     void blocksReactivationForEachOutstandingVehicleBlocker(VehicleActivationBlocker blocker) {
         Vehicle vehicle = vehicle(VehicleStatus.AVAILABLE);
         vehicle.deactivate();

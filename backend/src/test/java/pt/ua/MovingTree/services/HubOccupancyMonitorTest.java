@@ -14,7 +14,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.domain.OccupancyEvaluator;
 import pt.ua.MovingTree.entities.Hub;
 import pt.ua.MovingTree.enums.OccupancyLimitType;
@@ -41,7 +40,6 @@ class HubOccupancyMonitorTest {
 
     @Test
     @DisplayName("Uses each hub's configured limits independently")
-    @Requirement("MT-34")
     void usesEachHubsConfiguredLimitsIndependently() {
         when(municipalityAHub.getId()).thenReturn(1L);
         when(municipalityAHub.getMinOccupancy()).thenReturn(5);
@@ -62,7 +60,6 @@ class HubOccupancyMonitorTest {
 
     @Test
     @DisplayName("Returns no breach when the hub has no configured limits")
-    @Requirement("MT-34")
     void returnsNoBreachWithoutConfiguredLimits() {
         when(municipalityAHub.getId()).thenReturn(1L);
         when(municipalityAHub.getMinOccupancy()).thenReturn(null);

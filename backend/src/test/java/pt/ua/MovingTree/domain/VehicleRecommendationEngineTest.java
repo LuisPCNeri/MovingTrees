@@ -11,7 +11,6 @@ import java.util.Collections;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.enums.VehicleStatus;
 
 @DisplayName("Vehicle recommendation engine")
@@ -23,7 +22,6 @@ class VehicleRecommendationEngineTest {
 
     @Test
     @DisplayName("Recommends only suitable vehicles in ranked order and shows load and autonomy")
-    @Requirement("MT-36")
     void recommendsSuitableVehiclesInRankedOrder() {
         VehicleCandidate tooSmall = candidate(1L, "EB-15", 15, 40, 90.0);
         VehicleCandidate cargoBike = candidate(2L, "CB-60", 60, 48, 80.0);
@@ -94,7 +92,6 @@ class VehicleRecommendationEngineTest {
 
     @Test
     @DisplayName("Includes a vehicle whose load capacity equals the required load")
-    @Requirement("MT-36")
     void includesLoadCapacityEqualToRequiredLoad() {
         VehicleCandidate exact = candidate(1L, "CB-50", 50, 20, 80.0);
         VehicleCandidate justBelow = candidate(2L, "CB-49", 49, 20, 80.0);
@@ -107,7 +104,6 @@ class VehicleRecommendationEngineTest {
 
     @Test
     @DisplayName("Includes a vehicle whose autonomy equals the required distance")
-    @Requirement("MT-36")
     void includesAutonomyEqualToRequiredDistance() {
         VehicleCandidate exact = candidate(1L, "CB-12", 60, 12, 80.0);
         VehicleCandidate justBelow = candidate(2L, "CB-11", 60, 11, 80.0);
@@ -120,7 +116,6 @@ class VehicleRecommendationEngineTest {
 
     @Test
     @DisplayName("Excludes vehicle types restricted for the worker's team")
-    @Requirement("MT-36")
     void excludesRestrictedVehicleTypes() {
         VehicleCandidate restricted = candidate(
                 1L, "TR-RESTRICTED", 80, 40, 95.0, true, false, false, true, VehicleStatus.AVAILABLE);
@@ -134,7 +129,6 @@ class VehicleRecommendationEngineTest {
 
     @Test
     @DisplayName("Excludes a restricted type even when it is the only suitable vehicle")
-    @Requirement("MT-36")
     void excludesRestrictedTypeWhenNothingElseFits() {
         VehicleCandidate restricted = candidate(
                 1L, "TR-RESTRICTED", 80, 40, 95.0, true, false, false, true, VehicleStatus.AVAILABLE);
@@ -149,7 +143,6 @@ class VehicleRecommendationEngineTest {
 
     @Test
     @DisplayName("Excludes vehicles below the municipal minimum battery and keeps the exact threshold")
-    @Requirement("MT-36")
     void excludesVehiclesBelowMinimumBattery() {
         VehicleCandidate below = candidate(1L, "CB-BELOW", 60, 20, 24.9);
         VehicleCandidate exactlyAtMinimum = candidate(2L, "CB-AT-MIN", 60, 20, 25.0);
@@ -163,7 +156,6 @@ class VehicleRecommendationEngineTest {
 
     @Test
     @DisplayName("Excludes vehicles without a battery reading")
-    @Requirement("MT-36")
     void excludesVehiclesWithoutBatteryReading() {
         VehicleCandidate withoutReading = candidate(
                 1L, "CB-NO-READING", 60, 20, null, true, false, false, false, VehicleStatus.AVAILABLE);
@@ -177,7 +169,6 @@ class VehicleRecommendationEngineTest {
 
     @Test
     @DisplayName("Excludes vehicles with pending maintenance or a maintenance status")
-    @Requirement("MT-36")
     void excludesVehiclesUnderMaintenance() {
         VehicleCandidate pendingFlag = candidate(
                 1L, "CB-FLAG", 60, 20, 80.0, true, false, true, false, VehicleStatus.AVAILABLE);
@@ -193,7 +184,6 @@ class VehicleRecommendationEngineTest {
 
     @Test
     @DisplayName("Excludes inactive, deleted and non-available vehicles")
-    @Requirement("MT-36")
     void excludesUnavailableVehicles() {
         VehicleCandidate inactive = candidate(
                 1L, "CB-INACTIVE", 60, 20, 80.0, false, false, false, false, VehicleStatus.AVAILABLE);
@@ -216,7 +206,6 @@ class VehicleRecommendationEngineTest {
 
     @Test
     @DisplayName("Names the load requirement when no vehicle can carry it, e.g. 120 kg")
-    @Requirement("MT-36")
     void namesUnmetLoadRequirement() {
         RecommendationCriteria heavyTask = new RecommendationCriteria(120, 12);
 
@@ -232,7 +221,6 @@ class VehicleRecommendationEngineTest {
 
     @Test
     @DisplayName("Names the distance requirement when no vehicle can cover it")
-    @Requirement("MT-36")
     void namesUnmetDistanceRequirement() {
         RecommendationCriteria longTask = new RecommendationCriteria(50, 60);
 
@@ -248,7 +236,6 @@ class VehicleRecommendationEngineTest {
 
     @Test
     @DisplayName("Names every requirement that no available vehicle can meet")
-    @Requirement("MT-36")
     void namesBothUnmetRequirements() {
         RecommendationCriteria demandingTask = new RecommendationCriteria(120, 60);
 
@@ -265,7 +252,6 @@ class VehicleRecommendationEngineTest {
 
     @Test
     @DisplayName("Reports no specific unmet requirement when each is met by a different vehicle")
-    @Requirement("MT-36")
     void reportsOnlyRequirementsNoAvailableVehicleMeets() {
         VehicleCandidate strongButShort = candidate(1L, "CB-STRONG", 60, 10, 80.0);
         VehicleCandidate weakButLong = candidate(2L, "EB-LONG", 40, 48, 80.0);
@@ -280,7 +266,6 @@ class VehicleRecommendationEngineTest {
 
     @Test
     @DisplayName("Does not count unsuitable vehicles when naming unmet requirements")
-    @Requirement("MT-36")
     void ignoresUnsuitableVehiclesWhenNamingUnmetRequirements() {
         VehicleCandidate lowBatteryTricycle = candidate(
                 1L, "TR-LOW", 120, 48, 10.0, true, false, false, false, VehicleStatus.AVAILABLE);

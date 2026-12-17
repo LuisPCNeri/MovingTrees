@@ -19,7 +19,6 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.dtos.CreateHubRequest;
 import pt.ua.MovingTree.dtos.HubDetailsResponse;
 import pt.ua.MovingTree.dtos.HubOccupancyOverviewResponse;
@@ -62,7 +61,6 @@ class HubServiceTest {
 
     @Test
     @DisplayName("Registers the hub in the municipality resolved from the caller session")
-    @Requirement("MT-33")
     void registersHubInCallersMunicipality() {
         Municipality municipality = new Municipality("Caller municipality");
         ReflectionTestUtils.setField(municipality, "id", 42L);
@@ -90,7 +88,6 @@ class HubServiceTest {
 
     @Test
     @DisplayName("Rejects a duplicate name in the caller's municipality without saving")
-    @Requirement("MT-33")
     void rejectsDuplicateNameInCallersMunicipality() {
         when(callerGuard.requireFleetOperator()).thenReturn(42L);
         when(hubRepository.existsByNameAndMunicipality_Id("Central", 42L)).thenReturn(true);
@@ -217,7 +214,6 @@ class HubServiceTest {
 
     @Test
     @DisplayName("Updates editable hub fields without changing its municipality")
-    @Requirement("MT-33")
     void updatesEditableFieldsAndPreservesMunicipality() {
         Municipality municipality = new Municipality("Caller municipality");
         ReflectionTestUtils.setField(municipality, "id", 42L);
@@ -241,7 +237,6 @@ class HubServiceTest {
 
     @Test
     @DisplayName("Rejects a duplicate update name without modifying the hub")
-    @Requirement("MT-33")
     void rejectsDuplicateUpdateName() {
         Municipality municipality = new Municipality("Caller municipality");
         Hub hub = new Hub(municipality, "Old name", 1.0, 2.0, false);

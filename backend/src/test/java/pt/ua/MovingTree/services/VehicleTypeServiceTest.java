@@ -14,7 +14,6 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.dtos.CreateVehicleTypeRequest;
 import pt.ua.MovingTree.dtos.VehicleTypeResponse;
 import pt.ua.MovingTree.entities.Municipality;
@@ -49,7 +48,6 @@ class VehicleTypeServiceTest {
 
     @Test
     @DisplayName("Creates a vehicle type in the caller's municipality")
-    @Requirement("MT-31")
     void createsTypeInCallersMunicipality() {
         Municipality municipality = new Municipality("Operator municipality");
         ReflectionTestUtils.setField(municipality, "id", 42L);
@@ -70,7 +68,6 @@ class VehicleTypeServiceTest {
 
     @Test
     @DisplayName("Rejects creating a vehicle type with a duplicate name")
-    @Requirement("MT-31")
     void rejectsDuplicateNameOnCreate() {
         when(callerGuard.requireFleetOperator()).thenReturn(42L);
         when(vehicleTypeRepository.existsByName("E-Scooter")).thenReturn(true);
@@ -92,7 +89,6 @@ class VehicleTypeServiceTest {
 
     @Test
     @DisplayName("Updates a vehicle type and returns its new characteristics")
-    @Requirement("MT-31")
     void updatesTypeAndReturnsItsNewCharacteristics() {
         Municipality municipality = new Municipality("Operator municipality");
         ReflectionTestUtils.setField(municipality, "id", 42L);
@@ -221,7 +217,6 @@ class VehicleTypeServiceTest {
 
     @Test
     @DisplayName("Rejects renaming a vehicle type to an existing name")
-    @Requirement("MT-31")
     void rejectsDuplicateNameOnUpdate() {
         Municipality municipality = new Municipality("Operator municipality");
         VehicleType vehicleType = new VehicleType("Old", 400, 100, 60, municipality);
@@ -238,7 +233,6 @@ class VehicleTypeServiceTest {
 
     @Test
     @DisplayName("Allows a vehicle type to keep its own name on update")
-    @Requirement("MT-31")
     void allowsKeepingOwnNameOnUpdate() {
         Municipality municipality = new Municipality("Operator municipality");
         VehicleType vehicleType = new VehicleType("Same", 400, 100, 60, municipality);
@@ -257,7 +251,6 @@ class VehicleTypeServiceTest {
 
     @Test
     @DisplayName("Blocks deleting a vehicle type referenced by vehicles")
-    @Requirement("MT-31")
     void blocksDeletingTypeWhenVehiclesReferenceIt() {
         Municipality municipality = new Municipality("Operator municipality");
         VehicleType vehicleType = new VehicleType("Used", 400, 100, 60, municipality);
@@ -273,7 +266,6 @@ class VehicleTypeServiceTest {
 
     @Test
     @DisplayName("Deletes an unused vehicle type")
-    @Requirement("MT-31")
     void deletesUnusedType() {
         Municipality municipality = new Municipality("Operator municipality");
         VehicleType vehicleType = new VehicleType("Unused", 400, 100, 60, municipality);

@@ -6,7 +6,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import tools.jackson.databind.ObjectMapper;
 import java.time.Duration;
 import java.time.Instant;
@@ -43,7 +42,6 @@ class MaintenanceTicketCreationIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Creates an open ticket with its deadline and initial history event")
-    @Requirement("MT-46")
     void createsOpenTicketWithDeadlineAndHistory() throws Exception {
         Fixture fixture = fixture("create-ticket");
         Instant before = Instant.now();
@@ -78,7 +76,6 @@ class MaintenanceTicketCreationIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Rejects creating a ticket for a vehicle in another municipality")
-    @Requirement("MT-46")
     void rejectsVehicleFromAnotherMunicipality() throws Exception {
         Fixture operatorFixture = fixture("operator-municipality");
         Fixture foreignVehicleFixture = fixture("foreign-vehicle");

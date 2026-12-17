@@ -18,7 +18,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.enums.AppUserRole;
 import pt.ua.MovingTree.security.HttpSessionCallerContext;
 import pt.ua.MovingTree.support.PostgresIntegrationTest;
@@ -98,7 +97,6 @@ class TelemetryHistoryControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Does not expose telemetry history of another municipality")
-    @Requirement("MT-44")
     void rejectsForeignVehicle() throws Exception {
         Fixture fixture = fixture("history-foreign");
         Fixture foreign = fixture("history-foreign-b");
@@ -112,7 +110,6 @@ class TelemetryHistoryControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Aggregates a long telemetry range into time buckets")
-    @Requirement("MT-44")
     void aggregatesLongRangeIntoBuckets() throws Exception {
         Fixture fixture = fixture("history-aggregated");
         for (int i = 0; i < 96; i++) {

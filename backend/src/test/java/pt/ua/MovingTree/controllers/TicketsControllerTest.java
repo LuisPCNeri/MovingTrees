@@ -21,7 +21,6 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.dtos.CreateMaintenanceTicketRequest;
 import pt.ua.MovingTree.dtos.FieldProblemReportRequest;
 import pt.ua.MovingTree.dtos.TicketPhotoContent;
@@ -130,7 +129,6 @@ class TicketsControllerTest {
 
     @Test
     @DisplayName("Rejects a field report without a description and identifies the field")
-    @Requirement("MT-47")
     void rejectsReportWithoutDescription() throws Exception {
         mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                         .multipart("/tickets/reports")

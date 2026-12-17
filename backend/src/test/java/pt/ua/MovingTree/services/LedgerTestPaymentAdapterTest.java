@@ -8,7 +8,6 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -48,7 +47,6 @@ class LedgerTestPaymentAdapterTest {
 
     @Test
     @DisplayName("Charges no overtime at exactly the municipal maximum duration")
-    @Requirement("MT-41")
     void chargesNoOvertimeAtMaximumDuration() {
         Fixture fixture = fixture(60);
         Trip trip = trip(fixture, START.plusSeconds(3_600));

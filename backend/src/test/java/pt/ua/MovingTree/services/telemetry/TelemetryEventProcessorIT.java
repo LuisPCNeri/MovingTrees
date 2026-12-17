@@ -16,7 +16,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.domain.TelemetryEvent;
 import pt.ua.MovingTree.enums.TelemetryEventType;
 import pt.ua.MovingTree.support.PostgresIntegrationTest;
@@ -36,7 +35,6 @@ class TelemetryEventProcessorIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Updates the vehicle state and stores telemetry history")
-    @Requirement("MT-44")
     void updatesVehicleStateAndStoresHistory() {
         Fixture fixture = fixture("processor-update");
 
@@ -58,7 +56,6 @@ class TelemetryEventProcessorIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Rejects telemetry belonging to another municipality")
-    @Requirement("MT-44")
     void rejectsTelemetryFromAnotherMunicipality() {
         Fixture fixture = fixture("processor-guard");
 
@@ -72,7 +69,6 @@ class TelemetryEventProcessorIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Does not corrupt state when the same event is delivered twice")
-    @Requirement("MT-44")
     void ignoresDuplicatedEvent() {
         Fixture fixture = fixture("processor-duplicate");
         TelemetryEvent event = batteryEvent(fixture.municipalityName(), fixture.serial(), 42.0);

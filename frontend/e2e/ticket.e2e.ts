@@ -1,10 +1,9 @@
 import { expect, test } from '@playwright/test'
 import { mockTicketsApi } from './ticketsApi'
-import { cover } from './xray'
 
 // SC-18: André registers a high-severity brake problem, assigns it to Pedro and follows it to closure
-test('tracks a high-severity brake ticket from opening to closure', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-46')
+test('tracks a high-severity brake ticket from opening to closure', async ({ page }) => {
+
   await mockTicketsApi(page)
   await page.goto('/maintenance/new')
   await page.getByLabel(/^Vehicle/).selectOption({ label: 'MT-001 · Urban Cargo 500' })

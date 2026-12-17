@@ -7,7 +7,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -41,7 +40,6 @@ class MunicipalRulesBrowseHubPaymentIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Hides restricted utility tricycles from browse and recommendations")
-    @Requirement("MT-50")
     void hidesRestrictedTypeFromBrowseAndRecommendation() throws Exception {
         Fixture fixture = fixture("rules-browse", List.of("Cargo Bike", "Utility Tricycle"));
         long restrictedTypeId = fixture.vehicleTypeIds().get(1);
@@ -64,7 +62,6 @@ class MunicipalRulesBrowseHubPaymentIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Applies new hub alert thresholds and deposit amounts")
-    @Requirement("MT-50")
     void appliesNewHubThresholdsAndPaymentAmount() throws Exception {
         Fixture fixture = fixture("rules-hub-payment",
                 List.of("Cargo Bike", "Cargo Bike", "Cargo Bike", "Cargo Bike"));

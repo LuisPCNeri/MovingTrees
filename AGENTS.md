@@ -22,7 +22,7 @@ the commands and conventions documented here as the default workflow.
 - `performance/` contains the k6 critical-flow load tests, performance fixture,
   and isolated Compose services.
 - `docs/` contains API, AI-use, SLO, and project documentation.
-- `.github/workflows/` contains CI and Xray reporting workflows.
+- `.github/workflows/` contains CI, quality, performance, and deployment workflows.
 
 ## Operational rules
 
@@ -236,8 +236,6 @@ version collisions before running the integration suite.
 or `main`, and manual dispatches. A changed-path job selects the frontend,
 backend, simulator, and NGINX checks. If a change adds a new source or config
 path that should trigger a job, update the path filter in the same pull request.
-The Xray import workflow runs after qualifying CI completions and needs its
-repository secrets; local development does not require those secrets.
 
 Use the repository pull request template. Include the issue/story when
 available, a concise explanation of behavior, relevant tests, exact manual

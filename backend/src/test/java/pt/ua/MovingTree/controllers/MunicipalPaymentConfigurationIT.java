@@ -6,7 +6,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -33,7 +32,6 @@ class MunicipalPaymentConfigurationIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Reads only the authenticated municipality payment configuration")
-    @Requirement("MT-41")
     void readsOnlyCallerMunicipalityConfiguration() throws Exception {
         Fixture a = fixture("payment-config-a");
         fixture("payment-config-b");
@@ -48,7 +46,6 @@ class MunicipalPaymentConfigurationIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Updates one municipality payment configuration without affecting another")
-    @Requirement("MT-41")
     void updatesOnlyCallerMunicipalityConfiguration() throws Exception {
         Fixture a = fixture("payment-update-a");
         Fixture b = fixture("payment-update-b");

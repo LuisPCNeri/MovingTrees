@@ -7,7 +7,6 @@ import static pt.ua.MovingTree.support.IdentityTestData.municipality;
 import static pt.ua.MovingTree.support.IdentityTestData.team;
 import static pt.ua.MovingTree.support.IdentityTestData.user;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,7 +33,6 @@ class RecommendationsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("SC-08 ranks MT-CB-01 first for 50 kg over 12 km and hides restricted types")
-    @Requirement("MT-36")
     void ranksMtCb01FirstOnSc08() throws Exception {
         Scenario scenario = scenario();
 
@@ -60,7 +58,6 @@ class RecommendationsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("SC-08 names the load requirement when no available vehicle can carry 120 kg")
-    @Requirement("MT-36")
     void reportsUnmetLoadOnSc08() throws Exception {
         Scenario scenario = scenario();
 

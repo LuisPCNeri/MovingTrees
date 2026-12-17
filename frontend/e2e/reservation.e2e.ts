@@ -1,12 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
 import { vehicle } from './hubsApi'
 import { BOOKED_AT, CANCELLED_AT, PICKUP_DEADLINE, card, mockReservationsApi, reservation } from './reservationsApi'
-import { cover } from './xray'
 
 const history = (page: Page) => page.getByRole('region', { name: 'History' }).getByRole('listitem')
 
-test('a cancelled reservation shows the cancellation in its history', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-38')
+test('a cancelled reservation shows the cancellation in its history', async ({ page }) => {
+
   const bike = vehicle(7, 'MT-CB-01', 'RESERVED')
   await mockReservationsApi(page, [bike], [reservation(42, bike, 'CONFIRMED')])
   await page.goto('/reservations')
@@ -23,8 +22,8 @@ test('a cancelled reservation shows the cancellation in its history', async ({ p
   await expect(history(page).last().locator('time')).toHaveAttribute('datetime', CANCELLED_AT)
 })
 
-test('an expired reservation shows it was released at the pickup deadline', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-38')
+test('an expired reservation shows it was released at the pickup deadline', async ({ page }) => {
+
   const bike = vehicle(7, 'MT-CB-01', 'AVAILABLE')
   await mockReservationsApi(page, [bike], [reservation(44, bike, 'EXPIRED')])
   await page.goto('/reservations/44')
@@ -55,8 +54,8 @@ test.describe('start trip', () => {
     await page.goto('/reservations/42')
   }
 
-  test('starts the trip within the pickup window', async ({ page }, testInfo) => {
-    cover(testInfo, 'MT-39')
+  test('starts the trip within the pickup window', async ({ page }) => {
+
     await openAt(page, '09:50', { status: 201, json: { id: 9 } })
 
     await page.getByRole('button', { name: 'Start trip' }).click()
@@ -65,16 +64,16 @@ test.describe('start trip', () => {
     await expect(page.getByRole('button', { name: 'Start trip' })).toBeHidden()
   })
 
-  test('keeps the button off before the start time', async ({ page }, testInfo) => {
-    cover(testInfo, 'MT-39')
+  test('keeps the button off before the start time', async ({ page }) => {
+
     await openAt(page, '09:30', { status: 201, json: { id: 9 } })
 
     await expect(page.getByRole('button', { name: 'Start trip' })).toBeDisabled()
     await expect(page.getByRole('article')).toContainText('You can start the trip from')
   })
 
-  test('shows why the trip could not start', async ({ page }, testInfo) => {
-    cover(testInfo, 'MT-39')
+  test('shows why the trip could not start', async ({ page }) => {
+
     await openAt(page, '09:50', { status: 409, json: { message: 'Vehicle is not reserved for this trip', fieldErrors: {} } })
 
     await page.getByRole('button', { name: 'Start trip' }).click()

@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
 import { routeHubs } from './fleet'
-import { cover } from './xray'
 
 const CARGO = { id: 1, name: 'Urban Cargo 500', batteryCapacity: 500, maxLoad: 80, autonomy: 50 }
 const TRICYCLE = { id: 3, name: 'Cargo Tricycle', batteryCapacity: 900, maxLoad: 150, autonomy: 35 }
@@ -43,8 +42,8 @@ async function mockBookable(page: Page) {
 }
 
 // SC-07: Paulo needs 50 kg for 30 km; only the charged cargo bike is offered and he opens it before reserving
-test('filtering 50 kg and 30 km shows only the cargo bike, with its details and reserve button', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-35')
+test('filtering 50 kg and 30 km shows only the cargo bike, with its details and reserve button', async ({ page }) => {
+
   await mockBookable(page)
   await page.goto('/vehicles')
 
@@ -66,8 +65,8 @@ test('filtering 50 kg and 30 km shows only the cargo bike, with its details and 
   await expect(page).toHaveURL(/\/vehicles\/1\/reserve$/)
 })
 
-test('the 18% cargo bike and the tricycle in maintenance cannot be reserved from their page', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-35')
+test('the 18% cargo bike and the tricycle in maintenance cannot be reserved from their page', async ({ page }) => {
+
   await mockBookable(page)
 
   for (const id of [2, 3]) {

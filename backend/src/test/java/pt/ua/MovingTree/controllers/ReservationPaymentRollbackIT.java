@@ -6,7 +6,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.time.Instant;
 import java.util.UUID;
 import jakarta.servlet.ServletException;
@@ -44,7 +43,6 @@ class ReservationPaymentRollbackIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Rolls back reservation creation when the deposit adapter fails")
-    @Requirement("MT-41")
     void rollsBackReservationWhenDepositFails() throws Exception {
         Fixture fixture = fixture();
         batteryStore.update(fixture.municipality(), fixture.serial(), 80.0, Instant.now());

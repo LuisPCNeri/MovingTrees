@@ -1,13 +1,12 @@
 import { devices, expect, test } from '@playwright/test'
 import { brakeTicket, mockReservationsApi, mockTicketsApi, reserveForAnHour } from './ticketsApi'
-import { cover } from './xray'
 
 // a phone screen on the project's Chromium (defaultBrowserType cannot change inside a file)
 const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } = devices['Pixel 7']
 
 // SC-20: Pedro records an inspection and a brake replacement on his phone, closes the ticket and MT-001 can be reserved again
-test('Pedro repairs the brakes, closes the ticket and the vehicle becomes available', async ({ browser }, testInfo) => {
-  cover(testInfo, 'MT-48')
+test('Pedro repairs the brakes, closes the ticket and the vehicle becomes available', async ({ browser }) => {
+
   const pedro = await (await browser.newContext({ viewport, userAgent, deviceScaleFactor, isMobile, hasTouch })).newPage()
   const paulo = await (await browser.newContext()).newPage()
   const { tickets } = await mockTicketsApi(pedro, [brakeTicket(5)])

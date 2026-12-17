@@ -1,6 +1,5 @@
 import { expect, test } from '@playwright/test'
 import { NOW, mockTicketsApi } from './ticketsApi'
-import { cover } from './xray'
 
 // 1×1 PNG, standing in for the photo Paulo attached
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
@@ -30,8 +29,8 @@ test.beforeEach(async ({ page }) => {
   )
 })
 
-test("André sees Paulo's report with its photo from the queue", async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-47')
+test("André sees Paulo's report with its photo from the queue", async ({ page }) => {
+
   await page.goto('/maintenance')
   await expect(page.getByRole('row', { name: /^#1 / })).toContainText('OtherField report')
 
@@ -45,8 +44,8 @@ test("André sees Paulo's report with its photo from the queue", async ({ page }
   expect(await photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1)
 })
 
-test('a report without a photo shows a placeholder', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-47')
+test('a report without a photo shows a placeholder', async ({ page }) => {
+
   await page.goto('/maintenance/2')
 
   const report = page.getByRole('region', { name: 'Field report' })

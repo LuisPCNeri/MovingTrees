@@ -1,5 +1,4 @@
 import { devices, expect, test } from '@playwright/test'
-import { cover } from './xray'
 
 // a phone screen on the project's Chromium (defaultBrowserType cannot change inside a file)
 const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } = devices['Pixel 7']
@@ -21,8 +20,8 @@ test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-13T12:00:00Z'))
 })
 
-test('shows the assigned tickets as cards on a phone, most urgent first', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-48')
+test('shows the assigned tickets as cards on a phone, most urgent first', async ({ page }) => {
+
   await page.route('**/api/technician/tickets', (route) =>
     route.fulfill({
       json: [ticket(4, 'brake_failure', 'CRITICAL', '2026-12-13T13:00:00Z'), ticket(2, 'gps_failure', 'MEDIUM', '2026-12-14T15:00:00Z')],
@@ -41,8 +40,8 @@ test('shows the assigned tickets as cards on a phone, most urgent first', async 
   await expect(page.getByRole('navigation', { name: 'Sections' })).toBeHidden()
 })
 
-test('says there are no assigned repairs', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-48')
+test('says there are no assigned repairs', async ({ page }) => {
+
   await page.route('**/api/technician/tickets', (route) => route.fulfill({ json: [] }))
   await page.goto('/tech/tickets')
 

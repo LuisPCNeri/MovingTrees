@@ -1,5 +1,4 @@
 import { expect, test, type Page } from '@playwright/test'
-import { cover } from './xray'
 
 const CENTRAL = { hubId: 1, hubName: 'Central' }
 const JARDIM = { hubId: 2, hubName: 'Jardim Botânico' }
@@ -87,8 +86,8 @@ async function mockDashboardApi(page: Page) {
 const card = (page: Page, label: string) => page.locator('section[aria-label="Key figures"] > div').filter({ hasText: label })
 const bars = (page: Page, title: string) => page.getByRole('region', { name: title }).getByRole('listitem')
 
-test('recalculates the indicators for Jardim Botânico last month and shows the target is not met', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-51')
+test('recalculates the indicators for Jardim Botânico last month and shows the target is not met', async ({ page }) => {
+
   await mockDashboardApi(page)
   await page.goto('/admin/dashboard')
 

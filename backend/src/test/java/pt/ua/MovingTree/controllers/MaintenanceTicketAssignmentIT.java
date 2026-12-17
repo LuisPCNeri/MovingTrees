@@ -5,7 +5,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -39,7 +38,6 @@ class MaintenanceTicketAssignmentIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Rejects assigning a technician from another municipality")
-    @Requirement("MT-46")
     void rejectsTechnicianFromAnotherMunicipality() throws Exception {
         Fixture ticketOwner = fixture("assignment-owner");
         Fixture foreignTechnician = fixture("assignment-foreign-technician");
@@ -58,7 +56,6 @@ class MaintenanceTicketAssignmentIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Rejects assigning a closed ticket")
-    @Requirement("MT-46")
     void rejectsAssignmentToClosedTicket() throws Exception {
         Fixture fixture = fixture("assignment-closed");
         long ticketId = insertTicket(fixture, "CLOSED");
@@ -72,7 +69,6 @@ class MaintenanceTicketAssignmentIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Records ticket assignment in its history")
-    @Requirement("MT-46")
     void recordsAssignmentInTicketHistory() throws Exception {
         Fixture fixture = fixture("assignment-history");
         long ticketId = insertTicket(fixture, "OPEN");

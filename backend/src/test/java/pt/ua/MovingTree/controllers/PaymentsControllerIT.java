@@ -4,7 +4,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.UUID;
@@ -67,7 +66,6 @@ class PaymentsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Shows test transaction details and hides movements from another municipality")
-    @Requirement("MT-42")
     void showsTestFlagAndHidesForeignPaymentMovement() throws Exception {
         String suffix = UUID.randomUUID().toString();
         Fixture municipalityA = fixture("payments-detail-a-" + suffix);

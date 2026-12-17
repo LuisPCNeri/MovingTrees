@@ -25,8 +25,6 @@ MovingTrees uses a layered, automation-first quality approach:
 - **Dependency and security checks** run with OSV-Scanner, Trivy container
   image scanning, and Dependabot.
 - **Performance checks** enforce SLO thresholds with k6 through the NGINX proxy.
-- **Traceability** links tests to Jira stories through Xray annotations,
-  markers, metadata, and JUnit XML import.
 - **CI orchestration** runs all applicable checks in GitHub Actions, with a
   path filter that selects only affected areas.
 
@@ -50,13 +48,12 @@ MovingTrees uses a layered, automation-first quality approach:
 | pytest + pytest-cov | Simulator | Python unit and integration tests plus coverage | simulator/pytest.ini, simulator/tests/, simulator/requirements-dev.txt |
 | jsonschema | Simulator | Validate telemetry payloads against the shared schema | schemas/telemetry-event.schema.json, simulator/tests/ |
 | SonarCloud | Cross-cutting | Static analysis, coverage aggregation, and quality gate | sonar-project.properties, ci.yml sonar job |
-| Xray for Jira | Cross-cutting | Requirements traceability and test execution reporting | @Requirement, pytest.mark.requirements, Vitest metadata, Playwright annotations, xray-import.yml |
 | OSV-Scanner | Cross-cutting | Dependency vulnerability scanning | .github/workflows/dependency-vulnerability-scan.yml |
 | Trivy | Cross-cutting | Container image vulnerability scanning for the backend, frontend and simulator images | scripts/scan-container-images.sh, .github/workflows/container-image-scan.yml |
 | Dependabot | Cross-cutting | Weekly dependency update PRs | .github/dependabot.yml |
 | k6 | Performance | Critical-flow load test with hard SLO thresholds | performance/k6/, scripts/run-performance.sh, docs/slo.md |
 | NGINX proxy check | Infrastructure | Compose-based assertions for proxying, headers, uploads, and SSE | scripts/test-nginx-config.sh |
-| GitHub Actions | Cross-cutting | CI, performance, vulnerability and container image scans, Xray import, deployment | .github/workflows/ |
+| GitHub Actions | Cross-cutting | CI, performance, vulnerability and container image scans, deployment | .github/workflows/ |
 
 ## How the tools are used
 
@@ -113,11 +110,7 @@ cd backend
   SonarCloud.
 - **Playwright** runs browser tests from frontend/e2e/*.e2e.ts in Chromium
   against the Vite dev server on port 5199. Tests intercept API requests with
-  page.route, so the backend is not required. Playwright writes a JUnit/Xray
-  report through @xray-app/playwright-junit-reporter.
-- **Custom Xray Vitest reporter** (frontend/src/test/xray-reporter.ts) is
-  loaded in CI via npm test -- --reporter=default --reporter=./src/test/xray-reporter.ts
-  and emits JUnit XML containing tests tagged with meta.requirements.
+  page.route, so the backend is not required.
 
 Commands:
 ```sh
@@ -209,30 +202,6 @@ pytest -c simulator/pytest.ini --cov=simulator --cov-report=xml
   The job requires the SONAR_TOKEN secret and is skipped for Dependabot or
   fork pull requests.
 
-### Requirements traceability and test reporting (Xray)
-
-Tests are linked to Jira stories with MT-xx keys using each area's native
-mechanism:
-
-- **Backend:** @Requirement("MT-xx") from
-  app.getxray:xray-junit-extensions on JUnit tests. The test-scoped listener
-  configured in
-  backend/src/test/resources/META-INF/services/org.junit.platform.launcher.TestExecutionListener
-  writes annotated tests to backend/target/xray-reports/.
-- **Frontend unit/component:** { meta: { requirements: ['MT-xx'] } } on
-  Vitest tests, consumed by the custom Xray Vitest reporter.
-- **Frontend E2E:** cover(testInfo, 'MT-xx') from frontend/e2e/xray.ts,
-  which adds annotations consumed by the Playwright JUnit reporter.
-- **Simulator:** @pytest.mark.requirements("MT-xx"), transformed into JUnit
-  user_properties by simulator/tests/conftest.py.
-
-The xray-import.yml workflow runs after CI completes, downloads the
-*-test-reports artifacts, prunes test cases without a requirements
-property, merges them into per-area JUnit files, and imports them into the
-Xray MT project. It then runs .github/scripts/xray_story_folders.py to
-organize story-linked tests into folders. It requires XRAY_CLIENT_ID and
-XRAY_CLIENT_SECRET secrets; those are not needed for local test runs.
-
 ### Security and dependency quality
 
 - **OSV-Scanner** runs via the pinned reusable workflow
@@ -287,4 +256,4 @@ enables only the affected jobs (frontend, backend, simulator, nginx,
 fullstack), while the sonar job runs the cross-cutting analysis. The fullstack
 job installs Chromium, runs scripts/run-e2e-fullstack.sh, and uploads
 e2e/reports/ and e2e/test-results/; the other project jobs upload their
-test reports as artifacts for the Xray import workflow.
+test reports as artifacts.

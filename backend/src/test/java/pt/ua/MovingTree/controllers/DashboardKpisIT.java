@@ -4,7 +4,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -37,7 +36,6 @@ class DashboardKpisIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Reports availability as not met when 85% is below the 90% target")
-    @Requirement("MT-51")
     void reportsAvailabilityBelowConfiguredTarget() throws Exception {
         var fixture = DashboardTestFixtures.municipality(jdbc, "dashboard-kpi-target");
         long hubId = DashboardTestFixtures.hub(jdbc, fixture, "main");
@@ -55,7 +53,6 @@ class DashboardKpisIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Returns safe empty KPIs when the municipality has no fleet data")
-    @Requirement("MT-51")
     void returnsEmptyKpisWithoutDivisionByZero() throws Exception {
         var fixture = DashboardTestFixtures.municipality(jdbc, "dashboard-kpi-empty");
 
@@ -72,7 +69,6 @@ class DashboardKpisIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Excludes trips and vehicles belonging to another municipality")
-    @Requirement("MT-51")
     void excludesAnotherMunicipalityFromKpis() throws Exception {
         var caller = DashboardTestFixtures.municipality(jdbc, "dashboard-kpi-caller");
         var other = DashboardTestFixtures.municipality(jdbc, "dashboard-kpi-other");

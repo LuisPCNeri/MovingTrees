@@ -42,7 +42,6 @@ for the full planned and current architecture.
 - [Performance workflow runs](https://github.com/LuisPCNeri/MovingTrees/actions/workflows/performance.yml)
 - [Dependency vulnerability scan workflow runs](https://github.com/LuisPCNeri/MovingTrees/actions/workflows/dependency-vulnerability-scan.yml)
 - [Container image scan workflow runs](https://github.com/LuisPCNeri/MovingTrees/actions/workflows/container-image-scan.yml)
-- [Xray import workflow runs](https://github.com/LuisPCNeri/MovingTrees/actions/workflows/xray-import.yml)
 - [Deploy workflow runs](https://github.com/LuisPCNeri/MovingTrees/actions/workflows/deploy.yml)
 - [SonarCloud project dashboard](https://sonarcloud.io/summary/new_code?id=LuisPCNeri_MovingTrees)
 
@@ -267,7 +266,6 @@ inventory and rationale are in [docs/sqa.md](docs/sqa.md).
 | Cross-cutting | Static analysis and quality gate | SonarCloud via sonar-project.properties and CI sonar job | No local Docker; requires SONAR_TOKEN in CI |
 | Cross-cutting | Dependency vulnerability scan | OSV-Scanner workflow and weekly Dependabot updates | No |
 | Cross-cutting | Container image scan | Trivy scans the built backend, frontend and simulator images in CI | Yes |
-| Cross-cutting | Requirements traceability | Xray annotations/markers and xray-import.yml | No |
 
 ### Run backend tests
 
@@ -284,8 +282,7 @@ available. Acceptance tests execute the Cucumber feature files under
 backend/src/test/resources/features/, including user stories, alternative
 flows, the telemetry adapter contract and the payment adapter contract. Reports
 are written under backend/target/surefire-reports,
-backend/target/failsafe-reports, backend/target/xray-reports and
-backend/target/site/jacoco/.
+backend/target/failsafe-reports and backend/target/site/jacoco/.
 
 ### Run frontend tests
 
@@ -304,7 +301,6 @@ npm run build
   with // @vitest-environment jsdom where needed.
 - npm run test:e2e runs Playwright with API requests intercepted with
   page.route; no backend is required. The Vite server runs on port 5199.
-  Playwright writes frontend/reports/playwright-xray.xml.
 - npm run build performs the TypeScript project check (tsc -b) and produces
   the production bundle.
 - npm run lint runs ESLint with React Hooks and React Refresh rules.
@@ -343,9 +339,6 @@ To generate coverage like CI and SonarCloud do:
 ```sh
 python -m pytest -c simulator/pytest.ini --cov=simulator --cov-report=xml
 ```
-
-Tests use @pytest.mark.requirements("MT-xx"); simulator/tests/conftest.py
-converts those markers into JUnit user properties for Xray.
 
 ### Run full-stack E2E tests
 
@@ -476,28 +469,6 @@ for the quality gate (sonar.qualitygate.wait=true). It requires the
 SONAR_TOKEN secret and is skipped for Dependabot or fork pull requests. The
 current quality gate and coverage badges are linked at the top of this README.
 
-### Requirements traceability with Xray
-
-Tests are linked to Jira user stories (MT-xx) with each area's native
-mechanism:
-
-- **Backend:** @Requirement("MT-xx") from xray-junit-extensions; a JUnit
-  platform listener writes annotated tests to backend/target/xray-reports/.
-- **Frontend unit/component:** { meta: { requirements: ['MT-xx'] } } consumed
-  by the custom Vitest reporter in frontend/src/test/xray-reporter.ts.
-- **Frontend mocked E2E:** cover(testInfo, 'MT-xx') in frontend/e2e/xray.ts,
-  consumed by the Playwright JUnit reporter.
-- **Simulator:** @pytest.mark.requirements("MT-xx"), transformed into JUnit
-  user properties by simulator/tests/conftest.py.
-
-After CI completes, .github/workflows/xray-import.yml downloads the
-*-test-reports artifacts, prunes test cases without a requirements property,
-merges them into per-area JUnit files, imports them into the Xray MT project and
-organizes story-linked tests into folders with
-.github/scripts/xray_story_folders.py. It requires XRAY_CLIENT_ID and
-XRAY_CLIENT_SECRET secrets; local runs do not need them. See
-[docs/sqa.md](docs/sqa.md) for the complete tool and reporting description.
-
 ### Security, dependency and quality checks
 
 - **OSV-Scanner** runs on pushes, pull requests, weekly schedules and manual
@@ -534,16 +505,15 @@ XRAY_CLIENT_SECRET secrets; local runs do not need them. See
 | --- | --- | --- |
 | .github/workflows/ci.yml | Push to dev/main, PRs to dev/main, manual dispatch | Change path detection; runs frontend, backend, simulator, NGINX, full-stack E2E and SonarCloud jobs; uploads reports and artifacts; publishes the JaCoCo badge on pushes to dev/main |
 | .github/workflows/performance.yml | Manual workflow_dispatch with profile choice (real/preview) | Runs k6 through NGINX and uploads performance/results/ artifact |
-| .github/workflows/xray-import.yml | Completed CI runs matching branch/event rules | Merges story-linked JUnit reports and imports them into Xray |
 | .github/workflows/dependency-vulnerability-scan.yml | Push, PR, weekly schedule, manual dispatch | Runs OSV-Scanner and fails on vulnerabilities |
 | .github/workflows/container-image-scan.yml | Relevant push/PR paths, weekly schedule, manual dispatch | Builds and scans the backend, frontend and simulator images with Trivy and fails on HIGH/CRITICAL fixable vulnerabilities; uploads reports/trivy/ |
 | .github/workflows/deploy.yml | Push to main | Deploys with Docker Compose on a self-hosted runner using repository secrets |
 
 The CI path filter avoids running unrelated jobs when only one area changes,
 while changes to .github/workflows/ci.yml or workflow-wide files enable the
-applicable jobs. Each project job uploads test reports consumed by the Xray
-import workflow. See [docs/sqa.md](docs/sqa.md) for the detailed tool-to-gate
-mapping. backend/pom.xml also declares WireMock and Playwright test
+applicable jobs. Each project job uploads test reports as artifacts. See
+[docs/sqa.md](docs/sqa.md) for the detailed tool-to-gate mapping.
+backend/pom.xml also declares WireMock and Playwright test
 dependencies that are currently unused by backend tests, as noted in
 [docs/sqa.md](docs/sqa.md).
 

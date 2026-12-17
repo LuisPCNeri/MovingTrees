@@ -17,7 +17,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.domain.ReservationPeriod;
 import pt.ua.MovingTree.dtos.BookedIntervalResponse;
 import pt.ua.MovingTree.dtos.VehicleAvailabilityResponse;
@@ -51,7 +50,6 @@ class VehicleAvailabilityServiceTest {
 
     @Test
     @DisplayName("Sorts and merges overlapping, contained, and adjacent booked intervals")
-    @Requirement("MT-37")
     void mergesAndSortsIntervals() {
         when(callerGuard.requireFieldWorkerAccess()).thenReturn(1L);
         when(vehicleRepository.existsByIdAndMunicipality_IdAndDeletedFalse(10L, 1L)).thenReturn(true);
@@ -82,7 +80,6 @@ class VehicleAvailabilityServiceTest {
 
     @Test
     @DisplayName("Clips intervals extending beyond the requested range and drops non-overlapping ones")
-    @Requirement("MT-37")
     void clipsIntervalsToRequestedRange() {
         when(callerGuard.requireFieldWorkerAccess()).thenReturn(1L);
         when(vehicleRepository.existsByIdAndMunicipality_IdAndDeletedFalse(10L, 1L)).thenReturn(true);
@@ -104,7 +101,6 @@ class VehicleAvailabilityServiceTest {
 
     @Test
     @DisplayName("Returns an empty list when no active reservations overlap the range")
-    @Requirement("MT-37")
     void returnsEmptyBookedIntervals() {
         when(callerGuard.requireFieldWorkerAccess()).thenReturn(1L);
         when(vehicleRepository.existsByIdAndMunicipality_IdAndDeletedFalse(10L, 1L)).thenReturn(true);

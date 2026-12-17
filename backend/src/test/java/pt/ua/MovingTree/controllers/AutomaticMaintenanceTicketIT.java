@@ -8,7 +8,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -60,7 +59,6 @@ class AutomaticMaintenanceTicketIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Links repeated faults to one open ticket and creates a ticket for a different fault")
-    @Requirement("MT-49")
     void deduplicatesRepeatedFaultsAndSeparatesDifferentFaults() throws Exception {
         Fixture fixture = fixture("deduplicated-faults");
         Instant firstTime = Instant.now().minusSeconds(10);
@@ -116,7 +114,6 @@ class AutomaticMaintenanceTicketIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Creates exactly one ticket when identical fault events arrive simultaneously")
-    @Requirement("MT-49")
     void createsExactlyOneTicketForSimultaneousDuplicateEvents() throws Exception {
         Fixture fixture = fixture("concurrent-duplicate-fault");
         TelemetryEvent identicalFault = fault(
@@ -153,7 +150,6 @@ class AutomaticMaintenanceTicketIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Blocks reservations while an automatic ticket is open and allows them after it is closed")
-    @Requirement("MT-49")
     void blocksReservationsUntilAutomaticTicketIsClosed() throws Exception {
         Fixture fixture = fixture("automatic-ticket-blocker");
         batteryTelemetryStore.update(
@@ -186,7 +182,6 @@ class AutomaticMaintenanceTicketIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Restricts automatic ticket management to operators in the vehicle's municipality")
-    @Requirement("MT-49")
     void restrictsTicketManagementToItsMunicipality() throws Exception {
         Fixture owner = fixture("automatic-ticket-owner");
         Fixture foreignOperator = fixture("automatic-ticket-foreign");

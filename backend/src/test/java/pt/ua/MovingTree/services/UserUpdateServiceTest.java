@@ -16,7 +16,6 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.dtos.UpdateUserRequest;
 import pt.ua.MovingTree.dtos.UserResponse;
 import pt.ua.MovingTree.entities.AppUser;
@@ -42,7 +41,6 @@ class UserUpdateServiceTest {
 
     //passa, alterar apenas o role preserva o team atual
     @Test
-    @Requirement("MT-29")
     void changesRoleAndKeepsTeam() {
         AppUser user = user(10L, 20L, AppUserRole.FIELD_WORKER);
         when(callerGuard.requireMunicipalAdministrator()).thenReturn(10L);
@@ -60,7 +58,6 @@ class UserUpdateServiceTest {
 
     //passa, alterar apenas o team preserva o role atual
     @Test
-    @Requirement("MT-29")
     void changesTeamAndKeepsRole() {
         AppUser user = user(10L, 20L, AppUserRole.FIELD_WORKER);
         Team newTeam = team(10L, 21L);
@@ -79,7 +76,6 @@ class UserUpdateServiceTest {
 
     //falha, team de outro município deve ser recusado sem alterar o utilizador
     @Test
-    @Requirement("MT-29")
     void rejectsTeamFromAnotherMunicipality() {
         AppUser user = user(10L, 20L, AppUserRole.FIELD_WORKER);
         when(callerGuard.requireMunicipalAdministrator()).thenReturn(10L);

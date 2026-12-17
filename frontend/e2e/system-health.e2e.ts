@@ -1,12 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
 import { API_DEGRADED, HEALTHY } from '../src/test/health'
-import { cover } from './xray'
 
 const mockTechnicalApi = (page: Page, body: unknown) => page.route('**/api/dashboard/technical', (route) => route.fulfill({ json: body }))
 const indicators = (page: Page) => page.getByRole('region', { name: 'Technical indicators' })
 
-test('shows the indicators of a healthy service', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-51')
+test('shows the indicators of a healthy service', async ({ page }) => {
+
   await mockTechnicalApi(page, HEALTHY)
   await page.goto('/admin/system-health')
 
@@ -16,8 +15,8 @@ test('shows the indicators of a healthy service', async ({ page }, testInfo) => 
   await expect(page.getByText('No active alerts.')).toBeVisible()
 })
 
-test('warns about a degraded service and its active alert', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-51')
+test('warns about a degraded service and its active alert', async ({ page }) => {
+
   await mockTechnicalApi(page, API_DEGRADED)
   await page.goto('/admin/system-health')
 

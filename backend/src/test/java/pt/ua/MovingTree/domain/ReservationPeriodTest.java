@@ -8,7 +8,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 
 @DisplayName("Reservation period overlap")
 class ReservationPeriodTest {
@@ -19,7 +18,6 @@ class ReservationPeriodTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("overlapCases")
     @DisplayName("Compares reservation periods using half-open intervals")
-    @Requirement("MT-37")
     void comparesPeriods(String name, ReservationPeriod requested, boolean overlaps) {
         assertEquals(overlaps, EXISTING.overlaps(requested));
     }
