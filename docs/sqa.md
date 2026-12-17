@@ -14,7 +14,10 @@ MovingTrees uses a layered, automation-first quality approach:
 - **Integration tests** exercise real persistence, MQTT, HTTP, and Spring
   wiring with Testcontainers.
 - **Acceptance tests** describe user-story behavior in Gherkin/Cucumber.
-- **Browser end-to-end tests** verify complete UI flows with Playwright.
+- **Mocked browser E2E tests** verify UI flows with Playwright and intercepted
+  API responses.
+- **Full-stack E2E tests** run real browser flows against NGINX, the backend,
+  database, MQTT, and simulator through an isolated Compose project.
 - **Contract checks** keep telemetry payloads aligned with the shared JSON
   schema.
 - **Static analysis and coverage gates** run through ESLint, TypeScript,
@@ -41,8 +44,9 @@ MovingTrees uses a layered, automation-first quality approach:
 | TypeScript (tsc -b) | Frontend | Type checking as part of the production build | npm run build |
 | Vitest + Testing Library + jsdom | Frontend | Component and page tests with API mocking | frontend/vite.config.ts, src/**/*.test.tsx |
 | @vitest/coverage-v8 | Frontend | V8 coverage with LCOV output for SonarCloud | frontend/vite.config.ts |
-| Playwright | Frontend | Browser end-to-end tests in Chromium | frontend/playwright.config.ts, frontend/e2e/*.e2e.ts |
-| pytest + pytest-cov | Simulator | Python unit and integration tests plus coverage | pytest.ini, simulator/tests/, requirements-dev.txt |
+| Playwright | Frontend | Browser end-to-end tests in Chromium with mocked APIs | frontend/playwright.config.ts, frontend/e2e/*.e2e.ts |
+| Playwright full-stack E2E | Full stack | Browser flows against the real NGINX frontend, backend, PostgreSQL/TimescaleDB, Mosquitto, and simulator | e2e/playwright.config.ts, e2e/tests/*.e2e.ts, scripts/run-e2e-fullstack.sh |
+| pytest + pytest-cov | Simulator | Python unit and integration tests plus coverage | simulator/pytest.ini, simulator/tests/, simulator/requirements-dev.txt |
 | jsonschema | Simulator | Validate telemetry payloads against the shared schema | schemas/telemetry-event.schema.json, simulator/tests/ |
 | SonarCloud | Cross-cutting | Static analysis, coverage aggregation, and quality gate | sonar-project.properties, ci.yml sonar job |
 | Xray for Jira | Cross-cutting | Requirements traceability and test execution reporting | @Requirement, pytest.mark.requirements, Vitest metadata, Playwright annotations, xray-import.yml |
@@ -85,10 +89,11 @@ MovingTrees uses a layered, automation-first quality approach:
   70%. The XML report is consumed by SonarCloud.
 
 Commands:
-
+```sh
 cd backend
 ./mvnw test       # unit tests only
 ./mvnw verify     # package, unit tests, integration tests, JaCoCo check
+```
 
 ### Frontend (React / TypeScript / Vite)
 
@@ -113,7 +118,7 @@ cd backend
   and emits JUnit XML containing tests tagged with meta.requirements.
 
 Commands:
-
+```sh
 cd frontend
 npm ci
 npm run lint
@@ -121,25 +126,74 @@ npm test
 npm run test:e2e:install   # first run only
 npm run test:e2e
 npm run build
+```
+
+### Full-stack E2E (root e2e/)
+
+- The root e2e/ suite uses Playwright in Chromium against the real
+  application path: the production NGINX frontend, Spring Boot backend,
+  PostgreSQL/TimescaleDB, Mosquitto broker, and Python telemetry simulator.
+  Unlike frontend/e2e/, it does not mock API responses.
+- scripts/run-e2e-fullstack.sh runs the suite in an isolated Compose project
+  named movingtrees-e2e with test-only ports and credentials, so it does not
+  need a local .env or touch the development stack. It starts the database,
+  broker, backend, and frontend, waits for /api/auth/me through NGINX, seeds
+  e2e/seed.sql (municipality, hubs, users, vehicle type, and four vehicles),
+  starts the simulator with PUBLISH_RATE=50 and FAULT_PROBABILITY=0, waits
+  for the four seeded vehicles to receive usable telemetry, and then runs
+  Playwright. It removes the Compose volumes afterwards unless E2E_KEEP=1 is
+  set, and prints recent service logs on failure.
+- Specs live in e2e/tests/ and currently cover:
+  - auth-and-roles.e2e.ts: invalid login, role-specific landing pages and
+    sign-out, restricted-route handling, and account activation by an
+    administrator.
+  - admin-fleet.e2e.ts: a fleet operator registers a hub, vehicle type, and
+    vehicle and verifies that they persist.
+  - reservation-trip.e2e.ts: a field worker reserves, starts, and ends a
+    trip, then sees the resulting occupancy alert and analytics.
+  - maintenance-flow.e2e.ts: a reported problem becomes a ticket, a
+    technician repairs it, and the vehicle becomes reservable again.
+  - telemetry.e2e.ts: live telemetry updates, a fault notification, and its
+    automatic maintenance ticket. Helpers in e2e/support.ts include users,
+    login flows, and fault injection through the simulator's --inject-fault
+    mode.
+- e2e/playwright.config.ts runs Chromium with one worker and no retries,
+  uses E2E_BASE_URL or http://127.0.0.1:13001, and writes list, JUnit, and
+  HTML reports under e2e/reports/ plus traces, screenshots, and videos for
+  failures under e2e/test-results/.
+
+Commands:
+
+```sh
+cd e2e
+npm ci --ignore-scripts
+npm run test:e2e:install   # first run only; downloads Chromium
+npm run typecheck
+cd ..
+bash scripts/run-e2e-fullstack.sh
+# Optional: run a subset or keep the stack for debugging
+bash scripts/run-e2e-fullstack.sh tests/telemetry.e2e.ts
+E2E_KEEP=1 bash scripts/run-e2e-fullstack.sh
+```
 
 ### Simulator (Python)
 
 - **pytest** runs unit tests for generators, configuration, registry, and
   publisher, plus an MQTT integration test that uses a temporary Mosquitto
-  Compose service. pytest.ini sets pythonpath = .,
-  testpaths = simulator/tests, and registers the custom requirements
-  marker.
+  Compose service. simulator/pytest.ini sets pythonpath = ..,
+  testpaths = tests, and registers the custom requirements marker.
 - **jsonschema** (Draft202012Validator) validates telemetry payloads against
   schemas/telemetry-event.schema.json, keeping the simulator output aligned
   with the shared telemetry contract.
 - **pytest-cov** is used in CI and SonarCloud runs to generate
-  coverage.xml. Dependencies are hash-pinned in requirements-dev.txt and
-  requirements.txt and regenerated from requirements*.in.
+  coverage.xml. Dependencies are hash-pinned in simulator/requirements-dev.txt
+  and simulator/requirements.txt and regenerated from simulator/requirements*.in.
 
 Commands:
-
-python -m pytest
-pytest --cov=simulator --cov-report=xml
+```sh
+cd simulator && python -m pytest
+pytest -c simulator/pytest.ini --cov=simulator --cov-report=xml
+```
 
 ### Static analysis, coverage, and quality gate
 
@@ -184,7 +238,7 @@ XRAY_CLIENT_SECRET secrets; those are not needed for local test runs.
   manual dispatch. It scans the repository recursively and fails on
   vulnerabilities (fail-on-vuln: true).
 - **Dependabot** checks GitHub Actions, Maven (/backend), npm (/frontend),
-  and pip (/) weekly on Mondays.
+  and pip (/simulator) weekly on Mondays.
 - **NGINX proxy check** (scripts/test-nginx-config.sh) starts an isolated
   Docker Compose fixture and asserts API path rewriting, Authorization
   forwarding, security headers (HSTS, X-Content-Type-Options,
@@ -211,13 +265,8 @@ XRAY_CLIENT_SECRET secrets; those are not needed for local test runs.
 
 .github/workflows/ci.yml runs on pushes to main, pull requests to dev or
 main, and manual dispatches. A changes job inspects the changed paths and
-enables only the affected jobs (frontend, backend, simulator, nginx),
-while the sonar job runs the cross-cutting analysis. Each project job uploads
-its test reports as artifacts for the Xray import workflow.
-
-## Currently unused declared test dependencies
-
-backend/pom.xml declares org.wiremock:wiremock-standalone and
-com.microsoft.playwright:playwright as test dependencies, but no current
-backend test source imports or uses them. They are not part of the active
-quality gates and can be removed or adopted if a future test need arises.
+enables only the affected jobs (frontend, backend, simulator, nginx,
+fullstack), while the sonar job runs the cross-cutting analysis. The fullstack
+job installs Chromium, runs scripts/run-e2e-fullstack.sh, and uploads
+e2e/reports/ and e2e/test-results/; the other project jobs upload their
+test reports as artifacts for the Xray import workflow.

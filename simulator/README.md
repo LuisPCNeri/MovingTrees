@@ -37,5 +37,12 @@ to the fault type: brake failures are always critical, GPS failures are low or
 medium, lock failures are medium or high, and motor/battery failures are high or
 critical.
 
-Run tests with `python -m pytest`. The MQTT integration test requires Docker
-Compose and uses a temporary Mosquitto service.
+Install the pinned dependencies and run tests from `simulator/`:
+
+```sh
+python -m pip install -r requirements.txt -r requirements-dev.txt
+python -m pytest
+```
+
+The MQTT integration test requires Docker Compose and uses a temporary
+Mosquitto service.
