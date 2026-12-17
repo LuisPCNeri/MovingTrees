@@ -12,7 +12,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.entities.AppUser;
 import pt.ua.MovingTree.entities.Municipality;
 import pt.ua.MovingTree.entities.Team;
@@ -38,7 +37,6 @@ class UserSignInServiceTest {
     }
 
     @Test
-    @Requirement("MT-30")
     void acceptsPasswordMatchingStoredHash() {
         AppUser user = activeUser(USERNAME);
         when(userRepository.findByUsername(USERNAME)).thenReturn(Optional.of(user));
@@ -51,7 +49,6 @@ class UserSignInServiceTest {
     }
 
     @Test
-    @Requirement("MT-30")
     void wrongPasswordUnknownUsernameAndInactiveAccountShareGenericFailure() {
         when(userRepository.findByUsername("wrong-password"))
                 .thenReturn(Optional.of(activeUser("wrong-password")));

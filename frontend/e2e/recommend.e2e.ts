@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
 import { routeHubs } from './fleet'
-import { cover } from './xray'
 
 // at Parque Central (hub 1): a cargo bike for 80 kg / 50 km and a scooter for 25 kg / 40 km
 const VEHICLES = [
@@ -26,8 +25,8 @@ async function search(page: Page, load: string, distance: string) {
   await page.getByRole('button', { name: 'Find the best vehicle' }).click()
 }
 
-test('validates the task requirements before asking for recommendations', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-36')
+test('validates the task requirements before asking for recommendations', async ({ page }) => {
+
   await mockRecommendApi(page)
   const posts: string[] = []
   page.on('request', (r) => r.method() === 'POST' && posts.push(r.url()))
@@ -39,8 +38,8 @@ test('validates the task requirements before asking for recommendations', async 
   expect(posts).toEqual([])
 })
 
-test('ranks the vehicles that fit and opens the reservation of the best one', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-36')
+test('ranks the vehicles that fit and opens the reservation of the best one', async ({ page }) => {
+
   await mockRecommendApi(page)
   await page.goto('/recommend')
 
@@ -56,8 +55,8 @@ test('ranks the vehicles that fit and opens the reservation of the best one', as
   await expect(page).toHaveURL(/\/vehicles\/3\/reserve$/)
 })
 
-test('explains when no vehicle can carry the load', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-36')
+test('explains when no vehicle can carry the load', async ({ page }) => {
+
   await mockRecommendApi(page)
   await page.goto('/recommend')
 

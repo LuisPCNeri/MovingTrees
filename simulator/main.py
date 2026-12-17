@@ -13,6 +13,7 @@ from simulator.generators.fault import FaultGenerator
 from simulator.generators.gps import GPSGenerator
 from simulator.generators.lock import LockGenerator
 from simulator.publisher import TelemetryPublisher
+from simulator.metrics import Metrics, MetricsServer
 from simulator.registry import fetch_registry
 
 logging.basicConfig(level=logging.INFO)
@@ -28,6 +29,15 @@ def run(
     mqtt_username,
     mqtt_password,
 ):
+    metrics = Metrics()
+    metrics.set("simulator_vehicles", len(vehicles))
+    metrics.set("simulator_publish_rate", config.publish_rate)
+    metrics.set("simulator_fault_probability", config.fault_probability)
+    metrics.set("simulator_up", 1)
+    metrics_server = None
+    if config.metrics_port > 0:
+        metrics_server = MetricsServer(metrics, config.metrics_port)
+        metrics_server.start()
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
     client.enable_logger(logger)
     publisher = TelemetryPublisher(
@@ -36,6 +46,7 @@ def run(
         broker_port,
         username=mqtt_username,
         password=mqtt_password,
+        metrics=metrics,
     )
     publisher.connect()
     gps_generator = GPSGenerator(publisher, hub_locations)
@@ -70,6 +81,7 @@ def run(
     generator_index = 0
     try:
         while not stopped.is_set():
+            metrics.inc("simulator_loop_iterations_total")
             delay = next_publish - time.monotonic()
             if delay > 0 and stopped.wait(delay):
                 break
@@ -93,6 +105,8 @@ def run(
                 vehicle_index = (vehicle_index + 1) % len(vehicles)
     finally:
         publisher.close()
+        if metrics_server is not None:
+            metrics_server.stop()
 
 
 def publish_injected_fault(

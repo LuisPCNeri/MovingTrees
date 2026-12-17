@@ -1,0 +1,54 @@
+name: Container image scan
+
+on:
+  push:
+    branches: [dev, main]
+    paths:
+      - 'Dockerfile'
+      - 'backend/**'
+      - 'frontend/**'
+      - 'simulator/**'
+      - 'schemas/**'
+      - 'observability/mosquitto-exporter/**'
+      - '.dockerignore'
+      - 'scripts/scan-container-images.sh'
+      - '.github/workflows/container-image-scan.yml'
+  pull_request:
+    branches: [dev, main]
+    paths:
+      - 'Dockerfile'
+      - 'backend/**'
+      - 'frontend/**'
+      - 'simulator/**'
+      - 'schemas/**'
+      - 'observability/mosquitto-exporter/**'
+      - '.dockerignore'
+      - 'scripts/scan-container-images.sh'
+      - '.github/workflows/container-image-scan.yml'
+  schedule:
+    - cron: "0 9 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: container-image-scan-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    name: Scan container images with Trivy
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build and scan application images
+        run: bash scripts/scan-container-images.sh
+      - name: Upload Trivy reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: trivy-reports
+          path: reports/trivy/
+          if-no-files-found: ignore

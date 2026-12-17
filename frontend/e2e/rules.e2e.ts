@@ -1,7 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { routeHubs } from './fleet'
 import { rulesVersion } from '../src/test/rules'
-import { cover } from './xray'
 
 const PARKS = { id: 3, name: 'Parks and Gardens' }
 const CARGO = { id: 11, name: 'Cargo Bike', batteryCapacity: 500, maxLoad: 80, autonomy: 50, municipalityId: 1 }
@@ -56,8 +55,8 @@ function backend() {
 }
 
 // SC-22: Francisca limits trips to 2 h and hides tricycles from Parks and Gardens; Paulo then gets both rules
-test('the rules Francisca saves apply to Paulo at once', async ({ browser }, testInfo) => {
-  cover(testInfo, 'MT-50')
+test('the rules Francisca saves apply to Paulo at once', async ({ browser }) => {
+
   const server = backend()
   const francisca = await (await browser.newContext()).newPage()
   const paulo = await (await browser.newContext()).newPage()

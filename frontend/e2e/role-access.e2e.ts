@@ -3,7 +3,6 @@ import { profile } from '../src/test/session'
 import type { Role } from '../src/api/users'
 import { mockFleetApi, routeHubs, TYPES } from './fleet'
 import { mockReservationsApi } from './reservationsApi'
-import { cover } from './xray'
 
 const sections = (page: Page) => page.getByRole('navigation', { name: 'Sections' })
 const emptyPage = { content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 }
@@ -28,8 +27,8 @@ function apiRequests(page: Page) {
   return paths
 }
 
-test('an administrator only sees municipal sections and is refused a fleet page', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-30')
+test('an administrator only sees municipal sections and is refused a fleet page', async ({ page }) => {
+
   await page.route('**/api/teams', (route) => route.fulfill({ json: [] }))
   await page.route('**/api/users?*', (route) => route.fulfill({ json: emptyPage }))
   await signIn(page, 'MUNICIPAL_ADMINISTRATOR')
@@ -44,8 +43,8 @@ test('an administrator only sees municipal sections and is refused a fleet page'
   expect(requests.filter((p) => p.startsWith('/api/fleet'))).toEqual([])
 })
 
-test('a fleet operator only sees fleet sections and is refused the users page', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-30')
+test('a fleet operator only sees fleet sections and is refused the users page', async ({ page }) => {
+
   await mockFleetApi(page)
   await signIn(page, 'FLEET_OPERATOR')
 
@@ -58,8 +57,8 @@ test('a fleet operator only sees fleet sections and is refused the users page', 
   expect(requests.filter((p) => p.startsWith('/api/users'))).toEqual([])
 })
 
-test('a field worker only sees the field worker sections', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-30')
+test('a field worker only sees the field worker sections', async ({ page }) => {
+
   await routeHubs(page)
   await page.route('**/api/vehicle-types', (route) => route.fulfill({ json: TYPES }))
   await page.route(/\/api\/hubs\/\d+\/vehicles/, (route) => route.fulfill({ json: emptyPage }))
@@ -76,8 +75,8 @@ test('a field worker only sees the field worker sections', async ({ page }, test
   ])
 })
 
-test('a technician only sees the repairs section', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-30')
+test('a technician only sees the repairs section', async ({ page }) => {
+
   await page.route('**/api/technician/tickets', (route) => route.fulfill({ json: [] }))
   await signIn(page, 'FIELD_TECHNICIAN')
 

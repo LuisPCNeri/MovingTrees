@@ -58,7 +58,7 @@ describe('RecommendPage', () => {
     expect(posts(fetch)).toEqual([])
   })
 
-  it('rejects a load of zero or with decimals', { meta: { requirements: ['MT-36'] } }, async () => {
+  it('rejects a load of zero or with decimals', async () => {
     mockRecommend()
     render(<RecommendPage />)
     await search('0', '18')
@@ -80,7 +80,7 @@ describe('RecommendPage', () => {
     expect(screen.getByText('Choose the hub to collect from.')).toBeTruthy()
   })
 
-  it('sends the hub and requirements and lists the vehicles in ranked order', { meta: { requirements: ['MT-36'] } }, async () => {
+  it('sends the hub and requirements and lists the vehicles in ranked order', async () => {
     const fetch = mockRecommend()
     render(<RecommendPage />)
     await screen.findByRole('option', { name: 'Jardim Botânico' })
@@ -98,7 +98,7 @@ describe('RecommendPage', () => {
     expect(second.textContent).toContain('2nd choice')
   })
 
-  it('links every suggestion to its reservation page', { meta: { requirements: ['MT-36'] } }, async () => {
+  it('links every suggestion to its reservation page', async () => {
     mockRecommend()
     render(<RecommendPage />)
     await search()
@@ -116,7 +116,7 @@ describe('RecommendPage', () => {
     expect(screen.queryByRole('heading', { name: /options for your task/ })).toBeNull()
   })
 
-  it('shows the reason no vehicle fits', { meta: { requirements: ['MT-36'] } }, async () => {
+  it('shows the reason no vehicle fits', async () => {
     mockRecommend([200, none(['loadKg'], 'No available vehicle can carry 120 kg.')])
     render(<RecommendPage />)
     await search('120', '18')

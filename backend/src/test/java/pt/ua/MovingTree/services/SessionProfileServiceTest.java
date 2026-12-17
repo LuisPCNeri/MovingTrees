@@ -10,7 +10,6 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.entities.AppUser;
 import pt.ua.MovingTree.entities.Municipality;
 import pt.ua.MovingTree.entities.Team;
@@ -35,7 +34,6 @@ class SessionProfileServiceTest {
     }
 
     @Test
-    @Requirement("MT-30")
     void mapsSessionRoleAndOrganizationIdsToProfileAndPermissions() {
         when(callerContext.userId()).thenReturn(USER_ID);
         when(callerContext.municipalityId()).thenReturn(MUNICIPALITY_ID);

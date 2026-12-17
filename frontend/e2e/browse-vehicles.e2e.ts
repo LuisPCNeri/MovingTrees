@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
 import { HUBS, routeHubs, TYPES } from './fleet'
-import { cover } from './xray'
 
 const bookable = (id: number, uniqueSerial: string, typeIndex: number, hubIndex: number, batteryPercent: number | null) => {
   const { id: typeId, name: typeName, batteryCapacity, maxLoad, autonomy } = TYPES[typeIndex]
@@ -44,8 +43,8 @@ async function mockBrowseApi(page: Page) {
 }
 const cards = (page: Page) => page.getByRole('article')
 
-test('narrows the vehicles by hub, type, load and range', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-35')
+test('narrows the vehicles by hub, type, load and range', async ({ page }) => {
+
   await mockBrowseApi(page)
   await page.goto('/vehicles')
 
@@ -72,8 +71,8 @@ test('narrows the vehicles by hub, type, load and range', async ({ page }, testI
   await expect(cards(page)).toContainText('MT-SC-02')
 })
 
-test('does not search with a load that is not a whole number', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-35')
+test('does not search with a load that is not a whole number', async ({ page }) => {
+
   await mockBrowseApi(page)
   await page.goto('/vehicles')
   await expect(cards(page)).toHaveCount(3)
@@ -84,8 +83,8 @@ test('does not search with a load that is not a whole number', async ({ page }, 
   await expect(cards(page)).toHaveCount(0)
 })
 
-test('opens the reservation of a vehicle from its card', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-35')
+test('opens the reservation of a vehicle from its card', async ({ page }) => {
+
   await mockBrowseApi(page)
   await page.goto('/vehicles')
 

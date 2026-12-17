@@ -24,7 +24,6 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.entities.Hub;
 import pt.ua.MovingTree.enums.AppUserRole;
 import pt.ua.MovingTree.security.HttpSessionCallerContext;
@@ -47,7 +46,6 @@ class VehicleTransferControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Transfers an idle vehicle and updates derived hub occupancy")
-    @Requirement({"MT-33", "MT-34"})
     void transfersVehicleAndUpdatesOccupancy() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-transfer-success");
         long sourceHubId = hub(municipalityId, "transfer-source");
@@ -73,7 +71,6 @@ class VehicleTransferControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("A transfer triggers occupancy recalculation for both hubs")
-    @Requirement({"MT-33", "MT-34"})
     void transferTriggersOccupancyRecalculationForBothHubs() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-transfer-recalculation");
         long sourceHubId = hub(municipalityId, "transfer-recalculation-source");
@@ -97,7 +94,6 @@ class VehicleTransferControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Returns not found for a missing vehicle or target hub")
-    @Requirement("MT-33")
     void returnsNotFoundForMissingVehicleOrTargetHub() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-transfer-missing");
         long sourceHubId = hub(municipalityId, "transfer-missing-source");
@@ -121,7 +117,6 @@ class VehicleTransferControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Returns conflict when transferring an in-use vehicle or to its current hub")
-    @Requirement("MT-33")
     void rejectsInUseAndSameHubTransfers() throws Exception {
         long municipalityId = municipality(jdbc, "vehicle-transfer-conflict");
         long sourceHubId = hub(municipalityId, "transfer-conflict-source");
@@ -147,7 +142,6 @@ class VehicleTransferControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Returns not found when the target hub belongs to another municipality")
-    @Requirement("MT-33")
     void treatsForeignTargetHubAsMissing() throws Exception {
         long municipalityA = municipality(jdbc, "vehicle-transfer-owner");
         long municipalityB = municipality(jdbc, "vehicle-transfer-foreign");

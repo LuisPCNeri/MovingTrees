@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
 import { rulesVersion } from '../src/test/rules'
-import { cover } from './xray'
 
 const version = (n: number, effectiveAt: string, extra = {}) =>
   rulesVersion(n, effectiveAt, { hubMinimumOccupancy: 2, hubMaximumOccupancy: 5, ...extra })
@@ -25,8 +24,8 @@ async function mockRulesApi(page: Page, history: unknown[]) {
 }
 const card = (page: Page, n: number) => page.getByRole('listitem', { name: new RegExp(`^Version ${n}`) })
 
-test('opens the history from the rules page and highlights each version’s changes', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-50')
+test('opens the history from the rules page and highlights each version’s changes', async ({ page }) => {
+
   await mockRulesApi(page, HISTORY)
   await page.goto('/admin/rules')
 
@@ -44,8 +43,8 @@ test('opens the history from the rules page and highlights each version’s chan
   await expect(card(page, 1).getByText(/^was /)).toHaveCount(0)
 })
 
-test('says when no version was saved yet', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-50')
+test('says when no version was saved yet', async ({ page }) => {
+
   await mockRulesApi(page, [])
   await page.goto('/admin/rules/history')
 

@@ -4,7 +4,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.time.Instant;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -32,7 +31,6 @@ class DashboardRepairTimeIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Averages only tickets closed within the selected period")
-    @Requirement("MT-51")
     void averagesClosedTicketsInSelectedPeriod() throws Exception {
         var fixture = DashboardTestFixtures.municipality(jdbc, "dashboard-repair-period");
         long hubId = DashboardTestFixtures.hub(jdbc, fixture, "hub");
@@ -55,7 +53,6 @@ class DashboardRepairTimeIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Returns null average repair time when no ticket has been closed")
-    @Requirement("MT-51")
     void returnsNullWhenNoClosedTicketExists() throws Exception {
         var fixture = DashboardTestFixtures.municipality(jdbc, "dashboard-repair-empty");
 

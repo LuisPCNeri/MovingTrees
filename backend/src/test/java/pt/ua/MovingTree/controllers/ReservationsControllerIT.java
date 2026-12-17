@@ -28,7 +28,6 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.enums.AppUserRole;
 import pt.ua.MovingTree.security.HttpSessionCallerContext;
 import pt.ua.MovingTree.services.ReservationLifecycleScheduler;
@@ -54,7 +53,6 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Creates a scheduled reservation with a municipal rule snapshot")
-    @Requirement("MT-37")
     void createsScheduledReservation() throws Exception {
         Fixture fixture = fixture("created");
         Instant start = futureStart();
@@ -86,7 +84,6 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Keeps the municipal rules applied when the reservation was created")
-    @Requirement("MT-37")
     void keepsMunicipalRuleSnapshotAfterPolicyChanges() throws Exception {
         Fixture fixture = fixture("snapshot");
         jdbc.update("""
@@ -127,7 +124,6 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Returns conflict when the requested interval overlaps an existing reservation")
-    @Requirement("MT-37")
     void returnsConflictForOverlappingReservation() throws Exception {
         Fixture fixture = fixture("conflict");
         Instant start = futureStart();
@@ -149,7 +145,6 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Returns an unprocessable entity with the minimum battery rule reason")
-    @Requirement({"MT-37", "MT-45"})
     void returnsRuleViolationReason() throws Exception {
         Fixture fixture = fixture("battery", false);
         sendBatteryLevel(fixture, 24.0, Instant.now().minusSeconds(1));
@@ -166,7 +161,6 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Uses the newest simulator battery reading and ignores older readings")
-    @Requirement({"MT-37", "MT-45"})
     void keepsNewestSimulatorBatteryReading() {
         Fixture fixture = fixture("battery-order", false);
         Instant newest = Instant.now().minusSeconds(1).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
@@ -182,7 +176,6 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Returns a rule violation when no simulator battery reading exists")
-    @Requirement({"MT-37", "MT-45"})
     void returnsViolationWithoutSimulatorBatteryReading() throws Exception {
         Fixture fixture = fixture("missing-battery", false);
         Instant start = futureStart();
@@ -211,7 +204,6 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Changes vehicle status when a scheduled reservation window starts and ends")
-    @Requirement({"MT-32", "MT-37"})
     void changesVehicleStatusAtReservationWindowBoundaries() throws Exception {
         Fixture fixture = fixture("window");
         Instant start = Instant.parse("2030-01-01T10:00:00Z");
@@ -237,7 +229,6 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Concurrent overlapping requests confirm one and conflict the other")
-    @Requirement("MT-37")
     void parallelRequestsLeaveOneConfirmedReservation() throws Exception {
         Fixture fixture = fixture("parallel");
         Instant start = futureStart();
@@ -247,7 +238,6 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Concurrent immediate requests confirm one and conflict the other")
-    @Requirement("MT-37")
     void parallelImmediateRequestsLeaveOneConfirmedReservation() throws Exception {
         Fixture fixture = fixture("parallel-immediate");
         assertOneCreatedAndOneConflict(fixture, "/reservations/immediate", immediateRequest(fixture.vehicleId(), 45));
@@ -256,7 +246,6 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Starts an immediate use from now for the requested duration and reserves the vehicle")
-    @Requirement("MT-37")
     void startsImmediateUseAndReservesVehicle() throws Exception {
         Fixture fixture = fixture("immediate-ok");
         Instant before = Instant.now();
@@ -296,7 +285,6 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Rejects immediate use that overlaps an existing future reservation")
-    @Requirement("MT-37")
     void rejectsImmediateUseConflictingWithFutureReservation() throws Exception {
         Fixture fixture = fixture("immediate-future-conflict");
         Instant futureStart = Instant.now().plus(Duration.ofMinutes(30))
@@ -322,7 +310,6 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Allows immediate use that finishes before an existing future reservation begins")
-    @Requirement("MT-37")
     void allowsImmediateUseEndingBeforeFutureReservation() throws Exception {
         Fixture fixture = fixture("immediate-before-future");
         Instant futureStart = Instant.now().plus(Duration.ofMinutes(60))
@@ -397,7 +384,6 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Rejects immediate use exceeding the municipal maximum duration")
-    @Requirement("MT-37")
     void rejectsImmediateUseExceedingMaxDuration() throws Exception {
         Fixture fixture = fixture("immediate-max-duration");
 
@@ -557,7 +543,6 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Rejects out-of-service vehicles on scheduled and immediate reservations")
-    @Requirement("MT-37")
     void rejectsOutOfServiceVehicles() throws Exception {
         Fixture fixture = fixture("out-of-service");
         jdbc.update("update vehicle set status = 'OUT_OF_SERVICE' where id = ?", fixture.vehicleId());
@@ -710,7 +695,6 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Cancels a confirmed reservation and records the status history event")
-    @Requirement("MT-38")
     void cancelsConfirmedReservationAndRecordsHistory() throws Exception {
         Fixture fixture = fixture("cancel-ok");
         Instant now = Instant.now();
@@ -735,7 +719,6 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Keeps a vehicle blocked by maintenance after a reservation is cancelled")
-    @Requirement("MT-38")
     void keepsVehicleBlockedByMaintenanceOnCancellation() throws Exception {
         Fixture fixture = fixture("cancel-maintenance");
         Instant now = Instant.now();
@@ -753,7 +736,6 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Rejects cancelling a reservation whose trip is already active")
-    @Requirement("MT-38")
     void rejectsCancellationWhenTripIsActive() throws Exception {
         Fixture fixture = fixture("cancel-trip-active");
         Instant now = Instant.now();
@@ -845,7 +827,6 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Returns the reservation history after cancellation with its final status and timestamps")
-    @Requirement("MT-38")
     void returnsHistoryAfterCancellation() throws Exception {
         Fixture fixture = fixture("history-cancel");
         Instant now = Instant.now();
@@ -878,7 +859,6 @@ class ReservationsControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Returns the reservation history after expiry with its final status and timestamps")
-    @Requirement("MT-38")
     void returnsHistoryAfterExpiry() throws Exception {
         Fixture fixture = fixture("history-expiry");
         Instant now = Instant.now();

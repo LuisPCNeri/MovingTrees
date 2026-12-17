@@ -1,6 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import { HUBS, TYPES } from './fleet'
-import { cover } from './xray'
 
 const [CENTRAL, JARDIM] = HUBS
 // listed by GET /hubs but refused by POST /trips/{id}/end, as the backend does for a hub outside the municipality
@@ -64,8 +63,8 @@ const endAt = async (page: Page, hub: string) => {
 }
 
 // SC-11: Paulo rides MT-CB-01 4 km from Parque Central to Jardim Botânico and another worker finds it there
-test('ends a 4 km trip at Jardim Botânico and another worker sees the vehicle there', async ({ page, browser }, testInfo) => {
-  cover(testInfo, 'MT-39')
+test('ends a 4 km trip at Jardim Botânico and another worker sees the vehicle there', async ({ page, browser }) => {
+
   await expect(page.getByRole('heading', { name: 'Urban Cargo 500' })).toBeVisible()
   await expect(page.getByRole('timer', { name: 'Trip duration' })).toHaveText('24:00')
   await expect(page.getByRole('article')).toContainText('Origin hubParque Central')
@@ -87,8 +86,8 @@ test('ends a 4 km trip at Jardim Botânico and another worker sees the vehicle t
   await other.close()
 })
 
-test('refuses to end the trip outside an authorized hub and keeps it open', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-39')
+test('refuses to end the trip outside an authorized hub and keeps it open', async ({ page }) => {
+
   await endAt(page, 'Cais do Paraíso')
 
   await expect(page.getByRole('alert')).toHaveText('Trip not ended: Cais do Paraíso is not an authorized hub.')

@@ -18,7 +18,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.multipart.MultipartFile;
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.dtos.FieldProblemReportRequest;
 import pt.ua.MovingTree.entities.AppUser;
 import pt.ua.MovingTree.entities.MaintenanceTicket;
@@ -98,7 +97,6 @@ class FieldProblemReportServiceTest {
 
     @Test
     @DisplayName("Rejects reporting a vehicle outside the worker's municipality")
-    @Requirement("MT-47")
     void rejectsVehicleOutsideMunicipality() {
         when(vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(VEHICLE_ID, MUNICIPALITY_ID))
                 .thenReturn(Optional.empty());

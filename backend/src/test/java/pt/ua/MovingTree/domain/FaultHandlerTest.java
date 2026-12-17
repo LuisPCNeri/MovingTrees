@@ -12,7 +12,6 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -48,7 +47,6 @@ class FaultHandlerTest {
 
     @Test
     @DisplayName("Marks the vehicle unavailable and notifies the operator for a new fault")
-    @Requirement("MT-45")
     void marksUnavailableAndNotifiesForNewFault() {
         FaultHandlingResult result = handler.handleFault(vehicle, "brake_failure", "critical");
 
@@ -65,7 +63,6 @@ class FaultHandlerTest {
 
     @Test
     @DisplayName("Does not notify again for a repeated identical fault event")
-    @Requirement("MT-45")
     void doesNotNotifyAgainForRepeatedIdenticalFault() {
         handler.handleFault(vehicle, "motor_overheat", "high");
         FaultHandlingResult repeated = handler.handleFault(vehicle, "motor_overheat", "high");
@@ -81,7 +78,6 @@ class FaultHandlerTest {
 
     @Test
     @DisplayName("Notifies the operator again when a different fault is reported")
-    @Requirement("MT-45")
     void notifiesAgainForDifferentFault() {
         handler.handleFault(vehicle, "motor_overheat", "high");
         FaultHandlingResult second = handler.handleFault(vehicle, "brake_failure", "critical");
@@ -96,7 +92,6 @@ class FaultHandlerTest {
 
     @Test
     @DisplayName("Notifies the operator again when the same fault escalates in severity")
-    @Requirement("MT-45")
     void notifiesAgainWhenSeverityEscalates() {
         handler.handleFault(vehicle, "motor_overheat", "high");
         FaultHandlingResult escalated = handler.handleFault(vehicle, "motor_overheat", "critical");
@@ -110,7 +105,6 @@ class FaultHandlerTest {
 
     @Test
     @DisplayName("Notifies again when an identical fault returns after being cleared")
-    @Requirement("MT-45")
     void notifiesAgainWhenIdenticalFaultReturnsAfterClear() {
         handler.handleFault(vehicle, "lock_failure", "medium");
         handler.clearFault(vehicle);
@@ -124,7 +118,6 @@ class FaultHandlerTest {
 
     @Test
     @DisplayName("Keeps the vehicle unavailable while the fault remains active")
-    @Requirement("MT-45")
     void keepsUnavailableWhileFaultRemainsActive() {
         vehicle.markPendingMaintenance(true);
         handler.handleFault(vehicle, "gps_failure", "medium");
@@ -136,7 +129,6 @@ class FaultHandlerTest {
 
     @Test
     @DisplayName("Keeps the vehicle unavailable while maintenance remains open")
-    @Requirement("MT-45")
     void keepsUnavailableWhileMaintenanceRemainsOpen() {
         vehicle.markPendingMaintenance(true);
 
@@ -147,7 +139,6 @@ class FaultHandlerTest {
 
     @Test
     @DisplayName("Restores availability only when no fault or maintenance remains")
-    @Requirement("MT-45")
     void restoresAvailabilityOnlyWhenClear() {
         handler.handleFault(vehicle, "brake_failure", "critical");
         handler.clearFault(vehicle);
@@ -161,7 +152,6 @@ class FaultHandlerTest {
 
     @Test
     @DisplayName("Does not restore after the fault clears if maintenance is still open")
-    @Requirement("MT-45")
     void doesNotRestoreAfterFaultClearsWhileMaintenanceOpen() {
         handler.handleFault(vehicle, "brake_failure", "critical");
         vehicle.markPendingMaintenance(true);

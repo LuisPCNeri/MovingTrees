@@ -9,7 +9,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -72,7 +71,6 @@ class MaintenanceTicketPhotoQueryServiceTest {
 
     @Test
     @DisplayName("Treats a ticket without a photo as not found")
-    @Requirement("MT-47")
     void treatsMissingPhotoAsNotFound() {
         when(ticket.getPhotoKey()).thenReturn(null);
 

@@ -1,5 +1,4 @@
 import { expect, test, type Page } from '@playwright/test'
-import { cover } from './xray'
 
 /** Mimics GET/PUT /municipalities/me/payment-config over one config kept in memory, so a reload shows what was saved. */
 async function mockPaymentConfig(page: Page) {
@@ -11,8 +10,8 @@ async function mockPaymentConfig(page: Page) {
 }
 
 // SC-13: Francisca sets the deposit and overtime that her municipality's teams are charged
-test('saves the deposit and overtime rate and keeps them after a reload', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-41')
+test('saves the deposit and overtime rate and keeps them after a reload', async ({ page }) => {
+
   await mockPaymentConfig(page)
   await page.goto('/admin/payments/config')
 
@@ -26,8 +25,8 @@ test('saves the deposit and overtime rate and keeps them after a reload', async 
   await expect(page.getByLabel(/^Overtime rate/)).toHaveValue('0.5')
 })
 
-test('does not save an amount with more than two decimals', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-41')
+test('does not save an amount with more than two decimals', async ({ page }) => {
+
   let saved = false
   await page.route('**/api/municipalities/me/payment-config', (route) => {
     saved ||= route.request().method() === 'PUT'
@@ -42,8 +41,8 @@ test('does not save an amount with more than two decimals', async ({ page }, tes
   expect(saved).toBe(false)
 })
 
-test('sends a user who is not an administrator to the forbidden page', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-41')
+test('sends a user who is not an administrator to the forbidden page', async ({ page }) => {
+
   await page.route('**/api/municipalities/me/payment-config', (route) => route.fulfill({ status: 403, json: { message: 'Forbidden' } }))
   await page.goto('/admin/payments/config')
 

@@ -7,7 +7,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -43,7 +42,6 @@ class MunicipalRulesReservationIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Rejects a 3 hour reservation when the maximum is 2 hours and names the rule")
-    @Requirement("MT-50")
     void rejectsReservationAboveConfiguredMaximum() throws Exception {
         Fixture fixture = fixture("rules-max-duration", List.of("Cargo Bike"));
         updateRules(fixture, 120, "0.00", "[]");
@@ -62,7 +60,6 @@ class MunicipalRulesReservationIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Rejects a Utility Tricycle restricted to the Waste team for a non-Waste team")
-    @Requirement("MT-50")
     void rejectsTeamRestrictedVehicleType() throws Exception {
         Fixture fixture = fixture("rules-restricted-type", List.of("Utility Tricycle"));
         jdbc.update("update team set name = 'Green Maintenance' where id = ?", fixture.teamId());
@@ -117,7 +114,6 @@ class MunicipalRulesReservationIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Uses the new deposit for new reservations and retains earlier transaction amounts")
-    @Requirement("MT-50")
     void preservesDepositAmountPerReservationVersion() throws Exception {
         Fixture fixture = fixture("rules-deposit-history", List.of("Cargo Bike", "E-Bike"));
         updateRules(fixture, 120, "10.00", "[]");
@@ -146,7 +142,6 @@ class MunicipalRulesReservationIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Calculates trip overtime from the municipal rules captured by its reservation")
-    @Requirement("MT-50")
     void usesReservationRulesForTripOvertime() throws Exception {
         Fixture fixture = fixture("rules-overtime-snapshot", List.of("Cargo Bike"));
         updateRules(fixture, 1, "10.00", "[]", "0.25");

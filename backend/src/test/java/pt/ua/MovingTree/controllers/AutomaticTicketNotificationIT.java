@@ -4,7 +4,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
@@ -48,7 +47,6 @@ class AutomaticTicketNotificationIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Notifies active fleet operators when telemetry creates a maintenance ticket")
-    @Requirement("MT-49")
     void notifiesOperatorsWhenAutomaticTicketIsCreated() throws Exception {
         Fixture fixture = fixture();
         Vehicle vehicle = vehicleRepository.findByIdAndMunicipality_IdAndDeletedFalse(

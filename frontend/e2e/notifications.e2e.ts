@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
 import { routePaged } from './paged'
-import { cover } from './xray'
 
 const note = (id: number, reference: string, read: boolean) => ({
   id,
@@ -20,8 +19,8 @@ async function mockNotificationsApi(page: Page, notes: ReturnType<typeof note>[]
 }
 const bell = (page: Page) => page.getByRole('banner').getByRole('link', { name: /^Notifications/ })
 
-test('opens the notifications from the bell and marks one as read', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-45')
+test('opens the notifications from the bell and marks one as read', async ({ page }) => {
+
   await mockNotificationsApi(page, [note(7, 'MT-EB-01', false), note(6, 'MT-CB-02', false), note(5, 'MT-SC-03', true)])
   await page.route('**/api/alerts?*', (route) =>
     route.fulfill({ json: { content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 } }),
@@ -40,8 +39,8 @@ test('opens the notifications from the bell and marks one as read', async ({ pag
   await expect(page.getByRole('row', { name: /MT-CB-02/ }).getByRole('button', { name: 'Mark as read' })).toBeVisible()
 })
 
-test('shows an empty list and a bell without a badge', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-45')
+test('shows an empty list and a bell without a badge', async ({ page }) => {
+
   await mockNotificationsApi(page, [])
   await page.goto('/notifications')
 

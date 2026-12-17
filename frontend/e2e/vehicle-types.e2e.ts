@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
 import { TYPES } from './fleet'
-import { cover } from './xray'
 
 const IN_USE = 1
 
@@ -29,8 +28,8 @@ async function mockTypesApi(page: Page) {
 
 const rows = (page: Page) => page.getByRole('table').locator('tbody tr')
 
-test('creates a vehicle type and shows it in the catalogue', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-31')
+test('creates a vehicle type and shows it in the catalogue', async ({ page }) => {
+
   const writes = await mockTypesApi(page)
   await page.goto('/fleet/vehicle-types')
   await page.getByRole('button', { name: 'New type' }).click()
@@ -50,8 +49,8 @@ test('creates a vehicle type and shows it in the catalogue', async ({ page }, te
   ])
 })
 
-test('keeps the dialog open while a field is invalid', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-31')
+test('keeps the dialog open while a field is invalid', async ({ page }) => {
+
   const writes = await mockTypesApi(page)
   await page.goto('/fleet/vehicle-types')
   await page.getByRole('button', { name: 'New type' }).click()
@@ -66,8 +65,8 @@ test('keeps the dialog open while a field is invalid', async ({ page }, testInfo
   expect(writes).toEqual([])
 })
 
-test('edits a vehicle type from its row', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-31')
+test('edits a vehicle type from its row', async ({ page }) => {
+
   const writes = await mockTypesApi(page)
   await page.goto('/fleet/vehicle-types')
   await page.getByRole('button', { name: 'Edit City Scooter Pro' }).click()
@@ -84,8 +83,8 @@ test('edits a vehicle type from its row', async ({ page }, testInfo) => {
   ])
 })
 
-test('refuses to delete a type that vehicles still use', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-31')
+test('refuses to delete a type that vehicles still use', async ({ page }) => {
+
   await mockTypesApi(page)
   await page.goto('/fleet/vehicle-types')
   await page.getByRole('button', { name: 'Delete Urban Cargo 500' }).click()
@@ -95,8 +94,8 @@ test('refuses to delete a type that vehicles still use', async ({ page }, testIn
   await expect(rows(page)).toHaveCount(2)
 })
 
-test('deletes an unused type after confirming', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-31')
+test('deletes an unused type after confirming', async ({ page }) => {
+
   const writes = await mockTypesApi(page)
   await page.goto('/fleet/vehicle-types')
   await page.getByRole('button', { name: 'Delete City Scooter Pro' }).click()

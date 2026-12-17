@@ -19,7 +19,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.domain.TelemetryEvent;
 import pt.ua.MovingTree.enums.AppUserRole;
 import pt.ua.MovingTree.enums.TelemetryEventType;
@@ -65,7 +64,6 @@ class LiveFleetControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("A municipality does not see vehicles from another municipality")
-    @Requirement("MT-44")
     void isolatesMunicipalities() throws Exception {
         Fixture a = fixture("live-iso-a");
         Fixture b = fixture("live-iso-b");
@@ -78,7 +76,6 @@ class LiveFleetControllerIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("The most recent telemetry event prevails in the live fleet")
-    @Requirement("MT-44")
     void latestTelemetryEventPrevails() throws Exception {
         Fixture fixture = fixture("live-latest");
         process(fixture, 30.0, Instant.parse("2026-01-01T00:00:00Z"));

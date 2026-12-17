@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.dtos.LiveVehicleResponse;
 import pt.ua.MovingTree.enums.TelemetryEventType;
 import pt.ua.MovingTree.enums.VehicleStatus;
@@ -18,7 +17,6 @@ class LiveFleetStreamServiceTest {
 
     @Test
     @DisplayName("Sends a live vehicle update to subscribers of the matching municipality")
-    @Requirement("MT-44")
     void sendsUpdateToMatchingMunicipality() {
         RecordingSink lisbon = new RecordingSink();
         RecordingSink porto = new RecordingSink();
@@ -35,7 +33,6 @@ class LiveFleetStreamServiceTest {
 
     @Test
     @DisplayName("Replays updates missed after the last received event id")
-    @Requirement("MT-44")
     void replaysMissedUpdates() {
         service.publish(1L, vehicle(30.0));
         service.publish(1L, vehicle(42.0));

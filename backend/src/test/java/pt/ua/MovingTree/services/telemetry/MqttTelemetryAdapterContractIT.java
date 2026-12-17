@@ -1,5 +1,6 @@
 package pt.ua.MovingTree.services.telemetry;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.nio.charset.StandardCharsets;
 import org.eclipse.paho.client.mqttv3.MqttClient;
 import org.eclipse.paho.client.mqttv3.MqttConnectOptions;
@@ -37,7 +38,8 @@ class MqttTelemetryAdapterContractIT extends TelemetrySourceContract {
                 MOSQUITTO.getHost(),
                 MOSQUITTO.getMappedPort(1883),
                 "",
-                "");
+                "",
+                new SimpleMeterRegistry());
     }
 
     @Override

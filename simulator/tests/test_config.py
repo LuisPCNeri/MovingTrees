@@ -9,6 +9,7 @@ def test_defaults(monkeypatch):
     monkeypatch.delenv("FAULT_PROBABILITY", raising=False)
     monkeypatch.delenv("SIMULATOR_REGISTRY_URL", raising=False)
     monkeypatch.delenv("SIMULATOR_API_KEY", raising=False)
+    monkeypatch.delenv("METRICS_PORT", raising=False)
 
     assert SimulatorConfig.from_env() == SimulatorConfig(
         publish_rate=1.0,
@@ -67,4 +68,18 @@ def test_rejects_invalid_fault_probability(monkeypatch, value):
     monkeypatch.setenv("FAULT_PROBABILITY", value)
 
     with pytest.raises(ValueError, match="FAULT_PROBABILITY"):
+        SimulatorConfig.from_env()
+
+
+def test_reads_metrics_port(monkeypatch):
+    monkeypatch.setenv("METRICS_PORT", "9102")
+
+    assert SimulatorConfig.from_env().metrics_port == 9102
+
+
+@pytest.mark.parametrize("value", ["-1", "65536", "abc"])
+def test_rejects_invalid_metrics_port(monkeypatch, value):
+    monkeypatch.setenv("METRICS_PORT", value)
+
+    with pytest.raises(ValueError, match="METRICS_PORT"):
         SimulatorConfig.from_env()

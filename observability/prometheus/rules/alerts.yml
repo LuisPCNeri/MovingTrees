@@ -1,0 +1,220 @@
+groups:
+  - name: movingtrees-slo-alerts
+    rules:
+      - alert: ApiErrorRateHigh
+        expr: |
+          slo:api_error_ratio:5m > 0.01
+          and on() (slo:api_throughput:5m > 0)
+        for: 5m
+        labels:
+          severity: critical
+          slo: api_error_rate
+        annotations:
+          summary: "API error rate is above the 1% SLO"
+          description: "5xx error ratio is {{ $value | humanizePercentage }} over 5m (SLO target < 1%)."
+          dashboard_url: "http://localhost:3001/d/movingtrees-slo"
+
+      - alert: ApiErrorBudgetBurnSlow
+        expr: |
+          slo:api_error_ratio:1h > 0.01
+          and on() (slo:api_throughput:5m > 0)
+        for: 10m
+        labels:
+          severity: warning
+          slo: api_error_rate
+        annotations:
+          summary: "API error budget is burning over 1h"
+          description: "5xx error ratio is {{ $value | humanizePercentage }} over 1h (SLO target < 1%)."
+
+      - alert: AuthLatencyP95High
+        expr: slo:api_latency_p95_seconds:5m{endpoint_class="auth"} > 1.5
+        for: 5m
+        labels:
+          severity: warning
+          slo: auth_latency
+        annotations:
+          summary: "Authentication p95 latency is above the SLO"
+          description: "Auth p95 is {{ $value | humanizeDuration }} over 5m (SLO target < 1.5s)."
+
+      - alert: ReadLatencyP95High
+        expr: slo:api_latency_p95_seconds:5m{endpoint_class="read"} > 0.3
+        for: 5m
+        labels:
+          severity: warning
+          slo: read_latency
+        annotations:
+          summary: "Read p95 latency is above the SLO"
+          description: "Read p95 is {{ $value | humanizeDuration }} over 5m (SLO target < 300ms)."
+
+      - alert: ReadLatencyP99High
+        expr: slo:api_latency_p99_seconds:5m{endpoint_class="read"} > 0.8
+        for: 5m
+        labels:
+          severity: warning
+          slo: read_latency
+        annotations:
+          summary: "Read p99 latency is above the SLO"
+          description: "Read p99 is {{ $value | humanizeDuration }} over 5m (SLO target < 800ms)."
+
+      - alert: WriteLatencyP95High
+        expr: slo:api_latency_p95_seconds:5m{endpoint_class="write"} > 0.6
+        for: 5m
+        labels:
+          severity: warning
+          slo: write_latency
+        annotations:
+          summary: "Write p95 latency is above the SLO"
+          description: "Write p95 is {{ $value | humanizeDuration }} over 5m (SLO target < 600ms)."
+
+      - alert: WriteLatencyP99High
+        expr: slo:api_latency_p99_seconds:5m{endpoint_class="write"} > 1.5
+        for: 5m
+        labels:
+          severity: warning
+          slo: write_latency
+        annotations:
+          summary: "Write p99 latency is above the SLO"
+          description: "Write p99 is {{ $value | humanizeDuration }} over 5m (SLO target < 1.5s)."
+
+      - alert: TelemetryReceptionDelayHigh
+        expr: slo:telemetry_reception_delay_seconds:5m > 60
+        for: 5m
+        labels:
+          severity: warning
+          slo: telemetry_delay
+        annotations:
+          summary: "Telemetry reception delay is above 60 seconds"
+          description: "Average telemetry reception delay is {{ $value | humanizeDuration }} over 5m (SLO target < 60s)."
+
+      - alert: TelemetryIngestionStopped
+        expr: |
+          sum(rate(movingtrees_telemetry_events_total{result="accepted"}[5m])) == 0
+          and on() (up{job="backend"} == 1)
+        for: 10m
+        labels:
+          severity: warning
+          slo: telemetry_ingestion
+        annotations:
+          summary: "No telemetry events have been accepted recently"
+          description: "The backend has accepted zero telemetry events over 5m while it is up."
+
+      - alert: TelemetryRejectedRateHigh
+        expr: |
+          sum(rate(movingtrees_telemetry_events_total{result=~"unknown_vehicle|municipality_mismatch|duplicate"}[5m]))
+          /
+          clamp_min(sum(rate(movingtrees_telemetry_events_total[5m])), 1e-9) > 0.05
+        for: 10m
+        labels:
+          severity: warning
+          slo: telemetry_ingestion
+        annotations:
+          summary: "Telemetry rejection rate is above 5%"
+          description: "Rejected or duplicate telemetry accounts for {{ $value | humanizePercentage }} of events over 5m."
+
+      - alert: MqttMessageProcessingErrors
+        expr: sum(rate(movingtrees_mqtt_messages_total{result=~"processing_error|parse_failed"}[5m])) > 0.1
+        for: 10m
+        labels:
+          severity: warning
+          slo: telemetry_ingestion
+        annotations:
+          summary: "MQTT telemetry messages are failing to parse or process"
+          description: "Malformed or failed telemetry messages are arriving at {{ $value | humanize }} per second over 5m."
+
+      - alert: MqttConnectionDown
+        expr: movingtrees_mqtt_connected == 0
+        for: 2m
+        labels:
+          severity: critical
+          slo: telemetry_ingestion
+        annotations:
+          summary: "Backend is disconnected from the MQTT broker"
+          description: "The backend MQTT telemetry adapter has been disconnected for more than 2m."
+
+  - name: movingtrees-availability-alerts
+    rules:
+      - alert: BackendDown
+        expr: up{job="backend"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          component: backend
+        annotations:
+          summary: "MovingTrees backend is down"
+          description: "Prometheus cannot scrape the backend actuator endpoint."
+
+      - alert: PostgresDown
+        expr: up{job="postgres"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          component: database
+        annotations:
+          summary: "TimescaleDB is down or unreachable"
+          description: "Prometheus cannot scrape the PostgreSQL exporter."
+
+      - alert: NginxDown
+        expr: up{job="nginx"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          component: frontend
+        annotations:
+          summary: "Frontend NGINX metrics are unavailable"
+          description: "Prometheus cannot scrape the NGINX exporter."
+
+      - alert: MosquittoDown
+        expr: up{job="mosquitto"} == 0 or mosquitto_up == 0
+        for: 2m
+        labels:
+          severity: critical
+          component: mqtt
+        annotations:
+          summary: "Mosquitto broker is down or unreachable"
+          description: "The Mosquitto exporter is unavailable or cannot read $SYS metrics from the broker."
+
+      - alert: SimulatorDown
+        expr: up{job="simulator"} == 0
+        for: 5m
+        labels:
+          severity: warning
+          component: simulator
+        annotations:
+          summary: "Telemetry simulator metrics are unavailable"
+          description: "Prometheus cannot scrape the simulator metrics endpoint."
+
+      - alert: HikariConnectionPoolPending
+        expr: hikaricp_connections_pending > 0
+        for: 5m
+        labels:
+          severity: warning
+          component: backend
+        annotations:
+          summary: "Backend database connection pool has pending requests"
+          description: "{{ $value }} requests are waiting for a HikariCP connection over 5m."
+
+      - alert: HikariConnectionPoolSaturated
+        expr: |
+          sum(hikaricp_connections_active)
+          /
+          clamp_min(sum(hikaricp_connections_max), 1) > 0.9
+        for: 5m
+        labels:
+          severity: warning
+          component: backend
+        annotations:
+          summary: "Backend database connection pool is nearly saturated"
+          description: "HikariCP active connections are at {{ $value | humanizePercentage }} of the configured maximum."
+
+      - alert: JvmHeapUsageHigh
+        expr: |
+          sum(jvm_memory_used_bytes{area="heap"})
+          /
+          clamp_min(sum(jvm_memory_max_bytes{area="heap"}), 1) > 0.9
+        for: 10m
+        labels:
+          severity: warning
+          component: backend
+        annotations:
+          summary: "Backend JVM heap usage is above 90%"
+          description: "JVM heap usage is at {{ $value | humanizePercentage }} of the maximum."

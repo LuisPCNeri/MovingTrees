@@ -1,6 +1,5 @@
 import { expect, test } from '@playwright/test'
 import { NOW, brakeTicket, mockReservationsApi, mockTicketsApi, reserveForAnHour } from './ticketsApi'
-import { cover } from './xray'
 
 const minutes = (n: number) => new Date(Date.parse(NOW) + n * 60_000).toISOString()
 const fault = (id: number, severity: string, at: string) => ({
@@ -17,8 +16,8 @@ const fault = (id: number, severity: string, at: string) => ({
 })
 
 // SC-21: a simulator brake fault opens a ticket for André, Paulo cannot reserve the vehicle until André closes it
-test('an automatic ticket blocks the vehicle until it is closed', async ({ browser }, testInfo) => {
-  cover(testInfo, 'MT-49')
+test('an automatic ticket blocks the vehicle until it is closed', async ({ browser }) => {
+
   const andre = await (await browser.newContext()).newPage()
   const paulo = await (await browser.newContext()).newPage()
   const { tickets, history } = await mockTicketsApi(andre)

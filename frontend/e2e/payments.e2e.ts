@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
 import { routePaged } from './paged'
-import { cover } from './xray'
 
 const TEAMS = [
   { id: 3, name: 'Parks and Gardens' },
@@ -45,8 +44,8 @@ async function mockPaymentsApi(page: Page) {
 }
 const rows = (page: Page) => page.getByRole('table').getByRole('row')
 
-test('narrows the payment history by team and period', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-42')
+test('narrows the payment history by team and period', async ({ page }) => {
+
   await mockPaymentsApi(page)
   await page.goto('/admin/payments')
   await expect(page.getByText('5 records')).toBeVisible()
@@ -62,8 +61,8 @@ test('narrows the payment history by team and period', async ({ page }, testInfo
   await expect(rows(page).nth(1)).toContainText('Street CleaningRita Costa')
 })
 
-test('shows an empty state when nothing matches and refuses a backwards period', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-42')
+test('shows an empty state when nothing matches and refuses a backwards period', async ({ page }) => {
+
   await mockPaymentsApi(page)
   await page.goto('/admin/payments')
 
@@ -76,8 +75,8 @@ test('shows an empty state when nothing matches and refuses a backwards period',
 })
 
 // SC-14: Francisca checks the last month of Parks and Gardens and opens one movement
-test('opens a Parks and Gardens movement from the last month as a test transaction', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-42')
+test('opens a Parks and Gardens movement from the last month as a test transaction', async ({ page }) => {
+
   await mockPaymentsApi(page)
   await page.goto('/admin/payments')
 

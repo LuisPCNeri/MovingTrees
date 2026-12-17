@@ -48,9 +48,9 @@ jobs:
             files=$(git diff --name-only "$BASE_SHA" HEAD)
             echo "$files" | grep -qE '^(frontend/|\.github/workflows/ci\.yml$)' && frontend=true
             echo "$files" | grep -qE '^(backend/|\.github/workflows/ci\.yml$)' && backend=true
-            echo "$files" | grep -qE '^(simulator/|schemas/|requirements|pytest\.ini|\.github/workflows/ci\.yml$)' && simulator=true
+            echo "$files" | grep -qE '^(simulator/|schemas/|\.github/workflows/ci\.yml$)' && simulator=true
             echo "$files" | grep -qE '^(frontend/nginx\.conf|scripts/(test-nginx-config\.sh|nginx-test-upstream\.py|nginx-compose-test\.yaml|nginx-test-ui\.html)|\.github/workflows/ci\.yml$)' && nginx=true
-            echo "$files" | grep -qE '^(e2e/|scripts/run-e2e-fullstack\.sh$|compose\.yaml$|mosquitto/|simulator/|backend/|frontend/|schemas/|Dockerfile$|requirements.*\.txt$|\.github/workflows/ci\.yml$)' && fullstack=true
+            echo "$files" | grep -qE '^(e2e/|scripts/run-e2e-fullstack\.sh$|compose\.yaml$|mosquitto/|simulator/|backend/|frontend/|schemas/|Dockerfile$|\.github/workflows/ci\.yml$)' && fullstack=true
           fi
           echo "frontend=$frontend" >> "$GITHUB_OUTPUT"
           echo "backend=$backend" >> "$GITHUB_OUTPUT"
@@ -75,7 +75,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --ignore-scripts
       - run: npm run lint
-      - run: npm test -- --reporter=default --reporter=./src/test/xray-reporter.ts
+      - run: npm test
       - run: npm run test:e2e:install -- --with-deps
       - run: npm run test:e2e
       - run: npm run build
@@ -193,9 +193,9 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      - run: pip install --only-binary ":all:" -r requirements.txt -r requirements-dev.txt
+      - run: pip install --only-binary ":all:" -r simulator/requirements.txt -r simulator/requirements-dev.txt
       - run: mkdir -p reports
-      - run: pytest --junitxml=reports/pytest.xml
+      - run: pytest -c simulator/pytest.ini --junitxml=reports/pytest.xml
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v7
@@ -296,8 +296,8 @@ jobs:
           npm test -- --coverage.enabled
       - name: Test simulator with coverage
         run: |
-          pip install --only-binary ":all:" -r requirements.txt -r requirements-dev.txt
-          pytest --cov=simulator --cov-report=xml
+          pip install --only-binary ":all:" -r simulator/requirements.txt -r simulator/requirements-dev.txt
+          pytest -c simulator/pytest.ini --cov=simulator --cov-report=xml
       - name: SonarCloud analysis
         uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
         env:

@@ -13,7 +13,6 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -42,7 +41,6 @@ class MunicipalServiceHealthMonitorTest {
 
     @Test
     @DisplayName("Degrades at the threshold, notifies once, and recovers when the error rate falls")
-    @Requirement("MT-51")
     void notifiesOncePerDegradedPeriodAndRecovers() {
         Instant now = Instant.parse("2026-04-01T10:00:00Z");
         Municipality municipality = new Municipality("health-monitor-test");

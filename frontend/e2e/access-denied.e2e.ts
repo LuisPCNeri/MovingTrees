@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
 import { routeHubs, TYPES } from './fleet'
-import { cover } from './xray'
 
 const PAULO = { id: 7, name: 'Paulo Reis', username: 'paulo@cm-aveiro.pt', role: 'FIELD_WORKER', status: 'ACTIVE' }
 const GENERIC = 'Wrong email or password, or the account is not active.'
@@ -30,8 +29,8 @@ async function signIn(page: Page, username: string, password: string) {
 }
 
 // SC-02: Paulo only gets field-worker features; the operator maintenance queue is refused with no operator data
-test('a field worker sees only field-worker features and is refused the maintenance queue', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-30')
+test('a field worker sees only field-worker features and is refused the maintenance queue', async ({ page }) => {
+
   await mockBackend(page)
   await signIn(page, PAULO.username, 'password123')
 
@@ -57,8 +56,8 @@ for (const [label, username, password] of [
   ['invalid credentials', PAULO.username, 'wrong-password'],
   ['an inactive account', 'rita@cm-aveiro.pt', 'password123'],
 ]) {
-  test(`${label} show the generic sign-in message`, async ({ page }, testInfo) => {
-    cover(testInfo, 'MT-30')
+  test(`${label} show the generic sign-in message`, async ({ page }) => {
+
     await mockBackend(page)
     await signIn(page, username, password)
 

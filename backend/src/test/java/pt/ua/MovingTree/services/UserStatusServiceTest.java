@@ -14,7 +14,6 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.dtos.UpdateUserStatusRequest;
 import pt.ua.MovingTree.dtos.UserResponse;
 import pt.ua.MovingTree.entities.AppUser;
@@ -36,7 +35,6 @@ class UserStatusServiceTest {
 
     //passa, INACTIVE -> ACTIVE grava o novo estado
     @Test
-    @Requirement({"MT-29", "MT-30"})
     void activatesUser() {
         AppUser user = user(AppUserStatus.INACTIVE);
         when(callerGuard.requireMunicipalAdministrator()).thenReturn(10L);
@@ -52,7 +50,6 @@ class UserStatusServiceTest {
 
     //passa, ACTIVE -> INACTIVE grava o novo estado
     @Test
-    @Requirement({"MT-29", "MT-30"})
     void deactivatesUser() {
         AppUser user = user(AppUserStatus.ACTIVE);
         when(callerGuard.requireMunicipalAdministrator()).thenReturn(10L);
@@ -68,7 +65,6 @@ class UserStatusServiceTest {
 
     //passa, repetir o mesmo status é idempotente e não grava
     @Test
-    @Requirement("MT-29")
     void repeatedStatusIsIdempotent() {
         AppUser user = user(AppUserStatus.ACTIVE);
         when(callerGuard.requireMunicipalAdministrator()).thenReturn(10L);

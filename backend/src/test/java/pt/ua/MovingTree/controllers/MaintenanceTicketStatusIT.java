@@ -7,7 +7,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -41,7 +40,6 @@ class MaintenanceTicketStatusIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Assigned technician advances a ticket through timestamped states recorded against its vehicle")
-    @Requirement("MT-46")
     void advancesStatusesWithTimestampsAndVehicleHistory() throws Exception {
         Fixture fixture = fixture("status-progress");
         long ticketId = insertOpenTicket(fixture);
@@ -72,7 +70,6 @@ class MaintenanceTicketStatusIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Closing the last blocker restores vehicle availability and the operator sees the closure")
-    @Requirement("MT-48")
     void closingLastBlockerRestoresAvailability() throws Exception {
         Fixture fixture = fixture("status-close-restore");
         jdbc.update("update vehicle set status = 'MAINTENANCE', battery_percent = 80 where id = ?",
@@ -99,7 +96,6 @@ class MaintenanceTicketStatusIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Closing a ticket keeps the vehicle in maintenance when another ticket remains open")
-    @Requirement("MT-48")
     void closingTicketWithAnotherOpenTicketKeepsVehicleInMaintenance() throws Exception {
         Fixture fixture = fixture("status-close-blocked");
         jdbc.update("update vehicle set status = 'MAINTENANCE', battery_percent = 80 where id = ?",
@@ -123,7 +119,6 @@ class MaintenanceTicketStatusIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Rejects skipping directly from open to closed")
-    @Requirement("MT-46")
     void rejectsInvalidStatusTransition() throws Exception {
         Fixture fixture = fixture("status-invalid");
         long ticketId = insertOpenTicket(fixture);

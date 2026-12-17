@@ -4,7 +4,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,7 +27,6 @@ class DashboardHubDistributionIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Reports current vehicle counts by hub and excludes another municipality")
-    @Requirement("MT-51")
     void reportsHubCountsForCallerMunicipality() throws Exception {
         var caller = DashboardTestFixtures.municipality(jdbc, "dashboard-hubs-caller");
         var other = DashboardTestFixtures.municipality(jdbc, "dashboard-hubs-other");

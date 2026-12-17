@@ -5,7 +5,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -46,7 +45,6 @@ class TicketPhotoAccessIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Prevents a fleet operator from another municipality viewing a report photo")
-    @Requirement("MT-47")
     void preventsForeignMunicipalityPhotoAccess() throws Exception {
         Fixture reporter = fixture("photo-owner");
         Fixture foreignOperator = fixture("photo-foreign");

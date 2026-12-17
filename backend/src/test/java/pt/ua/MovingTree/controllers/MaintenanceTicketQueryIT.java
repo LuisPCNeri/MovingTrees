@@ -5,7 +5,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -39,7 +38,6 @@ class MaintenanceTicketQueryIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Fleet operator only sees tickets from their municipality")
-    @Requirement("MT-46")
     void isolatesTicketListByMunicipality() throws Exception {
         Fixture municipalityA = fixture("ticket-list-a");
         Fixture municipalityB = fixture("ticket-list-b");
@@ -106,7 +104,6 @@ class MaintenanceTicketQueryIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Ticket details return 404 for another municipality's ticket")
-    @Requirement("MT-46")
     void hidesForeignTicketDetails() throws Exception {
         Fixture caller = fixture("ticket-details-caller");
         Fixture owner = fixture("ticket-details-owner");

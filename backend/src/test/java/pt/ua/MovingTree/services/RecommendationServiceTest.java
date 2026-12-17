@@ -18,7 +18,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.domain.VehicleRecommendationEngine;
 import pt.ua.MovingTree.dtos.CreateRecommendationRequest;
 import pt.ua.MovingTree.dtos.RecommendationResponse;
@@ -117,7 +116,6 @@ class RecommendationServiceTest {
 
     @Test
     @DisplayName("Returns ranked suggestions with maximum load and autonomy for the hub")
-    @Requirement("MT-36")
     void returnsRankedSuggestionsWithLoadAndAutonomy() {
         Vehicle cargoBike = vehicle(101L, "MT-CB-01", cargoBikeType, 60.0);
         Vehicle tricycle = vehicle(102L, "TR-80", tricycleType, 90.0);
@@ -144,7 +142,6 @@ class RecommendationServiceTest {
 
     @Test
     @DisplayName("Compares the required distance against the vehicle type autonomy")
-    @Requirement("MT-36")
     void comparesRequiredDistanceAgainstAutonomy() {
         Vehicle exactlyOnRange = vehicle(101L, "CB-12", cargoBikeTypeWith(50L, "Cargo Bike 12 km", 60, 12), 80.0);
         Vehicle belowRange = vehicle(102L, "CB-11", cargoBikeTypeWith(51L, "Cargo Bike 11 km", 60, 11), 80.0);
@@ -159,7 +156,6 @@ class RecommendationServiceTest {
 
     @Test
     @DisplayName("Returns an explicit no suitable vehicle payload naming the unmet load")
-    @Requirement("MT-36")
     void returnsExplicitNoSuitableVehiclePayloadForLoad() {
         stubBookable(
                 vehicle(101L, "CB-60", cargoBikeType, 80.0),
@@ -174,7 +170,6 @@ class RecommendationServiceTest {
 
     @Test
     @DisplayName("Returns an explicit no suitable vehicle payload naming the unmet distance")
-    @Requirement("MT-36")
     void returnsExplicitNoSuitableVehiclePayloadForDistance() {
         stubBookable(
                 vehicle(101L, "CB-60", cargoBikeType, 80.0),
@@ -189,7 +184,6 @@ class RecommendationServiceTest {
 
     @Test
     @DisplayName("Excludes vehicle types restricted for the caller's team")
-    @Requirement("MT-36")
     void excludesVehicleTypesRestrictedForTheTeam() {
         when(restrictionRepository.findRestrictedVehicleTypeIds(MUNICIPALITY_ID, TEAM_ID))
                 .thenReturn(Set.of(TRICYCLE_TYPE_ID));

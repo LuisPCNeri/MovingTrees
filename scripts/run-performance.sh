@@ -5,8 +5,9 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
 PERF_PROFILE="${PERF_PROFILE:-real}"
-if [[ "$PERF_PROFILE" != "preview" && "$PERF_PROFILE" != "real" ]]; then
-  echo "PERF_PROFILE must be 'preview' or 'real' (got '$PERF_PROFILE')" >&2
+if [[ "$PERF_PROFILE" != "preview" && "$PERF_PROFILE" != "real" \
+  && "$PERF_PROFILE" != "stress" && "$PERF_PROFILE" != "soak" ]]; then
+  echo "PERF_PROFILE must be 'preview', 'real', 'stress', or 'soak' (got '$PERF_PROFILE')" >&2
   exit 2
 fi
 

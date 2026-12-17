@@ -9,6 +9,7 @@ Run the project services, simulator, and Mosquitto with `docker compose up --bui
 | `FAULT_PROBABILITY` | `0.01` | Probability from 0 to 1 per vehicle fault-generator tick |
 | `SIMULATOR_REGISTRY_URL` | `http://localhost:8080/internal/simulator/fleet` | Backend fleet registry endpoint |
 | `SIMULATOR_API_KEY` | Required in `.env` | Shared key for the backend registry endpoint |
+| `METRICS_PORT` | `0` (disabled) | HTTP port exposing Prometheus metrics at `/metrics`; `0` disables the endpoint |
 | `MQTT_SIMULATOR_PASSWORD` | Required in `.env` | MQTT password for publishing telemetry |
 | `MQTT_VIEWER_PASSWORD` | Required in `.env` | MQTT password for read-only telemetry subscribers |
 
@@ -36,5 +37,12 @@ to the fault type: brake failures are always critical, GPS failures are low or
 medium, lock failures are medium or high, and motor/battery failures are high or
 critical.
 
-Run tests with `python -m pytest`. The MQTT integration test requires Docker
-Compose and uses a temporary Mosquitto service.
+Install the pinned dependencies and run tests from `simulator/`:
+
+```sh
+python -m pip install -r requirements.txt -r requirements-dev.txt
+python -m pytest
+```
+
+The MQTT integration test requires Docker Compose and uses a temporary
+Mosquitto service.

@@ -22,7 +22,8 @@ the commands and conventions documented here as the default workflow.
 - `performance/` contains the k6 critical-flow load tests, performance fixture,
   and isolated Compose services.
 - `docs/` contains API, AI-use, SLO, and project documentation.
-- `.github/workflows/` contains CI and Xray reporting workflows.
+- `.github/workflows/` contains CI, quality, performance, Xray reporting, and
+  deployment workflows.
 
 ## Operational rules
 
@@ -106,8 +107,8 @@ From the repository root:
 ```sh
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
-python -m pip install -r requirements.txt -r requirements-dev.txt
-python -m pytest
+python -m pip install -r simulator/requirements.txt -r simulator/requirements-dev.txt
+python -m pytest simulator
 ```
 
 The simulator MQTT integration test requires Docker Compose. CI uses Python
@@ -194,8 +195,8 @@ in `simulator/registry.py`, MQTT publishing in `simulator/publisher.py`, and
 individual event behavior in `simulator/generators/`. Validate telemetry
 payloads against `schemas/telemetry-event.schema.json` and keep backend parsing
 compatible. Preserve pinned hashes in generated requirements files; update
-`requirements.in` or `requirements-dev.in` and regenerate their compiled
-counterparts when dependencies change.
+`simulator/requirements.in` or `simulator/requirements-dev.in` and regenerate
+their compiled counterparts when dependencies change.
 
 ### General style
 

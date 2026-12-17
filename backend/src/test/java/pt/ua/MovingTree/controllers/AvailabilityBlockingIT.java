@@ -9,7 +9,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -46,7 +45,6 @@ class AvailabilityBlockingIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Battery telemetry blocks browse and reservation, and recovery is recorded")
-    @Requirement("MT-45")
     void batteryTelemetryBlocksAndRecoversAvailability() throws Exception {
         Fixture fixture = fixture("availability-battery");
         Instant firstEventTime = Instant.now().minusSeconds(10).truncatedTo(ChronoUnit.MICROS);
@@ -95,7 +93,6 @@ class AvailabilityBlockingIT extends PostgresIntegrationTest {
 
     @Test
     @DisplayName("Fault telemetry blocks reservations until the maintenance ticket is closed")
-    @Requirement("MT-45")
     void faultTelemetryBlocksUntilMaintenanceCloses() throws Exception {
         Fixture fixture = fixture("availability-fault");
         Instant firstEventTime = Instant.now().minusSeconds(20).truncatedTo(ChronoUnit.MICROS);

@@ -3,6 +3,7 @@ package pt.ua.MovingTree.services.telemetry;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
@@ -50,7 +51,8 @@ class TelemetryMqttTimescaleIT extends PostgresIntegrationTest {
                 MOSQUITTO.getHost(),
                 MOSQUITTO.getMappedPort(1883),
                 "",
-                "");
+                "",
+                new SimpleMeterRegistry());
         adapter.start(event -> jdbc.update("""
                 insert into telemetry_event
                     (vehicle_id, municipality_id, event_type, payload, event_time, received_at)

@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
 import { HUBS, TYPES } from './fleet'
-import { cover } from './xray'
 
 const [CENTRAL] = HUBS
 const BIKE = { id: 7, uniqueSerial: 'MT-CB-01', batteryPercent: 80, hub: { id: CENTRAL.id, name: CENTRAL.name }, type: TYPES[0] }
@@ -20,8 +19,8 @@ async function mockReportApi(page: Page) {
 }
 
 // SC-19 (field side): Paulo reports a damaged brake on MT-CB-01 at Parque Central with a photo
-test('sends a problem report with a photo', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-47')
+test('sends a problem report with a photo', async ({ page }) => {
+
   const reports = await mockReportApi(page)
   await page.goto('/report-problem')
 
@@ -39,8 +38,8 @@ test('sends a problem report with a photo', async ({ page }, testInfo) => {
 })
 
 // SC-19 alternative: a report without a description is not sent and the field is pointed out
-test('blocks a report without a description and identifies the field', async ({ page }, testInfo) => {
-  cover(testInfo, 'MT-47')
+test('blocks a report without a description and identifies the field', async ({ page }) => {
+
   const reports = await mockReportApi(page)
   await page.goto('/report-problem')
 

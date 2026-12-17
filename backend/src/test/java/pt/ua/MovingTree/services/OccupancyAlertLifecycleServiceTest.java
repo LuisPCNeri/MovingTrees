@@ -15,7 +15,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.MovingTree.entities.Hub;
 import pt.ua.MovingTree.entities.OccupancyAlert;
 import pt.ua.MovingTree.enums.OccupancyLimitType;
@@ -38,7 +37,6 @@ class OccupancyAlertLifecycleServiceTest {
 
     @Test
     @DisplayName("Does not raise a duplicate alert while one is already active")
-    @Requirement("MT-34")
     void doesNotRaiseDuplicateAlertWhileOneIsAlreadyActive() {
         Instant raisedAt = Instant.parse("2026-01-01T10:00:00Z");
         OccupancyAlert active = new OccupancyAlert(hub, OccupancyLimitType.MINIMUM, raisedAt);
@@ -56,7 +54,6 @@ class OccupancyAlertLifecycleServiceTest {
 
     @Test
     @DisplayName("Clears the active alert when occupancy returns to the allowed range")
-    @Requirement("MT-34")
     void clearsActiveAlertWhenOccupancyReturnsToAllowedRange() {
         Instant raisedAt = Instant.parse("2026-01-01T10:00:00Z");
         Instant clearedAt = Instant.parse("2026-01-01T11:00:00Z");
@@ -73,7 +70,6 @@ class OccupancyAlertLifecycleServiceTest {
 
     @Test
     @DisplayName("Records both breach and resolution timestamps")
-    @Requirement("MT-34")
     void recordsBothBreachAndResolutionTimestamps() {
         Instant raisedAt = Instant.parse("2026-01-01T10:00:00Z");
         Instant clearedAt = Instant.parse("2026-01-01T11:00:00Z");
