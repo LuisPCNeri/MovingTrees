@@ -75,3 +75,5 @@ Session.vim
 .directory
 Thumbs.db
 __pycache__
+
+presentation.md
