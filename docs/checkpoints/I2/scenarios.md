@@ -436,7 +436,7 @@ Related story: US-23 - Actors: Francisca (Municipal Administrator) - Epic: Epic1
 
 ### SC-24: Monitoring service performance for a municipality
 
-Related story: US-24 - Actors: Francisca (Municipal Administrator) - Epic: Epic11
+Related story: US-23 - Actors: Francisca (Municipal Administrator) - Epic: Epic11
 
 - Given the platform has recorded API latency, error rate and telemetry reception delay associated with each municipality,
 - When Francisca opens her municipality's system view,

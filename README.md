@@ -65,6 +65,8 @@ for the full planned and current architecture.
 - PostgreSQL/TimescaleDB at localhost:5433 (requires the Docker Compose stack to be running; use POSTGRES_PORT to override)
 
 ### Documentation hot links
+- [Product specification report](docs/product-specification.pdf)
+- [Quality manual](docs/quality-manual.pdf)
 - [API reference](docs/api.md)
 - [Architecture notebook](docs/architecture-notebook/arch.md)
 - [Software Quality Assurance (SQA) tools](docs/sqa.md)
