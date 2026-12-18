@@ -92,7 +92,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    command: ["python", "/observability/mosquitto-exporter/mosquitto_exporter.py"]
+    command: ["python", "/app/observability/mosquitto-exporter/mosquitto_exporter.py"]
     environment:
       PYTHONPATH: /app
       MQTT_HOST: broker
